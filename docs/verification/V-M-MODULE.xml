@@ -4,16 +4,18 @@
     <file>test/grace-index.test.ts</file>
     <file>test/grace-lint-strict.test.ts</file>
     <file>test/grace-lifecycle.test.ts</file>
+    <file>test/grace-scaffold.test.ts</file>
   </test-files>
 
   <module-checks>
-    <check-1>bun test test/grace-index.test.ts test/grace-lint-strict.test.ts test/grace-lifecycle.test.ts</check-1>
+    <check-1>bun test test/grace-index.test.ts test/grace-lint-strict.test.ts test/grace-lifecycle.test.ts test/grace-scaffold.test.ts</check-1>
   </module-checks>
 
   <scenarios>
     <scenario-1 kind="success">Module/phase/verification commands read indexes and return filtered results.</scenario-1>
     <scenario-2 kind="failure">Traversal ids are rejected with USAGE; malformed indexes raise XML_INVALID without a stack.</scenario-2>
     <scenario-3 kind="success">Lifecycle open/close updates STATUS in entity + indexes atomically and is idempotent.</scenario-3>
+    <scenario-4 kind="success">Scaffold commands create module/V/phase docs and index rows without writing source code.</scenario-4>
   </scenarios>
 
   <required-log-markers>

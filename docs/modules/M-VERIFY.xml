@@ -34,5 +34,6 @@
     <note-1>Failure details are written to .mygrace/last-failures.md only when something fails.</note-1>
     <note-2>Orchestration only: trust, planning and process execution stay in grace-test.ts.</note-2>
     <note-3>JSON mode exposes per-module refusals, every check, marker gaps and command counts.</note-3>
+    <note-5>v3.11.0: --concurrency 1-8 runs independent modules in a bounded async pool; checks inside a module stay sequential and output order is deterministic.</note-5>
   </notes>
 </M-VERIFY>

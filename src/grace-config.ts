@@ -111,6 +111,15 @@ export interface GuidancePackSettings {
   timeoutMs: number;
 }
 
+export type TraceGapSeverity = "info" | "warning" | "error";
+
+export interface TraceSettings {
+  /** Severity for NO_REQUIREMENT_LINK (UC-level requirements often produce these). */
+  requirementGapSeverity: TraceGapSeverity;
+  /** Severity for NO_PHASE_LINK. */
+  phaseGapSeverity: TraceGapSeverity;
+}
+
 export interface MyGraceConfig {
   /** Directories scanned for semantic markup (relative to the project root). */
   sourceDirs: string[];
@@ -137,6 +146,8 @@ export interface MyGraceConfig {
   lintProviders: LintProviderSettings[];
   /** Optional guidance packs (ADR-12); empty by default. */
   guidancePacks: GuidancePackSettings[];
+  /** Traceability-gap severity (v3.11.0). */
+  trace: TraceSettings;
 }
 
 /** Defaults reproduce v1 behaviour so existing projects keep working. */
@@ -183,6 +194,7 @@ export const DEFAULT_CONFIG: MyGraceConfig = {
   },
   lintProviders: [],
   guidancePacks: [],
+  trace: { requirementGapSeverity: "info", phaseGapSeverity: "info" },
 };
 
 /** Absolute path of the config file for a project root. */
@@ -274,6 +286,7 @@ export function cloneDefault(): MyGraceConfig {
     },
     lintProviders: [],
     guidancePacks: [],
+    trace: { ...DEFAULT_CONFIG.trace },
   };
 }
 
@@ -290,6 +303,7 @@ const KNOWN_KEYS = new Set<keyof MyGraceConfig>([
   "integrations",
   "lintProviders",
   "guidancePacks",
+  "trace",
 ]);
 
 function applyUserConfig(raw: Record<string, unknown>, issues: string[]): MyGraceConfig {
@@ -342,8 +356,32 @@ function applyUserConfig(raw: Record<string, unknown>, issues: string[]): MyGrac
   applyIntegrations(raw.integrations, config, issues);
   applyLintProviders(raw.lintProviders, config, issues);
   applyGuidancePacks(raw.guidancePacks, config, issues);
+  applyTrace(raw.trace, config, issues);
 
   return config;
+}
+
+function applyTrace(value: unknown, config: MyGraceConfig, issues: string[]): void {
+  if (value === undefined) return;
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    issues.push('"trace" must be an object with requirementGapSeverity/phaseGapSeverity');
+    return;
+  }
+  const section = value as Record<string, unknown>;
+  for (const key of Object.keys(section)) {
+    if (key !== "requirementGapSeverity" && key !== "phaseGapSeverity") issues.push(`unknown trace key "${key}"`);
+  }
+  const severityFor = (key: "requirementGapSeverity" | "phaseGapSeverity"): void => {
+    const raw = section[key];
+    if (raw === undefined) return;
+    if (raw !== "info" && raw !== "warning" && raw !== "error") {
+      issues.push(`"trace.${key}" must be "info", "warning" or "error"`);
+      return;
+    }
+    config.trace[key] = raw;
+  };
+  severityFor("requirementGapSeverity");
+  severityFor("phaseGapSeverity");
 }
 
 // START_BLOCK_INTEGRATIONS

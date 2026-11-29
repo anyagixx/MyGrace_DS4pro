@@ -50,5 +50,6 @@
     <note-5>Incremental mode (--changed): git diff base (default HEAD) plus untracked files, or explicit --files without git; index changes trigger full index checks, entity changes only that entity, source changes only markup. `Scope: N changed file(s) (scanned: X, skipped: Y)` is printed and JSON adds data.scope.</note-5>
     <note-4>Sharding (ADR-6): graph-index and shard unions are validated like a flat index; shard problems use SHARD_COUNT_MISMATCH, SHARD_FILE_MISSING, SHARD_ROOT_INVALID, PATH_UNSAFE and per-shard INDEX_TOO_LARGE.</note-4>
     <note-6>v3.9.0 adds MODULE_PATH_MISSING (done/wip without PATH), TEST_FILE_NOT_FOUND for &lt;test-files&gt;/&lt;check-N&gt; paths, and CHECK_COMMAND_INVALID for untokenizable checks.</note-6>
+    <note-7>v3.11.0 validates optional structured &lt;evidence&gt; blocks (source/generatedAt, duplicates, empty, stale &gt;90 days).</note-7>
   </notes>
 </M-LINT>

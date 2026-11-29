@@ -1,6 +1,6 @@
 # MyGRACE Roadmap — from audit findings to a professional agent engineering harness
 
-> Status: **v3.10.0 shipped 2026-11-29** — final hardening: P0 corrections from a real 57-module project, atomic module/phase lifecycle commands, `trust --diff`, `verify --changed/--require-markers`, failure-digest metadata. CLI 17 commands / 15 skills. Phase-5 stays wip for external adoption. Quality/token gains remain unproven; Wave 7 tracks the remaining harder-rubric/N work. Baseline: v1.0.1 as audited on 2026-11-22
+> Status: **v3.11.0 shipped 2026-11-29** — final backlog closure: lifecycle + scaffold generators, `verify --concurrency`, configurable trace severity, structured `<evidence>`, cleanup of P0/P1 review defects. CLI 18 commands / 15 skills. Phase-5 stays wip for external adoption. Quality/token gains remain unproven; Wave 7 tracks the remaining harder-rubric/N work. Baseline: v1.0.1 as audited on 2026-11-22
 > (see `analysis/00-EXECUTIVE-ASSESSMENT.md` and appendices 01–04).
 > Target: a tool that AI coding agents can use with confidence on software of **any complexity** —
 > from a 3-module script to a 500-module monorepo, on repos you do not fully trust.
@@ -14,7 +14,7 @@
 > the capsule lifecycle is covered by fake-CLI tests. Real Octocode 0.29.2 graph session verified
 > (warm FastEmbed cache: MCP initialize ~2.1 s; `trace --code` 8/9 symbols; `impact --code-graph`
 > 4 module edges); the adapter now matches the real `graphrag` API.
-> Surface: **17 CLI commands · 21 MCP tools · 15 skills** (v2.0 breaking consolidation; migration guide in `docs/migrations/v2.0.md`; quickstart keeps the daily path to `next` + `ci`). Committed deterministic diagram IRs for
+> Surface: **18 CLI commands · 21 MCP tools · 15 skills** (v2.0 breaking consolidation; migration guide in `docs/migrations/v2.0.md`; quickstart keeps the daily path to `next` + `ci`). Committed deterministic diagram IRs for
 > three kinds; experimental capsules with allowlisted read-only programs, replay qualification,
 > judgment hand-back and deopt-to-skill (no token-savings claims; a 12-session
 > pre-registered pilot was inconclusive, see analysis/capsule-eval/report.md).
@@ -306,11 +306,21 @@ not code changes to the core.
 | Item | Resolution |
 |---|---|
 | Six-file manual close/open | `mygrace module open|close` and `mygrace phase open|close` update entity + indexes atomically, validate XML, and never partially write on a missing target. |
-| CLI surface/docs drift | 15 → 17 commands across README/AGENTS/templates/architecture/skills; DSH assets regenerated. |
+| CLI surface/docs drift | 15 → 18 commands across README/AGENTS/templates/architecture/skills; DSH assets regenerated. |
 | MCP `show_file` ergonomics | `file` canonical, `path` deprecated alias; root remains `projectRoot`. |
 | Failure digest provenance | timestamp + git commit SHA at the top of `.mygrace/last-failures.md`. |
 | Template duplicate MCP list | deduplicated to the 21 unique tools. |
 | Parallel verification | Deferred (`verify --concurrency`); documented. |
+
+### Wave 14 — Backlog closure — *v3.11.0*
+
+| Item | Resolution |
+|---|---|
+| Manual six-file status edits | `module open|close`, `phase open|close` (v3.10), now joined by `module new`, `phase new`, `verification scaffold`. |
+| Parallel waves waited on full verify | `verify --concurrency 1-8` bounded async pool; sequential checks inside a module; deterministic order. |
+| Free-form evidence | Optional structured `<evidence>` with lint validation + 90-day staleness warning. |
+| UC-level requirement noise | `trace.requirementGapSeverity` / `phaseGapSeverity` config, default info. |
+| CLI/docs drift after scaffolds | 18 commands; validators, templates, skills and DSH assets regenerated. |
 
 ## 6. Release gates checklist (copy into every release PR)
 

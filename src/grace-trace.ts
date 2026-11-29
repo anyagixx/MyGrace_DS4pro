@@ -648,14 +648,15 @@ function buildVerification(
 export function scanRequirements(
   root: string,
   moduleId: string,
-  modulePath: string
+  modulePath: string,
+  gapSeverity: "info" | "warning" | "error" = "info"
 ): { requirements: TraceRequirement[]; findings: Finding[] } {
   const findings: Finding[] = [];
   const file = TRACE_REQUIREMENTS_FILE.split("\\").join("/");
   const absolute = join(root, TRACE_REQUIREMENTS_FILE);
   if (!existsSync(absolute)) {
     findings.push(
-      finding("info", TRACE_FINDING_CODES.noRequirementLink, `docs/requirements.xml not found — no requirement link can be recorded.`, {
+      finding(gapSeverity, TRACE_FINDING_CODES.noRequirementLink, `docs/requirements.xml not found — no requirement link can be recorded.`, {
         file: "docs/requirements.xml",
         hint: "Add docs/requirements.xml (mygrace-plan skill) to trace modules back to requirements.",
       })
@@ -689,7 +690,7 @@ export function scanRequirements(
   if (matches.length === 0) {
     findings.push(
       finding(
-        "info",
+        gapSeverity,
         TRACE_FINDING_CODES.noRequirementLink,
         `no element in ${file} mentions ${moduleId}${modulePath.trim() === "" ? "" : ` or ${modulePath}`}.`,
         {
@@ -708,7 +709,11 @@ export function scanRequirements(
 }
 
 /** Phases whose plan file mentions the module (prefers an explicit `<step-N module=…>`). */
-export function scanPhases(root: string, moduleId: string): { phases: TracePhase[]; findings: Finding[] } {
+export function scanPhases(
+  root: string,
+  moduleId: string,
+  gapSeverity: "info" | "warning" | "error" = "info"
+): { phases: TracePhase[]; findings: Finding[] } {
   const findings: Finding[] = [];
   const planIndexFile = TRACE_PLAN_INDEX_FILE.split("\\").join("/");
   const planIndex = readIndexFileSafe(join(root, TRACE_PLAN_INDEX_FILE));
@@ -787,7 +792,7 @@ export function scanPhases(root: string, moduleId: string): { phases: TracePhase
 
   if (phases.length === 0) {
     findings.push(
-      finding("info", TRACE_FINDING_CODES.noPhaseLink, `no phase or step in ${TRACE_PLANS_DIR.split("\\").join("/")} mentions ${moduleId}.`, {
+      finding(gapSeverity, TRACE_FINDING_CODES.noPhaseLink, `no phase or step in ${TRACE_PLANS_DIR.split("\\").join("/")} mentions ${moduleId}.`, {
         file: planIndexFile,
         hint: "Reference the module from a phase step to keep the execution plan traceable.",
       })
@@ -918,10 +923,10 @@ export function traceModule(root: string, requestedId: string, options: { config
   const verificationBuild = buildVerification(root, config, moduleId, verificationRef, moduleRead.ok ? moduleRead.content : null);
   findings.push(...verificationBuild.findings);
 
-  const requirementScan = scanRequirements(root, moduleId, modulePath);
+  const requirementScan = scanRequirements(root, moduleId, modulePath, config.trace.requirementGapSeverity);
   findings.push(...requirementScan.findings);
 
-  const phaseScan = scanPhases(root, moduleId);
+  const phaseScan = scanPhases(root, moduleId, config.trace.phaseGapSeverity);
   findings.push(...phaseScan.findings);
 
   const dependents = computeDependents(loaded.entries, moduleId);

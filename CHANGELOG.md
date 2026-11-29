@@ -9,6 +9,38 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [3.11.0] — 2026-11-29
+
+Closes the remaining review backlog.
+
+### Added
+
+- **`mygrace module new` / `mygrace phase new` / `mygrace verification scaffold`**:
+  docs-only generator (variant A). Requires existing source/test paths; creates
+  the entity, both index rows and an optional phase step, validates XML, and
+  leaves no partial files when validation fails.
+- **`verify --concurrency 1-8`**: bounded async pool for independent modules;
+  checks inside a module stay sequential; results keep plan order; trust,
+  policy, audit, marker and failure-report semantics match sequential mode.
+- **`config.trace.requirementGapSeverity` / `phaseGapSeverity`** (`info|warning|error`,
+  default `info`): UC-level requirement gaps can be made warnings/errors without
+  losing required module→verification→test errors.
+- **Structured `<evidence>`**: optional verification block
+  (`source`, `generatedAt`, items) validated by lint; duplicate/missing fields
+  are errors, empty/stale (>90 days) are warnings. Prose `<notes>` remain valid.
+
+### Changed
+
+- CLI surface 17 → **18 commands** (adds `verification`); docs, skills, templates
+  and generated DSH assets updated.
+- `phase new` scaffold is 50 lines and passes `lint --strict` on an initialized
+  project; `module new` scaffold likewise lints clean.
+- ADR-16 records the lifecycle/scaffold/concurrency/evidence decisions.
+
+### Compatibility
+
+- Additive; defaults remain sequential and `info` severity, no docs migration.
+
 ## [3.10.0] — 2026-11-29
 
 Final hardening release from real-project feedback.

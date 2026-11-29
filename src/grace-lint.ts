@@ -785,6 +785,33 @@ function lintVerificationEntry(
       checkPath(token.replace(/^\.\//u, ""), `<${element.tag}> path`);
     }
   }
+
+  // Structured evidence (v3.11.0): optional but validated when present.
+  const evidence = findElements(document, (element) => element.tag === "evidence");
+  if (evidence.length > 1) {
+    issues.push(finding("error", "EVIDENCE_DUPLICATE", `${tag}: more than one <evidence> block`, { file: verificationFile }));
+  }
+  if (evidence.length === 1) {
+    const block = evidence[0] as XmlElement;
+    const source = (block.attrs.source ?? "").trim();
+    const generatedAt = (block.attrs.generatedAt ?? block.attrs["generated-at"] ?? "").trim();
+    if (source === "") {
+      issues.push(finding("error", "EVIDENCE_INVALID", `${tag}: <evidence> must declare source="<command or test file>"`, { file: verificationFile }));
+    }
+    if (generatedAt === "") {
+      issues.push(finding("error", "EVIDENCE_INVALID", `${tag}: <evidence> must declare generatedAt="<ISO-8601 date>"`, { file: verificationFile }));
+    } else if (Number.isNaN(Date.parse(generatedAt))) {
+      issues.push(finding("error", "EVIDENCE_INVALID", `${tag}: <evidence generatedAt="${generatedAt}"> is not an ISO-8601 date`, { file: verificationFile }));
+    } else if (Date.now() - Date.parse(generatedAt) > 90 * 24 * 60 * 60 * 1000) {
+      issues.push(finding("warning", "EVIDENCE_STALE", `${tag}: <evidence> is older than 90 days`, {
+        file: verificationFile,
+        hint: "Regenerate the evidence from `mygrace status`/`mygrace verify` or remove the block.",
+      }));
+    }
+    if (block.children.filter((child) => typeof child === "string" ? child.trim() !== "" : true).length === 0) {
+      issues.push(finding("warning", "EVIDENCE_EMPTY", `${tag}: <evidence> has no items`, { file: verificationFile }));
+    }
+  }
 }
 
 /**

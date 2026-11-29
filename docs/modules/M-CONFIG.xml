@@ -37,5 +37,6 @@
     <note-1>All problems are listed at once so agents can fix a config in one pass.</note-1>
     <note-2>Defaults keep existing projects working; nothing hardcodes src/ in new code.</note-2>
     <note-3>The config is covered by the trust record, so changing testRunner or allowCommands invalidates trust.</note-3>
+    <note-4>v3.11.0 adds optional `trace.requirementGapSeverity` / `phaseGapSeverity` (info|warning|error) for optional trace links.</note-4>
   </notes>
 </M-CONFIG>

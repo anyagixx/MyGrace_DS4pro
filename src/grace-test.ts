@@ -50,7 +50,7 @@
 // END_MODULE_MAP
 
 import { defineCommand } from "citty";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, sep } from "node:path";
@@ -1471,6 +1471,178 @@ export function runModuleTests(root: string, moduleId: string, options: RunModul
     authorization,
     allowUnsafeCommands: options.allowUnsafeCommands === true,
   });
+}
+
+interface AsyncSpawnResult {
+  status: number | null;
+  stdout: string;
+  stderr: string;
+  error?: Error;
+  timedOut?: boolean;
+}
+
+function spawnCheckAsync(executable: string, argv: readonly string[], cwd: string): Promise<AsyncSpawnResult> {
+  return new Promise((resolve) => {
+    let stdout = "";
+    let stderr = "";
+    let settled = false;
+    const finish = (result: AsyncSpawnResult): void => {
+      if (settled) return;
+      settled = true;
+      resolve(result);
+    };
+    const child = spawn(executable, [...argv], {
+      cwd,
+      shell: false,
+      env: process.env,
+      windowsHide: true,
+    });
+    const timer = setTimeout(() => {
+      child.kill();
+      finish({ status: null, stdout, stderr, timedOut: true });
+    }, 10 * 60_000);
+    child.stdout?.on("data", (chunk: Buffer | string) => {
+      if (stdout.length < 16 * 1024 * 1024) stdout += String(chunk);
+    });
+    child.stderr?.on("data", (chunk: Buffer | string) => {
+      if (stderr.length < 16 * 1024 * 1024) stderr += String(chunk);
+    });
+    child.on("error", (error) => {
+      clearTimeout(timer);
+      finish({ status: null, stdout, stderr, error });
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      finish({ status: code, stdout, stderr });
+    });
+  });
+}
+
+/** Async twin of executeModulePlan, used only by `verify --concurrency`. */
+async function executeModulePlanAsync(
+  root: string,
+  plan: ModulePlan,
+  options: ExecutePlanOptions
+): Promise<ModuleTestResult> {
+  const base = resultFromPlan(plan);
+  if (plan.status === "invalid" || plan.error !== undefined) {
+    const error = plan.error ?? { code: "INVALID_PLAN", message: "invalid module plan" };
+    return { ...base, error, output: `Error: ${error.message}` };
+  }
+  if (!options.authorization.authorized) {
+    const hint = trustRefusalHint(root, options.authorization);
+    return { ...base, refused: true, error: { code: "UNTRUSTED_PROJECT", message: hint }, output: hint };
+  }
+  const checks = plan.commands.length > 0
+    ? plan.commands
+    : [{ command: plan.command, argv: plan.argv, requiresShellOptIn: plan.requiresShellOptIn, ...(plan.optInReason === undefined ? {} : { optInReason: plan.optInReason }) }];
+
+  const shellRefused = checks.filter((check) => check.requiresShellOptIn && !options.authorization.shellOptIn);
+  if (shellRefused.length > 0) {
+    const commands = shellRefused.map((check) => `"${check.command}"`).join(", ");
+    const reasons = [...new Set(shellRefused.map((check) => check.optInReason ?? "needs a shell-style command"))].join("; ");
+    const hint = `The check command(s) for ${plan.module} need a shell-style opt-in (${reasons}): ${commands}. argv-only execution is the default; pass --allow-commands to run them.`;
+    for (const check of shellRefused) appendAuditRecord(root, { event: "shell_refused", module: plan.module, command: check.command, reason: "shell-opt-in-required" });
+    return { ...base, refused: true, error: { code: "SHELL_COMMAND_REFUSED", message: hint }, output: hint };
+  }
+  if (options.allowUnsafeCommands !== true) {
+    for (const check of checks) {
+      const unsafe = inspectUnsafeCommand(check.command);
+      if (unsafe === null) continue;
+      const location = unsafe.token === undefined ? "" : ` (token "${unsafe.token}"${unsafe.tokenIndex === undefined ? "" : ` at argv #${unsafe.tokenIndex}`})`;
+      const hint = `Refusing dangerous command for ${plan.module}: it matches "${unsafe.label}"${location}. Review it; pass --allow-unsafe-commands only if you really need it.`;
+      appendAuditRecord(root, { event: "policy_refused", module: plan.module, command: check.command, reason: unsafe.label });
+      return { ...base, refused: true, error: { code: "COMMAND_POLICY_DENIED", message: hint }, output: hint };
+    }
+  }
+
+  const startedAt = Date.now();
+  const checkResults: CheckRunResult[] = [];
+  let firstError: CheckRunResult["error"];
+  for (const [index, check] of checks.entries()) {
+    const [executable, ...argv] = check.argv;
+    if (executable === undefined) {
+      const error = { code: "CHECK_COMMAND_INVALID", message: `check-${index + 1} is empty.` };
+      checkResults.push({ index, command: check.command, ok: false, durationMs: 0, output: "", error });
+      firstError ??= error;
+      continue;
+    }
+    const checkStarted = Date.now();
+    const result = await spawnCheckAsync(executable, argv, root);
+    const durationMs = Date.now() - checkStarted;
+    const rawOutput = `${result.stdout}${result.stderr}`.trim();
+    if (result.error !== undefined || result.timedOut === true) {
+      const message = result.error !== undefined ? `cannot run "${executable}": ${result.error.message}` : `check timed out: ${check.command}`;
+      const error = { code: result.timedOut === true ? "CHECK_COMMAND_TIMEOUT" : "CHECK_COMMAND_FAILED", message };
+      checkResults.push({ index, command: check.command, ok: false, durationMs, output: options.compact ? compactOutput(message) : message, error });
+      firstError ??= error;
+      continue;
+    }
+    appendAuditRecord(root, {
+      event: "command_run", module: plan.module, check: index + 1, command: check.command,
+      exitCode: result.status, durationMs, authorization: options.authorization.via, shellOptIn: options.authorization.shellOptIn,
+    });
+    checkResults.push({ index, command: check.command, ok: result.status === 0, durationMs, output: options.compact === true ? compactOutput(rawOutput) : rawOutput, rawOutput });
+  }
+  const multiple = checkResults.length > 1;
+  const output = checkResults
+    .map((check) => multiple ? [`=== check-${check.index + 1}: ${check.command} — ${check.ok ? "ok" : "FAILED"} ===`, check.output].filter(Boolean).join("\n") : check.output)
+    .join("\n\n");
+  const observed = checkResults.map((check) => check.rawOutput ?? "").join("\n");
+  const missingMarkers = plan.markers.filter((marker) => !observed.includes(marker));
+  return {
+    ...base,
+    ok: checkResults.every((check) => check.ok),
+    durationMs: Date.now() - startedAt,
+    output,
+    checks: checkResults,
+    ...(plan.markers.length === 0 ? {} : { markers: plan.markers }),
+    ...(missingMarkers.length === 0 ? {} : { missingMarkers }),
+    ...(firstError === undefined ? {} : { error: firstError }),
+  };
+}
+
+/** Run plans concurrently with a bounded worker pool (verify --concurrency). */
+export async function runModulePlansConcurrent(
+  root: string,
+  plans: readonly ModulePlan[],
+  authorization: CommandAuthorization,
+  compact: boolean,
+  allowUnsafeCommands: boolean,
+  concurrency: number
+): Promise<BatchRunResult> {
+  const results = new Array<ModuleTestResult>(plans.length);
+  let next = 0;
+  const workers = Array.from({ length: Math.max(1, Math.min(concurrency, plans.length)) }, async () => {
+    while (true) {
+      const index = next;
+      next += 1;
+      if (index >= plans.length) return;
+      const plan = plans[index] as ModulePlan;
+      results[index] = await executeModulePlanAsync(root, plan, { compact, authorization, allowUnsafeCommands });
+    }
+  });
+  await Promise.all(workers);
+  const findings: Finding[] = [];
+  for (const result of results) {
+    if (result.ok) continue;
+    const problem = result.error;
+    findings.push(finding("error", problem?.code ?? "MODULE_TESTS_FAILED", `${result.module}: ${problem?.message ?? "tests failed"}`, {
+      ...(problem?.file === undefined ? {} : { file: problem.file }),
+      ...(problem?.hint === undefined ? {} : { hint: problem.hint }),
+    }));
+  }
+  const checksTotal = results.reduce((sum, result) => sum + (result.checks?.length ?? 1), 0);
+  const checksFailed = results.reduce((sum, result) => sum + (result.checks?.filter((check) => !check.ok).length ?? (result.ok ? 0 : 1)), 0);
+  return {
+    results,
+    findings,
+    failed: results.filter((result) => !result.ok && result.refused !== true).length,
+    refused: results.filter((result) => result.refused === true).length,
+    checksTotal,
+    checksFailed,
+    checksOk: checksTotal - checksFailed,
+  };
 }
 
 /** Run a batch of plans and aggregate the ADR-3 findings. */

@@ -19,6 +19,7 @@
   </required-log-markers>
 
   <notes>
+    <note-2>v3.11.0: configurable requirement/phase gap severity covered by test/grace-trace.test.ts.</note-2>
     <note-1>Covered by test/grace-trace.test.ts (command/gap matrix, provenance sources, dependents closure, exit codes, JSON envelope).</note-1>
     <note-2>Finding codes: MISSING_VERIFICATION_REF, VERIFICATION_FILE_MISSING, TEST_FILE_MISSING, MODULE_PATH_MISSING, MODULE_FILE_MISSING, XML_INVALID (errors); NO_DECLARED_COMMAND, NO_REQUIREMENT_LINK, NO_PHASE_LINK (info).</note-2>
     <note-3>CLI surface: mygrace trace &lt;ID&gt; [--module M-XXX] [--path .] [--format text|json].</note-3>

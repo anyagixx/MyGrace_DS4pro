@@ -86,6 +86,25 @@ describe("loadConfig() defaults", () => {
 
 // ─── valid overrides ───────────────────────────────────────────────────
 
+describe("loadConfig() trace settings", () => {
+  test("defaults to info/info and accepts valid severities", () => {
+    withProject(JSON.stringify({ trace: { requirementGapSeverity: "error" } }), (root) => {
+      const loaded = loadConfig(root).config;
+      expect(loaded.trace).toEqual({ requirementGapSeverity: "error", phaseGapSeverity: "info" });
+    });
+    withProject(undefined, (root) => {
+      expect(loadConfig(root).config.trace).toEqual({ requirementGapSeverity: "info", phaseGapSeverity: "info" });
+    });
+  });
+
+  test("rejects unknown severities and keys", () => {
+    expectConfigError(
+      JSON.stringify({ trace: { requirementGapSeverity: "loud", nope: true } }),
+      ['"trace.requirementGapSeverity" must be', 'unknown trace key "nope"']
+    );
+  });
+});
+
 describe("loadConfig() valid overrides", () => {
   test("applies every supported field and keeps defaults for omitted ones", () => {
     const config = {

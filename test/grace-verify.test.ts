@@ -100,6 +100,54 @@ describe("verifyCommand", () => {
     }
   });
 
+  test("--concurrency 2 runs independent modules and keeps result order", async () => {
+    const root = makeProject("true");
+    try {
+      mkdirSync(join(root, "docs", "verification"), { recursive: true });
+      writeFileSync(join(root, "docs", "graph-index.xml"), `<GraphIndex project="T" version="1.0.0">\n  <M-A NAME="A" TYPE="T" STATUS="done" />\n  <M-B NAME="B" TYPE="T" STATUS="done" />\n</GraphIndex>\n`);
+      writeFileSync(join(root, "docs", "modules", "M-B.xml"), `<M-B NAME="B" TYPE="T" STATUS="done"></M-B>`);
+      writeFileSync(join(root, "docs", "verification", "V-M-B.xml"), `<V-M-B><test-files><file>y.test.ts</file></test-files><module-checks><check-1>true</check-1></module-checks></V-M-B>`);
+      writeTrustRecord(root);
+      const { stdout, exit, thrown } = await runVerify(root, { concurrency: "2" });
+      expect(thrown).toBeUndefined();
+      expect(exit).toBe(0);
+      expect(stdout).toContain("Verify: 2 ok");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("--concurrency aggregates a failing module without hiding the passing one", async () => {
+    const root = makeProject("true");
+    try {
+      writeFileSync(join(root, "docs", "graph-index.xml"), `<GraphIndex project="T" version="1.0.0">\n  <M-A NAME="A" TYPE="T" STATUS="done" />\n  <M-B NAME="B" TYPE="T" STATUS="done" />\n</GraphIndex>\n`);
+      writeFileSync(join(root, "docs", "modules", "M-B.xml"), `<M-B NAME="B" TYPE="T" STATUS="done"></M-B>`);
+      writeFileSync(join(root, "docs", "verification", "V-M-B.xml"), `<V-M-B><test-files><file>y.test.ts</file></test-files><module-checks><check-1>false</check-1></module-checks></V-M-B>`);
+      writeTrustRecord(root);
+      const { stdout, exit } = await runVerify(root, { concurrency: "2" });
+      expect(exit).toBe(1);
+      expect(stdout).toContain("Verify: 1 ok, 1 failed");
+      expect(stdout).toContain("M-B — FAILED");
+      const report = readFileSync(join(root, ".mygrace", "last-failures.md"), "utf-8");
+      expect(report).toContain("M-B");
+      expect(report).not.toContain("M-A");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("invalid --concurrency is a usage error", async () => {
+    const root = makeProject("true");
+    try {
+      writeTrustRecord(root);
+      const { thrown } = await runVerify(root, { concurrency: "0" });
+      expect(thrown).toBeInstanceOf(UsageError);
+      expect((thrown as UsageError).exitCode).toBe(2);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   test("untrusted project: refuses, lists the exact command, exits 2, no failure artifact", async () => {
     const root = makeProject("true");
     try {

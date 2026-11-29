@@ -36,10 +36,12 @@
   </contract>
 
   <notes>
+    <note-5>Scaffolds follow variant A: source/test paths must already exist; no code is generated. They validate XML and indexes before atomic writes.</note-5>
     <note-4>Lifecycle commands change only STATUS; contracts, scenarios, commands and phase steps are untouched and both indexes are validated before/after the atomic rewrite.</note-4>
     <note-1>Index-first is enforced by design: commands read docs/*.xml indexes, not arbitrary files.</note-1>
     <note-2>Raw index text is validated before printing so a corrupt index never looks like an empty one.</note-2>
     <note-3>Ids printed from an index are re-validated defensively before they reach other tools.</note-3>
+    <note-5>Scaffolds follow variant A: source/test paths must already exist; no code is generated. They validate XML and indexes before atomic writes.</note-5>
     <note-4>Sharding: list/find/index and unique-prefix resolution read the transparent union of root and shard entries; module show still reads docs/modules/M-XXX.xml directly.</note-4>
   </notes>
 </M-MODULE>

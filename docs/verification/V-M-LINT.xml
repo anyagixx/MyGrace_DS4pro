@@ -20,6 +20,7 @@
 
   <notes>
     <note-1>Covered by test/grace-lint-strict.test.ts, test/grace-index.test.ts.</note-1>
+    <note-3>v3.11.0: optional structured &lt;evidence&gt; is validated; stale (&gt;90d) evidence is a warning.</note-3>
     <note-2>This is the acceptance gate for dogfooding: mygrace lint --path . --strict must exit 0.</note-2>
   </notes>
 </V-M-LINT>

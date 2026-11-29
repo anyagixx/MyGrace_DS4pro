@@ -43,7 +43,7 @@
 // END_CHANGE_SUMMARY
 
 import { defineCommand } from "citty";
-import { existsSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   findProjectRoot,
@@ -52,7 +52,7 @@ import {
   readIndexFileSafe,
 } from "./grace-common";
 import { EXIT, MyGraceError, UsageError, XmlError, createEnvelope, printJson } from "./grace-errors";
-import { assertEntityId, entityPath, type EntityKind } from "./grace-paths";
+import { assertEntityId, assertSafeRelativePath, entityPath, type EntityKind } from "./grace-paths";
 import { tryLoadConfig } from "./grace-config";
 import {
   applyShardPlan,
@@ -477,6 +477,299 @@ export const moduleShardCmd = defineCommand({
   },
 });
 
+// ─── Scaffolds (v3.11.0): docs entities + indexes only ─────────────────
+
+function templatePath(name: string): string {
+  return join(import.meta.dirname, "..", "templates", name);
+}
+
+function renderTemplate(name: string, vars: Record<string, string>): string {
+  const raw = readFileSync(templatePath(name), "utf-8");
+  return raw.replace(/\$(\w+)/g, (_match, key: string) => vars[key] ?? "");
+}
+
+function insertBeforeClosing(content: string, closing: string, line: string): string {
+  const index = content.lastIndexOf(closing);
+  if (index === -1) throw new UsageError(`Cannot find ${closing}; restore the index from templates/.`);
+  return `${content.slice(0, index)}${line}\n${content.slice(index)}`;
+}
+
+function writeValidated(path: string, content: string, file: string): void {
+  validateXmlOrThrow(content, file);
+  atomicRewrite(path, content);
+}
+
+function existingRelativeFile(root: string, value: string, label: string): string {
+  const safe = assertSafeRelativePath(value, label).split("\\").join("/");
+  if (!existsSync(join(root, safe))) throw new UsageError(`${label} "${safe}" does not exist; variant A creates docs only.`);
+  return safe;
+}
+
+function moduleNewCommand(): unknown {
+  return defineCommand({
+    meta: { name: "new", description: "Create a module contract + verification entry and both index rows (docs only)" },
+    args: {
+      id: { type: "positional", description: "Module ID (e.g. M-AUTH)" },
+      name: { type: "string", description: "Human-readable module name", required: true },
+      type: { type: "string", default: "CORE_LOGIC", description: "Module TYPE" },
+      path: { type: "string", description: "Existing source file (project-relative)", required: true },
+      depends: { type: "string", default: "", description: "Comma-separated module dependencies" },
+      phase: { type: "string", default: "", description: "Optional Phase-N to append a step to" },
+      priority: { type: "string", default: "medium", description: "Verification priority" },
+      test: { type: "string", description: "Existing test file (project-relative)", required: true },
+      command: { type: "string", description: "Check command (default: bun test <test>)" },
+      root: { type: "string", default: ".", description: "Project root" },
+      format: { type: "string", default: "text", description: "Output format: text or json" },
+    },
+    run: ({ args }) => {
+      const root = findProjectRoot(args.root);
+      const id = assertEntityId("module", typeof args.id === "string" ? args.id : "");
+      const path = existingRelativeFile(root, typeof args.path === "string" ? args.path : "", "source path");
+      const test = existingRelativeFile(root, typeof args.test === "string" ? args.test : "", "test file");
+      const phase = typeof args.phase === "string" && args.phase.trim() !== "" ? assertEntityId("phase", args.phase.trim()) : null;
+      const graphPath = join(root, "docs", "graph-index.xml");
+      const graph = readFileOrNull(graphPath);
+      if (graph === null) throw new UsageError("docs/graph-index.xml not found.");
+      if (new RegExp(`<${id}\\b`, "u").test(graph)) throw new UsageError(`${id} already exists in docs/graph-index.xml.`);
+      const modulePath = entityPath(root, "module", id);
+      if (existsSync(modulePath)) throw new UsageError(`docs/modules/${id}.xml already exists.`);
+      const verificationPath = join(root, "docs", "verification", `V-${id}.xml`);
+      if (existsSync(verificationPath)) throw new UsageError(`docs/verification/V-${id}.xml already exists.`);
+
+      const purpose = `Contract for ${String(args.name)}.`;
+      const moduleXml = renderTemplate("module/M-XXX.xml.template", {
+        MODULE_ID: id,
+        MODULE_NAME: String(args.name),
+        MODULE_TYPE: String(args.type),
+        MODULE_PURPOSE: purpose,
+        MODULE_PATH: path,
+        MODULE_DEPENDS: String(args.depends),
+        VERIFICATION_REF: `V-${id}`,
+      })
+        .replace(/<CrossLink[^>]*>\s*/u, "")
+        .replace(/M-XXX/g, id);
+      const command = typeof args.command === "string" && args.command.trim() !== "" ? args.command : `bun test ${test}`;
+      const verificationXml = renderTemplate("verification/V-M-XXX.xml.template", {
+        MODULE_ID: id,
+        PRIORITY: String(args.priority),
+        TEST_FILE_PATH: test,
+        VERIFICATION_COMMAND: command,
+        SUCCESS_SCENARIO_DESCRIPTION: `${String(args.name)} works on the success path.`,
+        FAILURE_SCENARIO_DESCRIPTION: `${String(args.name)} rejects invalid input with a coded error.`,
+        MODULE_NAME: String(args.name),
+        FUNCTION_NAME: "run",
+        BLOCK_NAME: "VALIDATE",
+      }).replace(/V-M-XXX/g, `V-${id}`);
+
+      const nextGraph = insertBeforeClosing(
+        graph,
+        "</GraphIndex>",
+        `  <${id} NAME="${String(args.name)}" TYPE="${String(args.type)}" STATUS="pending" PATH="${path}" DEPENDS="${String(args.depends)}" VERIFICATION_REF="V-${id}" />`
+      );
+      const verificationIndexPath = join(root, "docs", "verification-index.xml");
+      const verificationIndex = readFileOrNull(verificationIndexPath);
+      if (verificationIndex === null) throw new UsageError("docs/verification-index.xml not found.");
+      const nextVerificationIndex = insertBeforeClosing(
+        verificationIndex,
+        "</VerificationIndex>",
+        `  <V-${id} MODULE="${id}" PRIORITY="${String(args.priority)}" STATUS="pending" />`
+      );
+
+      let phaseWrite: { path: string; content: string; file: string } | null = null;
+      let planWrite: { path: string; content: string; file: string } | null = null;
+      let addedStep: number | null = null;
+      if (phase !== null) {
+        const phasePath = join(root, "docs", "plans", `${phase}.xml`);
+        const phaseContent = readFileOrNull(phasePath);
+        if (phaseContent === null) throw new UsageError(`docs/plans/${phase}.xml not found.`);
+        const steps = [...phaseContent.matchAll(/<step-(\d+)\b/gu)].map((match) => Number(match[1]));
+        const nextStep = (steps.length === 0 ? 0 : Math.max(...steps)) + 1;
+        const nextPhase = phaseContent.replace(
+          `</${phase}>`,
+          `  <step-${nextStep} module="${id}" description="Implement ${String(args.name)}." status="pending" />\n</${phase}>`
+        );
+        validateXmlOrThrow(nextPhase, `docs/plans/${phase}.xml`);
+        const planIndexPath = join(root, "docs", "plan-index.xml");
+        const planIndex = readFileOrNull(planIndexPath);
+        if (planIndex === null) throw new UsageError("docs/plan-index.xml not found.");
+        const nextPlanIndex = planIndex.replace(
+          new RegExp(`(<${phase}\\b[^>]*\\bsteps=")([^"]*)(")`, "u"),
+          `$1${nextStep}$3`
+        );
+        validateXmlOrThrow(nextPlanIndex, "docs/plan-index.xml");
+        phaseWrite = { path: phasePath, content: nextPhase, file: `docs/plans/${phase}.xml` };
+        planWrite = { path: planIndexPath, content: nextPlanIndex, file: "docs/plan-index.xml" };
+        addedStep = nextStep;
+      }
+
+      writeValidated(modulePath, moduleXml, `docs/modules/${id}.xml`);
+      writeValidated(verificationPath, verificationXml, `docs/verification/V-${id}.xml`);
+      writeValidated(graphPath, nextGraph, "docs/graph-index.xml");
+      writeValidated(verificationIndexPath, nextVerificationIndex, "docs/verification-index.xml");
+      if (phaseWrite !== null && planWrite !== null) {
+        atomicRewrite(phaseWrite.path, phaseWrite.content);
+        atomicRewrite(planWrite.path, planWrite.content);
+      }
+
+      const data = { root, id, module: `docs/modules/${id}.xml`, verification: `docs/verification/V-${id}.xml`, path, test, command, phase, ...(addedStep === null ? {} : { step: addedStep }) };
+      if (String(args.format) === "json") console.log(JSON.stringify({ ok: true, exitCode: 0, data, findings: [], meta: { command: "module new", root } }, null, 2));
+      else {
+        console.log(`Created ${id}`);
+        console.log(`  module:       docs/modules/${id}.xml`);
+        console.log(`  verification: docs/verification/V-${id}.xml`);
+        console.log(`  indexes:      docs/graph-index.xml, docs/verification-index.xml`);
+        if (phase !== null) console.log(`  phase step:   ${phase} (step-${addedStep ?? "?"})`);
+        console.log("Next: fill the contract purpose/annotations, implement the source, then `mygrace lint --strict`.");
+      }
+    },
+  });
+}
+
+function phaseNewCommand(): unknown {
+  return defineCommand({
+    meta: { name: "new", description: "Create a phase plan and plan-index row (no steps; docs only)" },
+    args: {
+      id: { type: "positional", description: "Phase ID (e.g. Phase-2)" },
+      name: { type: "string", description: "Phase name", required: true },
+      description: { type: "string", default: "Describe the phase outcome and scope.", description: "Phase description" },
+      root: { type: "string", default: ".", description: "Project root" },
+      format: { type: "string", default: "text", description: "Output format: text or json" },
+    },
+    run: ({ args }) => {
+      const root = findProjectRoot(args.root);
+      const id = assertEntityId("phase", typeof args.id === "string" ? args.id : "");
+      const phasePath = join(root, "docs", "plans", `${id}.xml`);
+      if (existsSync(phasePath)) throw new UsageError(`docs/plans/${id}.xml already exists.`);
+      const planIndexPath = join(root, "docs", "plan-index.xml");
+      const planIndex = readFileOrNull(planIndexPath);
+      if (planIndex === null) throw new UsageError("docs/plan-index.xml not found.");
+      if (new RegExp(`<${id}\\b`, "u").test(planIndex)) throw new UsageError(`${id} already exists in docs/plan-index.xml.`);
+
+      const description = String(args.description);
+      const body = [
+        `<!-- Phase plan. Target length: 50-200 lines. -->`,
+        `<${id} name="${String(args.name)}" status="pending">`,
+        `  <description>${description}</description>`,
+        ``,
+        `  <outcome>`,
+        `    <item-1>Phase outcome: ${description}</item-1>`,
+        `    <item-2>Every step is executed through mygrace-execute with its module contract.</item-2>`,
+        `    <item-3>All declared module checks pass and the phase is closed with mygrace phase close ${id}.</item-3>`,
+        `  </outcome>`,
+        ``,
+        `  <deliverables>`,
+        `    <item-1>Modules and verification entities for this phase, recorded in the three indexes.</item-1>`,
+        `    <item-2>Runbooks/API notes needed by operators, linked from module contracts.</item-2>`,
+        `    <item-3>Evidence recorded from mygrace status and mygrace verify.</item-3>`,
+        `  </deliverables>`,
+        ``,
+        `  <acceptance-gates>`,
+        `    <item-1>mygrace lint --strict passes.</item-1>`,
+        `    <item-2>mygrace ci passes; project commands are trusted only after review.</item-2>`,
+        `    <item-3>mygrace phase close ${id} updates the phase and plan index atomically.</item-3>`,
+        `  </acceptance-gates>`,
+        ``,
+        `  <risks>`,
+        `    <item-1>Scope creep: keep each scope item tied to a module id.</item-1>`,
+        `    <item-2>Unverified assumptions: resolve them in mygrace-grilling before adding steps.</item-2>`,
+        `  </risks>`,
+        ``,
+        `  <notes>`,
+        `    <note-1>Add steps with <step-1 module="M-XXX" description="..." status="pending" />.</note-1>`,
+        `    <note-2>Keep this file within the 50-200 line phase budget.</note-2>`,
+        `    <note-3>Do not create code in this file; contracts live in docs/modules/.</note-3>`,
+        `    <note-4>Run mygrace lint --strict after editing.</note-4>`,
+        `    <note-5>This scaffold intentionally contains no steps; add them from mygrace-plan.</note-5>`,
+        `    <note-6>Use one step per module so a worker can execute without rereading the phase.</note-6>`,
+        `    <note-7>Record operational consequences in the relevant module notes.</note-7>`,
+        `    <note-8>Keep phase status and plan-index status in sync (lifecycle command).</note-8>`,
+        `    <note-9>Every step names a module id that exists in docs/graph-index.xml.</note-9>`,
+        `    <note-10>A step is done only after its module checks pass and evidence is recorded.</note-10>`,
+        `    <note-11>Keep step descriptions actionable; link to the module contract instead of duplicating it.</note-11>`,
+        `    <note-12>If a step grows beyond one module, split it into separate steps.</note-12>`,
+        `    <note-13>Record deviations as module notes, not as hidden changes to this plan.</note-13>`,
+        `    <note-14>Run mygrace impact after changing this phase to see affected modules.</note-14>`,
+        `    <note-15>Keep the phase outcome measurable so close is evidence-based.</note-15>`,
+        `    <note-16>Update requirements/technology links when scope changes.</note-16>`,
+        `    <note-17>Do not archive the phase before all steps and indexes agree.</note-17>`,
+        `    <note-18>Use mygrace next to choose the first executable step.</note-18>`,
+        `    <note-19>If blocked, record the blocker in the step description and ask for a decision.</note-19>`,
+        `    <note-20>Close only after mygrace ci passes on the final tree.</note-20>`,
+        `  </notes>`,
+        `</${id}>`,
+        ``,
+      ].join("\n");
+      const nextPlanIndex = insertBeforeClosing(
+        planIndex,
+        "</PlanIndex>",
+        `  <${id} name="${String(args.name)}" status="pending" steps="0" />`
+      );
+      mkdirSync(join(root, "docs", "plans"), { recursive: true });
+      writeValidated(phasePath, body, `docs/plans/${id}.xml`);
+      writeValidated(planIndexPath, nextPlanIndex, "docs/plan-index.xml");
+      const data = { root, id, phase: `docs/plans/${id}.xml`, steps: 0 };
+      if (String(args.format) === "json") console.log(JSON.stringify({ ok: true, exitCode: 0, data, findings: [], meta: { command: "phase new", root } }, null, 2));
+      else {
+        console.log(`Created ${id}`);
+        console.log(`  phase: docs/plans/${id}.xml`);
+        console.log("Next: add steps via mygrace-plan or module new --phase, then `mygrace lint --strict`.");
+      }
+    },
+  });
+}
+
+function verificationScaffoldCommand(): unknown {
+  return defineCommand({
+    meta: { name: "scaffold", description: "Create docs/verification/V-M-XXX.xml and its index row for an existing module" },
+    args: {
+      id: { type: "positional", description: "Module ID (e.g. M-AUTH)" },
+      test: { type: "string", description: "Existing test file (project-relative)", required: true },
+      command: { type: "string", description: "Check command (default: bun test <test>)" },
+      priority: { type: "string", default: "medium", description: "Verification priority" },
+      root: { type: "string", default: ".", description: "Project root" },
+      format: { type: "string", default: "text", description: "Output format: text or json" },
+    },
+    run: ({ args }) => {
+      const root = findProjectRoot(args.root);
+      const id = assertEntityId("module", typeof args.id === "string" ? args.id : "");
+      const graphPath = join(root, "docs", "graph-index.xml");
+      const graph = readFileOrNull(graphPath);
+      if (graph === null || !new RegExp(`<${id}\\b`, "u").test(graph)) throw new UsageError(`${id} is not in docs/graph-index.xml.`);
+      const verificationPath = join(root, "docs", "verification", `V-${id}.xml`);
+      if (existsSync(verificationPath)) throw new UsageError(`docs/verification/V-${id}.xml already exists.`);
+      const test = existingRelativeFile(root, typeof args.test === "string" ? args.test : "", "test file");
+      const command = typeof args.command === "string" && args.command.trim() !== "" ? args.command : `bun test ${test}`;
+      const content = renderTemplate("verification/V-M-XXX.xml.template", {
+        MODULE_ID: id,
+        PRIORITY: String(args.priority),
+        TEST_FILE_PATH: test,
+        VERIFICATION_COMMAND: command,
+        SUCCESS_SCENARIO_DESCRIPTION: `${id} works on the success path.`,
+        FAILURE_SCENARIO_DESCRIPTION: `${id} rejects invalid input with a coded error.`,
+        MODULE_NAME: id,
+        FUNCTION_NAME: "run",
+        BLOCK_NAME: "VALIDATE",
+      }).replace(/V-M-XXX/g, `V-${id}`);
+      const verificationIndexPath = join(root, "docs", "verification-index.xml");
+      const verificationIndex = readFileOrNull(verificationIndexPath);
+      if (verificationIndex === null) throw new UsageError("docs/verification-index.xml not found.");
+      const nextIndex = insertBeforeClosing(
+        verificationIndex,
+        "</VerificationIndex>",
+        `  <V-${id} MODULE="${id}" PRIORITY="${String(args.priority)}" STATUS="pending" />`
+      );
+      writeValidated(verificationPath, content, `docs/verification/V-${id}.xml`);
+      writeValidated(verificationIndexPath, nextIndex, "docs/verification-index.xml");
+      const data = { root, id, verification: `docs/verification/V-${id}.xml`, test, command };
+      if (String(args.format) === "json") console.log(JSON.stringify({ ok: true, exitCode: 0, data, findings: [], meta: { command: "verification scaffold", root } }, null, 2));
+      else {
+        console.log(`Created docs/verification/V-${id}.xml`);
+        console.log("Review the command/scenarios, then run `mygrace trust` before executing it.");
+      }
+    },
+  });
+}
+
 // ─── Lifecycle: module/phase open·close (v3.10.0) ─────────────────────
 
 type LifecycleKind = "module" | "phase";
@@ -596,8 +889,9 @@ function runLifecycle(
 }
 
 export const moduleLifecycleCommand = defineCommand({
-  meta: { name: "module", description: "Module lifecycle: open (wip) or close (done) atomically across entity + indexes" },
+  meta: { name: "module", description: "Module lifecycle: new/open/close atomically across entity + indexes" },
   subCommands: {
+    new: moduleNewCommand() as never,
     open: defineCommand({
       meta: { name: "open", description: "Set a module and its verification entry to STATUS=wip" },
       args: {
@@ -620,8 +914,9 @@ export const moduleLifecycleCommand = defineCommand({
 });
 
 export const phaseLifecycleCommand = defineCommand({
-  meta: { name: "phase", description: "Phase lifecycle: open (wip) or close (done) atomically across phase + plan index" },
+  meta: { name: "phase", description: "Phase lifecycle: new/open/close across phase + plan index" },
   subCommands: {
+    new: phaseNewCommand() as never,
     open: defineCommand({
       meta: { name: "open", description: "Set a phase to STATUS=wip" },
       args: {
@@ -653,6 +948,7 @@ export const moduleCommand = defineCommand({
     show: moduleShowCmd,
     list: moduleListCmd,
     shard: moduleShardCmd,
+    new: moduleNewCommand() as never,
   },
 });
 
@@ -663,6 +959,7 @@ export const phaseCommand = defineCommand({
   subCommands: {
     index: phaseIndexCmd,
     show: phaseShowCmd,
+    new: phaseNewCommand() as never,
   },
 });
 
@@ -670,5 +967,12 @@ export const verificationCommand = defineCommand({
   meta: { name: "verification", description: "Verification operations (index-based)" },
   subCommands: {
     index: verificationIndexCmd,
+  },
+});
+
+export const verificationScaffoldGroup = defineCommand({
+  meta: { name: "verification", description: "Verification authoring: scaffold a V-M-XXX file" },
+  subCommands: {
+    scaffold: verificationScaffoldCommand() as never,
   },
 });

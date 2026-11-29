@@ -70,3 +70,17 @@ priority) and run `mygrace lint --strict --path <root>`.
 Updated `docs/verification/V-M-XXX.xml` + index entry, a short verification
 matrix (module | file | checks | markers), and the explicit next command
 (`mygrace trust` then `mygrace verify --module M-XXX`).
+
+## Structured evidence (v3.11.0)
+
+Optional, lint-validated block in a verification file:
+
+```xml
+<evidence source="mygrace status --format json" generatedAt="2026-11-29" commit="abc1234">
+  <item>What was observed and where.</item>
+</evidence>
+```
+
+Rules: one block, `source` and ISO-8601 `generatedAt` required, at least one
+line; empty is a warning and >90 days is `EVIDENCE_STALE` (warning). Prose
+`<notes>` remain valid. Regenerate evidence after material changes.

@@ -19,6 +19,11 @@
     <marker-1>[$MODULE_NAME][$FUNCTION_NAME][$BLOCK_NAME]</marker-1>
   </required-log-markers>
 
+  <!-- Optional structured evidence (v3.11.0): validated by lint; stale >90d is a warning.
+       <evidence source="mygrace status --format json" generatedAt="2026-11-29" commit="...">
+         <item>What was observed and where.</item>
+       </evidence> -->
+
   <notes>
     <!-- Verification design notes, edge cases, integration considerations -->
   </notes>

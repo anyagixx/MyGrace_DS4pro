@@ -358,6 +358,33 @@ describe("path and dependency integrity", () => {
     expect(found.length).toBeGreaterThanOrEqual(2);
   });
 
+  test("structured evidence is validated (missing attrs/duplicate/stale)", () => {
+    const root = project({
+      graph: `<GraphIndex>\n  <M-A NAME="A" TYPE="CORE" STATUS="done" PATH="src/a.ts" VERIFICATION_REF="V-M-A" />\n</GraphIndex>\n`,
+      verification: `<VerificationIndex>\n  <V-M-A MODULE="M-A" PRIORITY="high" STATUS="done" />\n</VerificationIndex>\n`,
+      modules: { "M-A.xml": `<M-A NAME="A" TYPE="CORE" STATUS="done"><path>src/a.ts</path><verification-ref>V-M-A</verification-ref></M-A>` },
+      verifications: {
+        "V-M-A.xml": `<V-M-A MODULE="M-A" PRIORITY="high" STATUS="done"><test-files><file>src/a.test.ts</file></test-files><module-checks><check-1>true</check-1></module-checks><evidence source="x" generatedAt="2020-01-01"><item>old</item></evidence></V-M-A>`,
+      },
+      files: { "src/a.ts": "export const a = 1;\n", "src/a.test.ts": "// test\n" },
+    });
+    const codesFound = codes(findingsFor(root, relaxedConfig()));
+    expect(codesFound).toContain("EVIDENCE_STALE");
+  });
+
+  test("evidence without source/generatedAt is EVIDENCE_INVALID", () => {
+    const root = project({
+      graph: `<GraphIndex>\n  <M-A NAME="A" TYPE="CORE" STATUS="done" PATH="src/a.ts" VERIFICATION_REF="V-M-A" />\n</GraphIndex>\n`,
+      verification: `<VerificationIndex>\n  <V-M-A MODULE="M-A" PRIORITY="high" STATUS="done" />\n</VerificationIndex>\n`,
+      modules: { "M-A.xml": `<M-A NAME="A" TYPE="CORE" STATUS="done"><path>src/a.ts</path><verification-ref>V-M-A</verification-ref></M-A>` },
+      verifications: {
+        "V-M-A.xml": `<V-M-A MODULE="M-A" PRIORITY="high" STATUS="done"><test-files><file>src/a.test.ts</file></test-files><module-checks><check-1>true</check-1></module-checks><evidence><item>x</item></evidence></V-M-A>`,
+      },
+      files: { "src/a.ts": "export const a = 1;\n", "src/a.test.ts": "// test\n" },
+    });
+    expect(codes(findingsFor(root, relaxedConfig()))).toContain("EVIDENCE_INVALID");
+  });
+
   test("existing verification test/command paths stay clean", () => {
     const root = project({
       graph: `<GraphIndex>\n  <M-A NAME="A" TYPE="CORE" STATUS="done" PATH="src/a.ts" VERIFICATION_REF="V-M-A" />\n</GraphIndex>\n`,

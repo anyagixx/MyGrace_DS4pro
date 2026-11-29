@@ -11,6 +11,7 @@
   <scenarios>
     <scenario-1 kind="success">Scoped verify runs trusted commands and reports ok/exit 0.</scenario-1>
     <scenario-2 kind="failure">Failures write .mygrace/last-failures.md and exit 1; untrusted runs refuse before spawning.</scenario-2>
+    <scenario-3 kind="success">--concurrency 1-8 runs independent modules in a bounded async pool; checks stay sequential and output order is deterministic.</scenario-3>
   </scenarios>
 
   <required-log-markers>
@@ -19,5 +20,6 @@
 
   <notes>
     <note-1>Covered by test/grace-verify.test.ts.</note-1>
+    <note-2>v3.11.0: --concurrency tested for success, failure aggregation and invalid values; default 1 keeps sequential semantics.</note-2>
   </notes>
 </V-M-VERIFY>

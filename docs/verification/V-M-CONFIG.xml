@@ -19,5 +19,6 @@
 
   <notes>
     <note-1>Covered by test/grace-config.test.ts.</note-1>
+    <note-2>v3.11.0: trace.requirementGapSeverity / phaseGapSeverity validated (info|warning|error).</note-2>
   </notes>
 </V-M-CONFIG>

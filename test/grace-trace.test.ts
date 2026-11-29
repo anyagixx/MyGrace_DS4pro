@@ -216,6 +216,35 @@ describe("resolveTraceModuleId", () => {
   });
 });
 
+describe("trace requirement-gap severity", () => {
+  test("configured severity changes NO_REQUIREMENT_LINK and exit code", () => {
+    const root = makeProject({
+      requirementsMention: false,
+      config: { trace: { requirementGapSeverity: "error" } },
+    });
+    try {
+      const result = traceModule(root, "M-A");
+      const gap = result.findings.find((item) => item.code === TRACE_FINDING_CODES.noRequirementLink);
+      expect(gap?.severity).toBe("error");
+      expect(result.exitCode).toBe(1);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("default remains info", () => {
+    const root = makeProject({ requirementsMention: false });
+    try {
+      const result = traceModule(root, "M-A");
+      const gap = result.findings.find((item) => item.code === TRACE_FINDING_CODES.noRequirementLink);
+      expect(gap?.severity).toBe("info");
+      expect(result.exitCode).toBe(0);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("traceModule — full clean chain", () => {
   test("returns the whole chain with no errors", () => {
     const root = makeProject({ dependents: true });

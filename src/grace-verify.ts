@@ -44,6 +44,7 @@ import {
   resolveModuleIds,
   runCommandOutcome,
   runModulePlans,
+  runModulePlansConcurrent,
 } from "./grace-test";
 import type { CommandOutcome, ModuleTestResult } from "./grace-test";
 import { computeImpact } from "./grace-impact";
@@ -135,10 +136,11 @@ export const verifyCommand = defineCommand({
     },
     base: { type: "string", default: "HEAD", description: "With --changed: git revision to diff against" },
     files: { type: "string", default: "", description: "With --changed: explicit comma/space-separated changed files (no git needed)" },
+    concurrency: { type: "string", default: "1", description: "Parallel modules (1-8); checks inside a module stay sequential" },
   },
   run: async ({ args }) => {
     const format = parseOutputFormat(args.format);
-    await runCommandOutcome<unknown>(format, { command: "verify" }, (): CommandOutcome<unknown> => {
+    await runCommandOutcome<unknown>(format, { command: "verify" }, async (): Promise<CommandOutcome<unknown>> => {
       const root = findProjectRoot(args.path ?? ".");
       const config = loadConfig(root).config;
       if (args.changed === true && (args.module !== undefined || args.all === true)) {
@@ -164,6 +166,12 @@ export const verifyCommand = defineCommand({
         modules = resolveModuleIds(root, args.module, args.all, "verify");
       }
       const plans = planAllModules(root, modules, config);
+      const concurrency = Number(args.concurrency ?? 1);
+      if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 8) {
+        throw new UsageError("--concurrency must be an integer between 1 and 8.", {
+          hint: "Use 1 for sequential (default), or 2-8 for independent modules.",
+        });
+      }
       const authorization = authorizeCommands(root, config, args.allowCommands === true);
       const runnable = plans.filter((plan) => plan.status === "ready");
       const findings: Finding[] = [];
@@ -196,7 +204,9 @@ export const verifyCommand = defineCommand({
         return { envelope, print: () => lines.forEach((line) => console.log(line)) };
       }
 
-      const batch = runModulePlans(root, plans, authorization, true, args.allowUnsafeCommands === true);
+      const batch = concurrency > 1
+        ? await runModulePlansConcurrent(root, plans, authorization, true, args.allowUnsafeCommands === true, concurrency)
+        : runModulePlans(root, plans, authorization, true, args.allowUnsafeCommands === true);
       findings.push(...batch.findings);
 
       const markerFindings = batch.results.flatMap((result) => {
