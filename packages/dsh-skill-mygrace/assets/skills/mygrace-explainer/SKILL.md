@@ -43,8 +43,9 @@ source (module files are a deprecated fallback; `testRunner` from config is the
 last fallback). `mygrace verify` / `mygrace verify` refuse to execute those
 commands unless `.mygrace/trust.json` is current (`mygrace trust` after review),
 `config.allowCommands` is true, or `--allow-commands` is passed. `.mygrace/` is
-gitignored local state; editing docs/modules, docs/verification or the config
-invalidates the record. Commands run argv-only, never through a shell.
+gitignored local state; changing a declared <module-checks> command or the config
+invalidates the record (editing notes/scenarios does not). Commands run argv-only,
+never through a shell; `mygrace trust --diff` shows command-level changes.
 
 ## Enforcement
 

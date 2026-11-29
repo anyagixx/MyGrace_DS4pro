@@ -34,9 +34,10 @@ destructive removal, eval/encoded payloads, device writes, publishing, out-of-tr
 redirects) are refused unless `--allow-unsafe-commands` is passed explicitly.
 Every execution/refusal is appended to `.mygrace/audit.log` (local, gitignored).
 
-`.mygrace/` is local state: **never commit it** (add it to `.gitignore`). Editing
-`docs/modules/`, `docs/verification/` or the config invalidates the record — run
-`mygrace trust` again. If a command is refused, report the refusal; do not
+`.mygrace/` is local state: **never commit it** (add it to `.gitignore`). Changing
+a declared `<module-checks>` command or the config invalidates the record
+(editing notes/scenarios does not) — run `mygrace trust` again; use
+`mygrace trust --diff` to see command changes. If a command is refused, report the refusal; do not
 bypass it.
 
 ## Optional external inputs (v3.1)

@@ -45,7 +45,8 @@ import {
   runModulePlans,
 } from "./grace-test";
 import type { CommandOutcome, ModuleTestResult } from "./grace-test";
-import { TrustError } from "./grace-errors";
+import { computeImpact } from "./grace-impact";
+import { EXIT, MyGraceError, TrustError, UsageError } from "./grace-errors";
 
 /** Directory and file used to persist the last failing digest (project-relative). */
 export const FAILURE_REPORT_DIR = ".mygrace";
@@ -56,12 +57,21 @@ export const FAILURE_REPORT_FILENAME = "last-failures.md";
  * stale artifact can never be mistaken for a passing run.
  */
 export function writeFailureReport(root: string, results: readonly ModuleTestResult[]): { path: string } | { error: string } {
-  const failed = results.filter((result) => !result.ok);
-  if (failed.length === 0) return { error: "not called: no failures" };
+  const failed = results.filter((result) => !result.ok && result.refused !== true);
+  if (failed.length === 0) return { error: "not called: no test failures (refusals are not test failures)" };
   const lines: string[] = [];
   for (const result of failed) {
     lines.push(`=== ${result.module} — FAILED ===`);
-    if (result.command !== undefined) lines.push(`command: ${result.command}`);
+    if (result.commands !== undefined && result.commands.length > 1) {
+      result.commands.forEach((command, index) => lines.push(`check-${index + 1}: ${command}`));
+    } else if (result.command !== undefined) {
+      lines.push(`command: ${result.command}`);
+    }
+    if (result.checks !== undefined) {
+      for (const check of result.checks) {
+        if (!check.ok) lines.push(`failed check-${check.index + 1}: ${check.command}`);
+      }
+    }
     if (result.files.length > 0) lines.push(`files: ${result.files.join(", ")}`);
     if (result.error !== undefined) lines.push(`error: [${result.error.code}] ${result.error.message}`);
     if (result.output) lines.push(result.output);
@@ -98,13 +108,46 @@ export const verifyCommand = defineCommand({
       default: false,
       description: "One-off opt-in for deny-listed dangerous command patterns (privilege escalation, network tools, destructive commands)",
     },
+    requireMarkers: {
+      type: "boolean",
+      default: false,
+      description: "Treat declared <required-log-markers> missing from captured output as errors (default: warning)",
+    },
+    changed: {
+      type: "boolean",
+      default: false,
+      description: "Verify only modules affected by changed files (requires git or --files)",
+    },
+    base: { type: "string", default: "HEAD", description: "With --changed: git revision to diff against" },
+    files: { type: "string", default: "", description: "With --changed: explicit comma/space-separated changed files (no git needed)" },
   },
   run: async ({ args }) => {
     const format = parseOutputFormat(args.format);
     await runCommandOutcome<unknown>(format, { command: "verify" }, (): CommandOutcome<unknown> => {
       const root = findProjectRoot(args.path ?? ".");
       const config = loadConfig(root).config;
-      const modules = resolveModuleIds(root, args.module, args.all, "verify");
+      if (args.changed === true && (args.module !== undefined || args.all === true)) {
+        throw new UsageError("--changed cannot be combined with --module or --all.", {
+          hint: "Use --changed alone (with --base/--files) to verify the impact set.",
+        });
+      }
+      let modules: string[];
+      if (args.changed === true) {
+        const base = typeof args.base === "string" ? args.base : "HEAD";
+        const files = typeof args.files === "string" ? args.files : "";
+        const impact = computeImpact(root, {
+          ...(files === "" ? {} : { files }),
+          ...(base === "HEAD" || base === "" ? {} : { since: base }),
+        });
+        modules = impact.directModules;
+        if (modules.length === 0) {
+          throw new UsageError("--changed found no affected modules.", {
+            hint: 'Pass --files a,b,c or a --base with real changes; "mygrace impact --changed" explains the scope.',
+          });
+        }
+      } else {
+        modules = resolveModuleIds(root, args.module, args.all, "verify");
+      }
       const plans = planAllModules(root, modules, config);
       const authorization = authorizeCommands(root, config, args.allowCommands === true);
       const runnable = plans.filter((plan) => plan.status === "ready");
@@ -141,10 +184,28 @@ export const verifyCommand = defineCommand({
       const batch = runModulePlans(root, plans, authorization, true, args.allowUnsafeCommands === true);
       findings.push(...batch.findings);
 
+      const markerFindings = batch.results.flatMap((result) => {
+        if (result.missingMarkers === undefined || result.missingMarkers.length === 0) return [];
+        return [
+          finding(
+            args.requireMarkers === true ? "error" : "warning",
+            "REQUIRED_MARKER_MISSING",
+            `${result.module}: required log marker(s) not observed: ${result.missingMarkers.join(", ")}`,
+            {
+              hint: "Emit the declared markers in test output, or update <required-log-markers>.",
+            }
+          ),
+        ];
+      });
+      findings.push(...markerFindings);
+
+      const failedResults = batch.results.filter((result) => !result.ok && result.refused !== true);
+      const refusedResults = batch.results.filter((result) => result.refused === true);
+
       let reportNote = "";
       let reportPath: string | null = null;
-      if (batch.failed > 0) {
-        const report = writeFailureReport(root, batch.results);
+      if (failedResults.length > 0) {
+        const report = writeFailureReport(root, failedResults);
         if ("error" in report) {
           findings.push(
             finding("warning", "FAILURE_REPORT_UNWRITABLE", `Could not write .mygrace/${FAILURE_REPORT_FILENAME}: ${report.error}`, {
@@ -161,17 +222,44 @@ export const verifyCommand = defineCommand({
       const lines: string[] = [];
       for (const result of batch.results) {
         if (result.ok) continue;
-        lines.push(`=== ${result.module} — FAILED ===`);
-        if (result.command !== undefined) lines.push(`command: ${result.command}`);
+        const refused = result.refused === true;
+        lines.push(`=== ${result.module} — ${refused ? "REFUSED (policy)" : "FAILED"} ===`);
+        if (result.commands !== undefined && result.commands.length > 1) {
+          for (const command of result.commands) lines.push(`command: ${command}`);
+        } else if (result.command !== undefined) {
+          lines.push(`command: ${result.command}`);
+        }
         if (result.error !== undefined) lines.push(`error: [${result.error.code}] ${result.error.message}`);
+        if (result.checks !== undefined && result.checks.length > 0) {
+          for (const check of result.checks) {
+            lines.push(`  check-${check.index + 1}: ${check.ok ? "ok" : "FAILED"} — ${check.command}`);
+          }
+        }
         if (result.output) lines.push(result.output);
         lines.push("");
       }
-      lines.push(
-        batch.failed > 0
-          ? `Verify: ${batch.results.length - batch.failed} ok, ${batch.failed} failed${reportNote}`
-          : `Verify: ${batch.results.length} ok`
-      );
+      for (const marker of markerFindings) {
+        lines.push(`${marker.severity === "error" ? "✗" : "⚠"} [${marker.code}] ${marker.message}`);
+      }
+      const summaryLine =
+        batch.refused > 0
+          ? `Verify: ${batch.checksOk} ok, ${batch.checksFailed} failed, ${batch.refused} refused${reportNote}`
+          : batch.failed > 0
+            ? `Verify: ${batch.checksOk} ok, ${batch.checksFailed} failed${reportNote}`
+            : `Verify: ${batch.checksOk} ok`;
+      lines.push(summaryLine);
+
+      const refusalError =
+        batch.refused > 0
+          ? new MyGraceError(
+              "COMMAND_REFUSED",
+              `${batch.refused} module(s) were refused before execution (policy or shell opt-in); nothing from those modules ran.`,
+              {
+                exitCode: EXIT.USAGE,
+                hint: "Review the commands; pass --allow-commands for shell-style checks and --allow-unsafe-commands only for intentional deny-listed commands.",
+              }
+            )
+          : undefined;
 
       const envelope = createEnvelope({
         data: {
@@ -179,18 +267,24 @@ export const verifyCommand = defineCommand({
           modules: batch.results.map((result) => ({
             module: result.module,
             ok: result.ok,
+            refused: result.refused === true,
             command: result.command ?? null,
+            commands: result.commands ?? (result.command === undefined ? [] : [result.command]),
+            checks: result.checks ?? [],
             source: result.source ?? null,
             files: result.files,
             ...(result.error === undefined ? {} : { error: result.error }),
           })),
-          summary: { total: batch.results.length, failed: batch.failed, ok: batch.results.length - batch.failed },
+          summary: { total: batch.results.length, failed: batch.failed, ok: batch.results.length - batch.failed - batch.refused },
+          commands: { total: batch.checksTotal, failed: batch.checksFailed, ok: batch.checksOk, refused: batch.refused },
           authorization: { via: authorization.via, trusted: authorization.trust.trusted },
           failureReport: reportPath,
         },
         findings,
+        ...(refusalError === undefined ? {} : { error: refusalError }),
         meta: { command: "verify", root },
       });
+      return { envelope, print: () => lines.forEach((line) => console.log(line)) };
       return { envelope, print: () => lines.forEach((line) => console.log(line)) };
     });
   },

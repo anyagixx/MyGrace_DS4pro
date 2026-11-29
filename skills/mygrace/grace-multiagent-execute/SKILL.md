@@ -48,7 +48,8 @@ worker.
 
 Before any worker/controller executes project commands: review the declared
 `<module-checks>`, then `mygrace trust --path <root>` once for the current docs
-state (editing docs invalidates it). CI-only waves may use `--allow-commands`.
+state (changing a declared command invalidates it; notes/scenarios do not). CI-only
+waves may use `--allow-commands`.
 
 ## Integration
 

@@ -46,10 +46,10 @@
   </contract>
 
   <notes>
-    <note-1>No shell interpolation: argv-only spawnSync with shell false. Defense in depth: a static deny list (`UNSAFE_COMMAND_RULES`) refuses dangerous patterns even behind a valid trust record; explicit `--allow-unsafe-commands` is required to override.</note-1>
-    <note-2>Trust is content-based: editing docs/modules, docs/verification or the config invalidates the record.</note-2>
+    <note-1>No shell interpolation: argv-only spawnSync with shell false. Defense in depth: a token-aware deny policy refuses dangerous executables/flags even behind a valid trust record; path components are not commands. Explicit `--allow-unsafe-commands` is required to override.</note-1>
+    <note-2>Trust hashes the normalized `&lt;module-checks&gt;` declarations (plus config testRunner), not whole files: editing notes/scenarios keeps trust; adding/removing/changing a command invalidates it. `trust --diff` shows command-level changes.</note-2>
     <note-3>Command source precedence is documentation: verification file (canonical), module file (deprecated), config testRunner.</note-3>
     <note-4>Audit: every executed command and every policy/shell refusal appends one JSONL line to `.mygrace/audit.log` (local, never committed); auditing is best-effort and cannot fail a run.</note-4>
-    <note-5>`mygrace trust --check` reports record validity and deny-listed declarations without writing; `--revoke` deletes the record.</note-5>
+    <note-5>`mygrace trust --check` reports record validity and deny-listed declarations without writing; `--diff` compares recorded vs current commands; `--revoke` deletes the record.</note-5>
   </notes>
 </M-TEST>

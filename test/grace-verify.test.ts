@@ -208,18 +208,146 @@ describe("verifyCommand", () => {
     }
   });
 
-  test("shell metacharacter command is refused without --allow-commands, exit 1", async () => {
+  test("runs every declared <check-N>, not only the first", async () => {
+    const root = makeProject("true");
+    try {
+      writeFileSync(
+        join(root, "docs", "verification", "V-M-A.xml"),
+        '<V-M-A><test-files><file>x.test.ts</file></test-files><module-checks><check-1>true</check-1><check-2>true</check-2></module-checks></V-M-A>'
+      );
+      writeTrustRecord(root);
+      const { stdout, exit } = await runVerify(root, { format: "json" });
+      expect(exit).toBe(0);
+      const envelope = JSON.parse(stdout);
+      expect(envelope.data.commands).toEqual({ total: 2, failed: 0, ok: 2, refused: 0 });
+      expect(envelope.data.modules[0].checks).toHaveLength(2);
+      expect(envelope.data.modules[0].commands).toEqual(["true", "true"]);
+
+      const text = await runVerify(root);
+      expect(text.exit).toBe(0);
+      expect(text.stdout).toContain("Verify: 2 ok");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("a failing second check fails the module and is reported", async () => {
+    const root = makeProject("true");
+    try {
+      writeFileSync(
+        join(root, "docs", "verification", "V-M-A.xml"),
+        '<V-M-A><test-files><file>x.test.ts</file></test-files><module-checks><check-1>true</check-1><check-2>false</check-2></module-checks></V-M-A>'
+      );
+      writeTrustRecord(root);
+      const { stdout, exit } = await runVerify(root);
+      expect(exit).toBe(1);
+      expect(stdout).toContain("check-2: FAILED");
+      expect(stdout).toContain("Verify: 1 ok, 1 failed");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("policy refusal is REFUSED/exit 2, not a test failure, and writes no failure report", async () => {
+    const root = makeProject("bun --version sudo");
+    try {
+      writeTrustRecord(root);
+      const { stdout, exit } = await runVerify(root);
+      expect(exit).toBe(2);
+      expect(stdout).toContain("REFUSED (policy)");
+      expect(stdout).not.toContain("— FAILED ===");
+      expect(existsSync(join(root, ".mygrace", "last-failures.md"))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("a path containing a dangerous word is not a policy refusal", async () => {
+    const root = makeProject("echo apps/web/src/features/service-desk/index.test.tsx");
+    try {
+      writeTrustRecord(root);
+      const { exit, stdout } = await runVerify(root);
+      expect(exit).toBe(0);
+      expect(stdout).toContain("Verify: 1 ok");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("shell metacharacter command is refused without --allow-commands, exit 2 / REFUSED", async () => {
     const root = makeProject("echo hi &amp;&amp; false");
     try {
       writeTrustRecord(root);
       const { stdout, exit } = await runVerify(root);
-      expect(exit).toBe(1);
+      expect(exit).toBe(2);
       expect(stdout).toContain("SHELL_COMMAND_REFUSED");
+      expect(stdout).toContain("REFUSED (policy)");
+      expect(existsSync(join(root, ".mygrace", "last-failures.md"))).toBe(false);
       const allowed = await runVerify(root, { allowCommands: true });
       // Executed as plain argv [echo, hi, &&, false]: echo exits 0 with the opt-in,
       // which proves there is no shell (`&&` was never an operator).
       expect(allowed.exit).toBe(0);
       expect(allowed.stdout).toContain("Verify: 1 ok");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("required log markers are warnings by default and errors with --require-markers", async () => {
+    const root = makeProject("echo hello");
+    try {
+      writeFileSync(
+        join(root, "docs", "verification", "V-M-A.xml"),
+        `<V-M-A><test-files><file>x.test.ts</file></test-files><required-log-markers><marker-1>[M-A][run][BLOCK]</marker-1></required-log-markers><module-checks><check-1>echo hello</check-1></module-checks></V-M-A>`
+      );
+      writeTrustRecord(root);
+      const warning = await runVerify(root, { format: "json" });
+      expect(warning.exit).toBe(0);
+      const warningEnvelope = JSON.parse(warning.stdout);
+      expect(warningEnvelope.findings.some((item: { code: string; severity: string }) => item.code === "REQUIRED_MARKER_MISSING" && item.severity === "warning")).toBe(true);
+
+      const required = await runVerify(root, { format: "json", requireMarkers: true });
+      expect(required.exit).toBe(1);
+      const requiredEnvelope = JSON.parse(required.stdout);
+      expect(requiredEnvelope.findings.some((item: { code: string; severity: string }) => item.code === "REQUIRED_MARKER_MISSING" && item.severity === "error")).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("observed required log markers produce no marker finding", async () => {
+    const root = makeProject("echo [M-A][run][BLOCK]");
+    try {
+      writeFileSync(
+        join(root, "docs", "verification", "V-M-A.xml"),
+        `<V-M-A><test-files><file>x.test.ts</file></test-files><required-log-markers><marker-1>[M-A][run][BLOCK]</marker-1></required-log-markers><module-checks><check-1>echo [M-A][run][BLOCK]</check-1></module-checks></V-M-A>`
+      );
+      writeTrustRecord(root);
+      const { stdout, exit } = await runVerify(root, { format: "json" });
+      expect(exit).toBe(0);
+      expect(JSON.parse(stdout).findings).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("--changed verifies only affected modules via impact", async () => {
+    const root = makeProject("true");
+    try {
+      mkdirSync(join(root, "src"), { recursive: true });
+      writeFileSync(join(root, "src", "a.ts"), "export const a = 1;\n");
+      writeFileSync(
+        join(root, "docs", "graph-index.xml"),
+        `<GraphIndex project="T" version="1.0.0">\n  <M-A NAME="A" TYPE="CORE_LOGIC" STATUS="done" PATH="src/a.ts" VERIFICATION_REF="V-M-A" />\n</GraphIndex>\n`
+      );
+      writeFileSync(
+        join(root, "docs", "modules", "M-A.xml"),
+        `<M-A NAME="A" TYPE="CORE_LOGIC" STATUS="done"><path>src/a.ts</path><verification-ref>V-M-A</verification-ref></M-A>`
+      );
+      writeTrustRecord(root);
+      const { exit, stdout } = await runVerify(root, { changed: true, files: "src/a.ts" });
+      expect(exit).toBe(0);
+      expect(stdout).toContain("Verify: 1 ok");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

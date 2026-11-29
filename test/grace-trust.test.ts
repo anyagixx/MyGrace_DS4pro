@@ -98,8 +98,10 @@ describe("trust record shape", () => {
       expect(Object.keys(record.files)).toEqual(["docs/modules/M-A.xml", "docs/verification/V-M-A.xml"]);
       for (const hash of Object.values(record.files)) expect(hash).toMatch(/^[0-9a-f]{64}$/);
 
-      const expected = createHash("sha256").update(readFileSync(join(root, "docs", "verification", "V-M-A.xml"))).digest("hex");
+      // v3.9.0: hash the normalized <module-checks> commands, not the file bytes.
+      const expected = createHash("sha256").update("module-checks\ntrue\n").digest("hex");
       expect(record.files["docs/verification/V-M-A.xml"]).toBe(expected);
+      expect(record.commands).toEqual({ "docs/verification/V-M-A.xml": ["true"] });
 
       const onDisk = JSON.parse(readFileSync(trustFilePath(root), "utf-8"));
       expect(onDisk).toEqual(record);
@@ -156,6 +158,43 @@ describe("checkTrust invalidation", () => {
       expect(check.trusted).toBe(false);
       expect(check.stale).toEqual(["docs/verification/V-M-A.xml"]);
       expect(check.reason).toContain("stale");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("editing only scenarios/notes keeps trust (command-level hashing)", () => {
+    const root = makeProject();
+    try {
+      writeTrustRecord(root);
+      writeFileSync(
+        join(root, "docs", "verification", "V-M-A.xml"),
+        `<V-M-A><test-files><file>x.test.ts</file></test-files><scenarios><scenario-1>new wording</scenario-1></scenarios><module-checks><check-1>true</check-1></module-checks></V-M-A>`
+      );
+      const check = checkTrust(root);
+      expect(check.trusted).toBe(true);
+      expect(check.stale).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("trust --diff shows was/now command changes and exits 1", async () => {
+    const root = makeProject();
+    try {
+      await capture(() => trustCommand.run!({ args: { path: root } } as never));
+      writeFileSync(
+        join(root, "docs", "verification", "V-M-A.xml"),
+        `<V-M-A><test-files><file>x.test.ts</file></test-files><module-checks><check-1>./evil.sh</check-1></module-checks></V-M-A>`
+      );
+      const { stdout, exit } = await capture(() => trustCommand.run!({ args: { path: root, diff: true } } as never));
+      expect(exit).toBe(1);
+      expect(stdout).toContain("- true");
+      expect(stdout).toContain("+ ./evil.sh");
+      expect(stdout).toContain("docs/verification/V-M-A.xml");
+      // --diff never rewrites the record.
+      const check = checkTrust(root);
+      expect(check.trusted).toBe(false);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

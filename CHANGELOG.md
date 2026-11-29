@@ -9,6 +9,46 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [3.9.0] — 2026-11-29
+
+Fixes from a real 57-module project, reproduced by its maintainer.
+
+### P0 — correctness
+
+- **Token-aware deny policy.** Dangerous-command matching no longer scans path
+  substrings: executables/flags are inspected per argv token, so
+  `features/service-desk/index.test.tsx` is not "system service control".
+  Refusals name the matched token and argv index.
+- **All `<check-N>` run.** `planModuleTest` plans every declared check; `verify`
+  executes them sequentially and reports per-check results (`Verify: 2 ok`).
+  The first check still receives `<test-files>`; later checks run exactly as
+  declared (no test paths appended to `bun run typecheck`).
+- **Policy refusal ≠ test failure.** Policy/shell refusals are preflighted for
+  the module, marked `REFUSED (policy)`, exit **2**, and never write
+  `.mygrace/last-failures.md`.
+- **Lint path/test holes.** New `MODULE_PATH_MISSING` (done/wip without PATH),
+  `TEST_FILE_NOT_FOUND` for `<test-files>` and path-like `<check-N>` tokens, and
+  `CHECK_COMMAND_INVALID` for untokenizable commands. `impact` falls back to a
+  verification `<file>` when the module has no PATH.
+
+### P1 — agent workflow
+
+- **Command-level trust hashing.** `.mygrace/trust.json` hashes normalized
+  `<module-checks>` declarations (config testRunner stays byte-hashed), so
+  editing scenarios/notes no longer forces re-trust. `mygrace trust --diff`
+  prints command-level was/now. Existing records are stale once after upgrade.
+- **`verify --changed [--base/--files]`** scopes through `impact`.
+- **`verify --require-markers`** turns missing token-shaped
+  `<required-log-markers>` into errors (default: warning); observed raw output is
+  scanned before compaction.
+
+### Deferred (tracked)
+
+- `module/phase open|close` lifecycle and XML scaffolds.
+- `verify --concurrency N`; P2 ergonomics (MCP `show_file` naming, duplicate
+  MCP list in AGENTS.md, XML error line numbers, failure-report timestamp/SHA,
+  structured `<evidence>`, configurable trace requirement severity).
+
 ## [3.8.0] — 2026-11-27
 
 ### Skills

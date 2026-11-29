@@ -79,10 +79,12 @@ function makeTempProject(entries: string[], files: Record<string, string>) {
 describe("lintIndexSync", () => {
   test("synced index and files produce no issues", () => {
     const root = makeTempProject(
-      [`<M-AUTH NAME="A" TYPE="CORE_LOGIC" STATUS="wip" />`],
-      { "M-AUTH.xml": `<M-AUTH NAME="A" STATUS="wip">\n</M-AUTH>` }
+      [`<M-AUTH NAME="A" TYPE="CORE_LOGIC" STATUS="wip" PATH="src/auth.ts" />`],
+      { "M-AUTH.xml": `<M-AUTH NAME="A" STATUS="wip"><path>src/auth.ts</path></M-AUTH>` }
     );
     try {
+      mkdirSync(join(root, "src"), { recursive: true });
+      writeFileSync(join(root, "src", "auth.ts"), "export const auth = true;\n");
       expect(lintIndexSync(root, "graph-index.xml", "modules", "M-")).toEqual([]);
     } finally {
       rmSync(root, { recursive: true, force: true });

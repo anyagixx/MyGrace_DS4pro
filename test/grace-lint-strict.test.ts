@@ -336,6 +336,41 @@ describe("path and dependency integrity", () => {
     expect(missing[0]?.severity).toBe("error");
   });
 
+  test("done/wip module without PATH is MODULE_PATH_MISSING (regression v3.9.0)", () => {
+    const root = project({
+      graph: `<GraphIndex>\n  <M-A NAME="A" TYPE="CORE" STATUS="done" />\n</GraphIndex>\n`,
+      modules: { "M-A.xml": `<M-A NAME="A" TYPE="CORE" STATUS="done"></M-A>` },
+    });
+    expect(codes(findingsFor(root, relaxedConfig()))).toContain("MODULE_PATH_MISSING");
+  });
+
+  test("missing <file> and <check-N> paths are TEST_FILE_NOT_FOUND (regression v3.9.0)", () => {
+    const root = project({
+      graph: `<GraphIndex>\n  <M-A NAME="A" TYPE="CORE" STATUS="done" PATH="src/a.ts" VERIFICATION_REF="V-M-A" />\n</GraphIndex>\n`,
+      verification: `<VerificationIndex>\n  <V-M-A MODULE="M-A" PRIORITY="high" STATUS="done" />\n</VerificationIndex>\n`,
+      modules: { "M-A.xml": `<M-A NAME="A" TYPE="CORE" STATUS="done"><path>src/a.ts</path><verification-ref>V-M-A</verification-ref></M-A>` },
+      verifications: {
+        "V-M-A.xml": `<V-M-A MODULE="M-A" PRIORITY="high" STATUS="done"><test-files><file>DOES_NOT_EXIST.test.ts</file></test-files><module-checks><check-1>bun test DOES_NOT_EXIST.test.ts</check-1></module-checks></V-M-A>`,
+      },
+      files: { "src/a.ts": "export const a = 1;\n" },
+    });
+    const found = findingsFor(root, relaxedConfig()).filter((item) => item.code === "TEST_FILE_NOT_FOUND");
+    expect(found.length).toBeGreaterThanOrEqual(2);
+  });
+
+  test("existing verification test/command paths stay clean", () => {
+    const root = project({
+      graph: `<GraphIndex>\n  <M-A NAME="A" TYPE="CORE" STATUS="done" PATH="src/a.ts" VERIFICATION_REF="V-M-A" />\n</GraphIndex>\n`,
+      verification: `<VerificationIndex>\n  <V-M-A MODULE="M-A" PRIORITY="high" STATUS="done" />\n</VerificationIndex>\n`,
+      modules: { "M-A.xml": `<M-A NAME="A" TYPE="CORE" STATUS="done"><path>src/a.ts</path><verification-ref>V-M-A</verification-ref></M-A>` },
+      verifications: {
+        "V-M-A.xml": `<V-M-A MODULE="M-A" PRIORITY="high" STATUS="done"><test-files><file>src/a.test.ts</file></test-files><module-checks><check-1>bun test src/a.test.ts</check-1></module-checks></V-M-A>`,
+      },
+      files: { "src/a.ts": "export const a = 1;\n", "src/a.test.ts": "test('ok', () => expect(1).toBe(1));\n" },
+    });
+    expect(codes(findingsFor(root, relaxedConfig())).filter((code) => code === "TEST_FILE_NOT_FOUND")).toEqual([]);
+  });
+
   test("PATH escaping the project root is PATH_UNSAFE (error)", () => {
     const root = project({
       graph: `<GraphIndex>\n  <M-A NAME="A" STATUS="pending" PATH="../outside.ts" />\n</GraphIndex>\n`,

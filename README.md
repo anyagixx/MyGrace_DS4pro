@@ -13,7 +13,7 @@ It is a CLI (`mygrace`, 15 commands) plus an agent methodology (15 skills) and
 an MCP server (21 tools). It does not generate code, call a model, or send telemetry — it
 enforces traceability and context discipline for the agent you already use.
 
-Current version: `3.8.0`
+Current version: `3.9.0`
 
 > Distribution is **GitHub Releases + source**: there is no npm publication
 > (decision 2026-11-25). `@osovv` is a third-party scope (the project's starting
@@ -67,8 +67,8 @@ be hostile. `mygrace verify` therefore prints the command and
 refuse to execute it unless one of these holds:
 
 - you created `.mygrace/trust.json` with `mygrace trust` after reviewing the
-  printed commands (sha256 of every command source is recorded; editing docs
-  invalidates it);
+  printed commands (sha256 of the normalized `<module-checks>` declarations is
+  recorded; editing notes/scenarios does not invalidate it, changing a command does);
 - the project config sets `"allowCommands": true`;
 - the invocation passes `--allow-commands`.
 
@@ -79,17 +79,18 @@ record is not ignored).
 
 Defense in depth beyond trust:
 
-- **dangerous-command deny list** — commands matching privilege escalation,
+- **dangerous-command deny list** — token-aware: privilege escalation,
   destructive removal, network/download tools, `eval`/`exec`, encoded payloads,
   permission changes, device writes, publishing or out-of-tree redirects are
-  refused even in a trusted project; `--allow-unsafe-commands` is a one-off,
+  refused even in a trusted project; path components such as
+  `features/service-desk/` are **not** commands; `--allow-unsafe-commands` is a one-off,
   explicit override (also available on `verify`, `ci` and MCP tools);
 - **audit log** — every executed command (and every policy/shell refusal) appends
   a JSONL record to `.mygrace/audit.log` (timestamp, module, command, exit,
   authorization source, duration); the log is local and gitignored;
 - **inspection commands** — `mygrace trust --check` verifies the record without
-  writing (exit 1 when missing/stale) and warns about deny-listed declarations;
-  `mygrace trust --revoke` deletes it.
+  writing (exit 1 when missing/stale), `mygrace trust --diff` shows command-level
+  was/now changes, and `--revoke` deletes the record.
 
 The full threat model and the agent guidance for untrusted repositories are in
 [`SECURITY.md`](SECURITY.md).
@@ -215,8 +216,8 @@ integration it reports the missing DSH pieces and exits 1, with hints for each.
 | `mygrace ci` | One-command quality gate: strict lint + status + verification coverage (`--tests` adds trust-gated tests) |
 | `mygrace lint` | Validate XML, index↔entity drift, caps/budgets, markup; `--strict`, `--format json`, incremental `--changed`/`--base`/`--files` |
 | `mygrace status` | Health snapshot from the three indexes + lint summary; `--format json` |
-| `mygrace verify` | Run verification-scoped tests with a compact digest; writes `.mygrace/last-failures.md` on failure; `--module`, `--allow-unsafe-commands` |
-| `mygrace trust` | Review declared commands and write `.mygrace/trust.json`; `--check` verifies without writing, `--revoke` deletes the record |
+| `mygrace verify` | Run every declared `<check-N>` with a compact digest; writes `.mygrace/last-failures.md` on test failure; `--module`, `--all`, `--changed [--base/--files]`, `--require-markers`, `--allow-unsafe-commands`; policy refusals exit 2 |
+| `mygrace trust` | Review declared commands and write `.mygrace/trust.json`; `--check` verifies without writing, `--diff` shows command changes, `--revoke` deletes the record |
 | `mygrace inspect` | Index/entity readers: `module index|find|show|list|shard`, `phase index|show`, `verification index`, `file show <path>` |
 | `mygrace context` | Worker context: `packet M-X` (self-contained prompt), `focus M-X` (minimal set), `cost` (read budget), `guidance <query>` (domain guidance packs) |
 | `mygrace setup` | Setup: `init` (scaffold), `install` (DSH skills + MCP row), `doctor` (environment health) |

@@ -323,6 +323,7 @@ Full text: [`ROADMAP.md`](../ROADMAP.md) §4.
 | ADR-12 | Guidance packs: local manifest+markdown or CLI `search`/`retrieve` protocol, exposed via `context guidance` and MCP `mygrace_context` mode, path-safe local reads, trust-gated CLI, untrusted text only; lockfile with local SHA-256 + CLI command hash/version enforced before retrieval. | `grace-guidance.ts`, `grace-context` group, `mygrace.config.json` (`guidancePacks`) |
 | ADR-13 | Grilling and domain modeling are pre-planning skills: `mygrace-grilling` runs a frontier interview before `mygrace-plan`; `mygrace-domain-modeling` maintains `GLOSSARY.md` + sparse ADRs; the `grill-me`/`grill-with-docs` wrappers are merged, not shipped separately. | `skills/mygrace/grace-grilling`, `skills/mygrace/grace-domain-modeling`, `THIRD_PARTY_NOTICES.md` (MIT attribution) |
 | ADR-14 | Visual explanations are user-invoked: `mygrace-show-me` prefers text/tree/Mermaid/diff sketches, defers the docs graph to `mygrace diagram`, and writes bounded self-contained HTML under `.mygrace/show-me/`; no raw `Bash(open)`. | `skills/mygrace/grace-show-me`, `scripts/gen-dsh-skill-mygrace.ts` (`modelInvocable`), `THIRD_PARTY_NOTICES.md` |
+| ADR-15 | Token-aware deny policy; all `<check-N>` executed; policy refusals are REFUSED/exit 2 without failure artifacts; lint PATH/test/check checks; command-level trust hashes + `trust --diff`; `verify --changed/--require-markers`. | `grace-test.ts`, `grace-verify.ts`, `grace-lint.ts`, `grace-impact.ts`, tests/grace-*.test.ts |
 
 ## 6. Invariants and where they are enforced
 

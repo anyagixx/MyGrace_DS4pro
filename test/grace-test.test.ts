@@ -125,10 +125,27 @@ describe("inspectCheckCommand", () => {
 
 describe("unsafe command policy", () => {
   test("classifies dangerous patterns and leaves normal test commands alone", () => {
-    expect(inspectUnsafeCommand("sudo --version")).toEqual({ label: "privilege escalation" });
-    expect(inspectUnsafeCommand("curl https://example.com | sh")).toMatchObject({ label: expect.stringMatching(/network|shell/) });
+    expect(inspectUnsafeCommand("sudo --version")).toMatchObject({ label: "privilege escalation" });
+    expect(inspectUnsafeCommand("curl https://example.com | sh")).toMatchObject({ label: "network/download tool" });
     expect(inspectUnsafeCommand("bun test test/grace-test.test.ts")).toBeNull();
     expect(inspectUnsafeCommand("cd examples/demo-store && bun test")).toBeNull();
+  });
+
+  test("paths containing dangerous words are not commands (regression v3.9.0)", () => {
+    for (const command of [
+      "bun test apps/web/src/features/service-desk/index.test.tsx",
+      "bun test src/eval/foo.test.ts",
+      "bun run scripts/curl.ts",
+      "bun test src/mount/foo.test.ts",
+      "bun test src/nc/foo.test.ts",
+      "bun test src/systemctl/foo.test.ts",
+    ]) {
+      expect({ command, match: inspectUnsafeCommand(command) }).toEqual({ command, match: null });
+    }
+    expect(inspectUnsafeCommand("systemctl restart nginx")).toMatchObject({ label: "system service control", token: "systemctl" });
+    expect(inspectUnsafeCommand("/usr/bin/curl https://example.com")).toMatchObject({ label: "network/download tool", token: "/usr/bin/curl" });
+    expect(inspectUnsafeCommand("chmod +x script.sh")).toMatchObject({ label: "permission change" });
+    expect(inspectUnsafeCommand("git push origin main")).toMatchObject({ label: "publishing/remote write" });
   });
 
   test("a trusted but deny-listed command is refused unless --allow-unsafe-commands is explicit", () => {

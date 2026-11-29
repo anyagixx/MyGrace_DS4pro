@@ -270,6 +270,33 @@ describe("resolveChangedFiles", () => {
 
 // ─── Impact computation ────────────────────────────────────────────────
 
+describe("computeImpact test-file fallback", () => {
+  test("a changed verification test file resolves to a module with no PATH", () => {
+    const root = mkdtempSync(join(tmpdir(), "mygrace-impact-fallback-"));
+    try {
+      mkdirSync(join(root, "docs", "modules"), { recursive: true });
+      mkdirSync(join(root, "docs", "verification"), { recursive: true });
+      mkdirSync(join(root, "tests"), { recursive: true });
+      writeFileSync(
+        join(root, "docs", "graph-index.xml"),
+        `<GraphIndex project="Fallback" version="1.0.0">\n  <M-D NAME="Delta" TYPE="CORE_LOGIC" STATUS="done" VERIFICATION_REF="V-M-D" />\n</GraphIndex>\n`
+      );
+      writeFileSync(join(root, "docs", "plan-index.xml"), `<PlanIndex version="1.0.0"></PlanIndex>\n`);
+      writeFileSync(join(root, "docs", "verification-index.xml"), `<VerificationIndex></VerificationIndex>\n`);
+      writeFileSync(
+        join(root, "docs", "verification", "V-M-D.xml"),
+        `<V-M-D MODULE="M-D" PRIORITY="high" STATUS="done"><test-files><file>tests/d.test.ts</file></test-files><module-checks><check-1>true</check-1></module-checks></V-M-D>`
+      );
+      writeFileSync(join(root, "tests", "d.test.ts"), "test('d', () => expect(1).toBe(1));\n");
+      const result = computeImpact(root, { files: "tests/d.test.ts" });
+      expect(result.directModules).toEqual(["M-D"]);
+      expect(result.verificationStatus.modules[0]?.testFiles[0]?.exists).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("computeImpact", () => {
   test("exact PATH change maps the module and its transitive dependents", () => {
     const root = makeProject();

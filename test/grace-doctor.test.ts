@@ -73,10 +73,12 @@ function withFakeDshHome<T>(fn: () => T): T {
 
 describe("buildDoctorReport", () => {
   test("clean project: project ok, counts match, config row present", () => {
-    const root = makeTempProject([`<M-AUTH NAME="A" TYPE="CORE_LOGIC" STATUS="done" />`], {
-      "M-AUTH.xml": `<M-AUTH NAME="A" STATUS="done">\n</M-AUTH>`,
+    const root = makeTempProject([`<M-AUTH NAME="A" TYPE="CORE_LOGIC" STATUS="done" PATH="src/auth.ts" />`], {
+      "M-AUTH.xml": `<M-AUTH NAME="A" STATUS="done"><path>src/auth.ts</path></M-AUTH>`,
     });
     try {
+      mkdirSync(join(root, "src"), { recursive: true });
+      writeFileSync(join(root, "src", "auth.ts"), "export const auth = true;\n");
       withFakeDshHome(() => {
         const report = buildDoctorReport(root);
         expect(report.project.ok).toBe(true);

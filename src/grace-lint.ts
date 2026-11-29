@@ -88,12 +88,13 @@ import {
   printJson,
   type Finding,
 } from "./grace-errors";
-import { assertEntityId, entityDir as entityDirPath, entityPath, resolveWithin } from "./grace-paths";
+import { assertEntityId, assertSafeRelativePath, entityDir as entityDirPath, entityPath, resolveWithin } from "./grace-paths";
 import { parseChangedFilesArg, resolveChangedFiles } from "./grace-lint-git";
 import type { ChangedFileOptions, ChangedScope } from "./grace-lint-git";
 export { parseChangedFilesArg, resolveChangedFiles } from "./grace-lint-git";
 export type { ChangedFileOptions, ChangedScope } from "./grace-lint-git";
 import { loadGraphIndex } from "./grace-shard";
+import { tokenizeCommand } from "./grace-test";
 import {
   childElements,
   findElements,
@@ -603,6 +604,15 @@ function lintModuleEntry(
 
   // PATH existence + containment (requirement: error when the module source is missing).
   const declaredPath = attrFromRecord(entry.attrs, "PATH", "path")?.trim() ?? "";
+  const status = (attrFromRecord(entry.attrs, "STATUS", "status") ?? "").toLowerCase();
+  if (declaredPath === "" && (status === "done" || status === "wip")) {
+    issues.push(
+      finding("error", "MODULE_PATH_MISSING", `Module ${tag} has STATUS="${status}" but no PATH`, {
+        file: indexFileRel,
+        hint: "Set PATH in docs/graph-index.xml and <path> in the module file, so impact/trace can resolve it.",
+      })
+    );
+  }
   if (declaredPath !== "") {
     let resolvedPath: string | null = null;
     try {
@@ -700,6 +710,7 @@ function lintPhaseEntry(
 
 function lintVerificationEntry(
   issues: LintIssue[],
+  root: string,
   indexFileRel: string,
   entry: { tag: string; attrs: Record<string, string> },
   document: XmlDocument
@@ -732,6 +743,48 @@ function lintVerificationEntry(
     attrFromRecord(entry.attrs, "STATUS", "status"),
     attrFromElement(document.root, "STATUS", "status")
   );
+
+  const verificationFile = `docs/verification/${tag}.xml`;
+  const checkPath = (value: string, source: string): void => {
+    let safe: string;
+    try {
+      safe = assertSafeRelativePath(value, source);
+    } catch {
+      issues.push(finding("error", "TEST_PATH_UNSAFE", `${tag}: ${source} "${value}" is not a safe project-relative path`, { file: verificationFile }));
+      return;
+    }
+    if (!existsSync(join(root, safe))) {
+      issues.push(finding("error", "TEST_FILE_NOT_FOUND", `${tag}: ${source} "${safe}" does not exist`, {
+        file: verificationFile,
+        hint: "Create the file or fix the path in <test-files>/<module-checks>.",
+      }));
+    }
+  };
+
+  const testFileElements = findElements(document, (element) => element.tag === "file");
+  for (const element of testFileElements) {
+    const value = textOf(element).trim();
+    if (value !== "") checkPath(value, "<test-files> path");
+  }
+
+  const checkElements = findElements(document, (element) => /^check-[0-9]+$/u.test(element.tag));
+  for (const element of checkElements) {
+    const command = textOf(element).trim();
+    if (command === "") continue;
+    let tokens: string[];
+    try {
+      tokens = tokenizeCommand(command);
+    } catch {
+      issues.push(finding("error", "CHECK_COMMAND_INVALID", `${tag}/${element.tag}: command cannot be tokenized`, { file: verificationFile }));
+      continue;
+    }
+    for (const token of tokens) {
+      if (token.startsWith("-") || /^[A-Za-z][A-Za-z0-9+.-]*:\/\//u.test(token) || token.startsWith("/")) continue;
+      const looksLikePath = token.includes("/") || /\.(?:test|spec)\.[cm]?[jt]sx?$/iu.test(token) || /\.(?:py|go|rs|java|rb|php|sh)$/iu.test(token);
+      if (!looksLikePath) continue;
+      checkPath(token.replace(/^\.\//u, ""), `<${element.tag}> path`);
+    }
+  }
 }
 
 /**
@@ -905,7 +958,7 @@ function lintEntityEntries(
         lintPhaseEntry(issues, indexFileRel, entry, document);
         break;
       case "verification":
-        lintVerificationEntry(issues, indexFileRel, entry, document);
+        lintVerificationEntry(issues, root, indexFileRel, entry, document);
         break;
     }
   }

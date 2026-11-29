@@ -187,6 +187,19 @@ export function parseTestFiles(content: string | null): string[] {
  * The canonical location is the verification file; module files only work as
  * a deprecated fallback for projects created before v2.
  */
+/** Extract enforceable log markers from <required-log-markers>; prose notes are ignored. */
+function markersOfDocument(document: XmlDocument): string[] {
+  const nodes = findElements(document, (element) => /^marker-[0-9]+$/u.test(element.tag));
+  const markers: string[] = [];
+  for (const node of nodes) {
+    const value = textOf(node).trim();
+    // Only token-shaped markers are observable in stdout; notes like
+    // "No runtime markers; tests assert..." are documentation, not grep targets.
+    if (value !== "" && /\[[^\]]+\]/.test(value) && !markers.includes(value)) markers.push(value);
+  }
+  return markers;
+}
+
 export function parseCheckCommands(content: string | null): string[] {
   if (content === null) return [];
   return checkCommandsOfDocument(parseXml(content, "module/verification XML"));
@@ -332,7 +345,14 @@ export function inspectCheckCommand(command: string): CommandPolicy {
   return { requiresShellOptIn: false };
 }
 
-/** One dangerous command pattern; `inspectUnsafeCommand` returns the first match. */
+/**
+ * Legacy substring rules, kept for malformed/un-tokenizable commands only.
+ *
+ * Normal execution decisions are token-aware (`inspectUnsafeCommand`): matching
+ * the raw command string made ordinary paths such as
+ * `apps/web/src/features/service-desk/index.test.tsx` look like service-control
+ * commands. See the v3.9.0 regression tests.
+ */
 export const UNSAFE_COMMAND_RULES: ReadonlyArray<{ label: string; pattern: RegExp }> = [
   { label: "privilege escalation", pattern: /\b(?:sudo|doas|pkexec)\b/i },
   { label: "destructive file removal", pattern: /\brm\s+(?:-[a-z]*[rf]|--recursive|--force)\b/i },
@@ -346,11 +366,129 @@ export const UNSAFE_COMMAND_RULES: ReadonlyArray<{ label: string; pattern: RegEx
   { label: "out-of-tree redirect", pattern: />\s*(?:\/|~|\.\.\/)/i },
 ];
 
-/** True when the declared command matches a deny-listed pattern (static defense in depth). */
-export function inspectUnsafeCommand(command: string): { label: string } | null {
-  for (const rule of UNSAFE_COMMAND_RULES) {
-    if (rule.pattern.test(command)) return { label: rule.label };
+export interface UnsafeCommandMatch {
+  label: string;
+  /** Exact argv token that triggered the rule (never a path substring). */
+  token?: string;
+  /** Zero-based argv index of `token`. */
+  tokenIndex?: number;
+}
+
+function unsafeTokenName(token: string): string {
+  const parts = token.split(/[\\/]/u);
+  return (parts[parts.length - 1] ?? "").toLowerCase();
+}
+
+function matchToken(tokens: readonly string[], names: ReadonlySet<string>): UnsafeCommandMatch | null {
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index] ?? "";
+    if (names.has(unsafeTokenName(token))) return { label: "", token, tokenIndex: index };
   }
+  return null;
+}
+
+function firstToken(tokens: readonly string[]): { token: string; index: number } | null {
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index] ?? "";
+    if (token === "") continue;
+    // Skip leading environment assignments (`FOO=bar cmd`).
+    if (/^[A-Za-z_][A-Za-z0-9_]*=/u.test(token) && index === 0) continue;
+    return { token, index };
+  }
+  return null;
+}
+
+/** Token-aware deny policy. Paths are only compared by their final component. */
+export function inspectUnsafeCommand(command: string): UnsafeCommandMatch | null {
+  let tokens: string[];
+  try {
+    tokens = tokenizeCommand(command);
+  } catch {
+    // A malformed command cannot execute; keep the legacy conservative scan.
+    for (const rule of UNSAFE_COMMAND_RULES) {
+      if (rule.pattern.test(command)) return { label: rule.label };
+    }
+    return null;
+  }
+  if (tokens.length === 0) return null;
+
+  const first = firstToken(tokens);
+  const executable = first === null ? "" : unsafeTokenName(first.token);
+
+  // Shell wrappers: inspect the payload of `sh -c "…"` once.
+  if (SHELL_INTERPRETERS.has(executable)) {
+    const commandFlagIndex = tokens.findIndex((token) => /^(?:-c|--command|-Command)$/i.test(token));
+    if (commandFlagIndex !== -1) {
+      const payload = tokens.slice(commandFlagIndex + 1).join(" ");
+      const nested = inspectUnsafeCommand(payload);
+      if (nested !== null) return nested;
+    }
+  }
+
+  const privileged = matchToken(tokens, new Set(["sudo", "doas", "pkexec"]));
+  if (privileged !== null) return { ...privileged, label: "privilege escalation" };
+
+  // `rm -rf` / `rm --force --recursive` (any position after the executable).
+  for (let index = 0; index < tokens.length; index += 1) {
+    if (unsafeTokenName(tokens[index] ?? "") !== "rm") continue;
+    const rest = tokens.slice(index + 1);
+    if (rest.some((token) => /^-{1,2}(?:[a-z]*[rf]|recursive|force)$/i.test(token))) {
+      return { label: "destructive file removal", token: tokens[index], tokenIndex: index };
+    }
+  }
+
+  const network = matchToken(tokens, new Set(["curl", "wget", "nc", "ncat", "netcat", "ssh", "scp", "socat", "ftp"]));
+  if (network !== null) return { ...network, label: "network/download tool" };
+
+  for (let index = 0; index < tokens.length; index += 1) {
+    const token = tokens[index] ?? "";
+    const name = unsafeTokenName(token);
+    if (name === "eval" || name === "exec" || token.includes("$(") || token.includes("`")) {
+      return { label: "dynamic shell evaluation", token, tokenIndex: index };
+    }
+  }
+
+  for (let index = 0; index < tokens.length; index += 1) {
+    if (unsafeTokenName(tokens[index] ?? "") !== "base64") continue;
+    if (tokens.slice(index + 1).some((token) => /^(?:-d|--decode|-D)$/i.test(token))) {
+      return { label: "encoded payload", token: tokens[index], tokenIndex: index };
+    }
+  }
+
+  const permission = matchToken(tokens, new Set(["chmod", "chown", "chgrp", "setfacl"]));
+  if (permission !== null) return { ...permission, label: "permission change" };
+
+  const filesystem = matchToken(
+    tokens,
+    new Set(["mkfs", "fdisk", "parted", "dd", "mount", "umount"])
+  );
+  if (filesystem !== null) return { ...filesystem, label: "filesystem/device write" };
+  if (tokens.some((token) => /^mkfs\.[a-z0-9]+$/i.test(unsafeTokenName(token)))) {
+    const token = tokens.find((candidate) => /^mkfs\.[a-z0-9]+$/i.test(unsafeTokenName(candidate))) as string;
+    return { label: "filesystem/device write", token };
+  }
+
+  const service = matchToken(tokens, new Set(["systemctl", "service", "launchctl"]));
+  if (service !== null) return { ...service, label: "system service control" };
+
+  // Publishing: sequence of exact command tokens, not substrings/paths.
+  const names = tokens.map(unsafeTokenName);
+  const sequence = (left: string, right: string): UnsafeCommandMatch | null => {
+    for (let index = 0; index < names.length - 1; index += 1) {
+      if (names[index] === left && names[index + 1] === right) {
+        return { label: "publishing/remote write", token: `${left} ${right}`, tokenIndex: index };
+      }
+    }
+    return null;
+  };
+  const publishing = sequence("git", "push") ?? sequence("npm", "publish") ?? sequence("gh", "release") ?? sequence("docker", "push");
+  if (publishing !== null && executable !== "rm") return publishing;
+
+  // Redirect to an absolute/home/out-of-tree target. This rule is inherently
+  // about the raw text; paths containing ">" are not realistic.
+  const redirect = />\s*(?:\/|~|\.\.\/)/i.exec(command);
+  if (redirect !== null) return { label: "out-of-tree redirect", token: redirect[0] };
+
   return null;
 }
 
@@ -362,20 +500,29 @@ export interface DeclaredCheckCommand {
   file: string;
 }
 
+function resolveCommandsFromDocuments(
+  verificationDocument: XmlDocument | null,
+  moduleDocument: XmlDocument,
+  config: MyGraceConfig
+): { commands: string[]; source: CheckSource; file: string } {
+  const verificationCommands = verificationDocument === null ? [] : checkCommandsOfDocument(verificationDocument);
+  if (verificationCommands.length > 0) {
+    return { commands: verificationCommands, source: "verification", file: "docs/verification" };
+  }
+  const moduleCommands = checkCommandsOfDocument(moduleDocument);
+  if (moduleCommands.length > 0) {
+    return { commands: moduleCommands, source: "module", file: "docs/modules" };
+  }
+  return { commands: [config.testRunner], source: "config", file: configRelativePath() };
+}
+
 function resolveCommandFromDocuments(
   verificationDocument: XmlDocument | null,
   moduleDocument: XmlDocument,
   config: MyGraceConfig
 ): DeclaredCheckCommand {
-  const verificationCommands = verificationDocument === null ? [] : checkCommandsOfDocument(verificationDocument);
-  if (verificationCommands.length > 0) {
-    return { command: verificationCommands[0] as string, source: "verification", file: "docs/verification" };
-  }
-  const moduleCommands = checkCommandsOfDocument(moduleDocument);
-  if (moduleCommands.length > 0) {
-    return { command: moduleCommands[0] as string, source: "module", file: "docs/modules" };
-  }
-  return { command: config.testRunner, source: "config", file: configRelativePath() };
+  const resolved = resolveCommandsFromDocuments(verificationDocument, moduleDocument, config);
+  return { command: resolved.commands[0] as string, source: resolved.source, file: resolved.file };
 }
 
 /**
@@ -419,14 +566,29 @@ export interface PlanError {
   file?: string;
 }
 
+export interface PlannedCheck {
+  /** Declared command exactly as written in <check-N>. */
+  command: string;
+  /** Full argv; the first check also gets validated <test-files> appended. */
+  argv: string[];
+  /** True when this check needs the explicit --allow-commands opt-in. */
+  requiresShellOptIn: boolean;
+  optInReason?: string;
+}
+
 export interface ModulePlan {
   module: string;
   status: "ready" | "invalid";
   /** Where the executable command was declared. */
   source: CheckSource;
+  /** First declared command (kept for backwards-compatible callers). */
   command: string;
-  /** Full argv (= executable + declared args + validated `<file>` entries). */
+  /** Full argv of the first check (= executable + declared args + validated <file> entries). */
   argv: string[];
+  /** Every <check-N> in declaration order; verification runs them all. */
+  commands: PlannedCheck[];
+  /** Enforceable required log markers (token-shaped, e.g. [Module][fn][BLOCK]). */
+  markers: string[];
   files: string[];
   moduleFile: string;
   verificationFile: string | null;
@@ -485,6 +647,8 @@ export function planModuleTest(root: string, moduleId: string, config: MyGraceCo
     source: "config",
     command: config.testRunner,
     argv: [],
+    commands: [],
+    markers: [],
     files: [],
     moduleFile: projectRelative(root, modulePath),
     verificationFile: existsSync(verificationPath) ? projectRelative(root, verificationPath) : null,
@@ -541,39 +705,51 @@ export function planModuleTest(root: string, moduleId: string, config: MyGraceCo
     }
   }
 
-  // Canonical: verification file; deprecated fallback: module file; last: config testRunner.
-  const resolved = resolveCommandFromDocuments(verificationDocument, moduleDocument, config);
-  const command = resolved.command;
+  const markers = markersOfDocument(verificationDocument);
+  // Canonical: all <check-N> in the verification file; deprecated fallback: module file;
+  // last: config.testRunner. The first check gets <test-files> appended for compatibility;
+  // later checks run exactly as declared (so `bun run typecheck` is not polluted with test paths).
+  const resolved = resolveCommandsFromDocuments(verificationDocument, moduleDocument, config);
   const source = resolved.source;
-
-  let argv: string[];
-  try {
-    argv = tokenizeCommand(command);
-  } catch (error) {
-    return invalidPlan(plan, {
-      ...planErrorFromUsage(error, plan.verificationFile ?? plan.moduleFile),
-      code: "CHECK_COMMAND_INVALID",
+  const planned: PlannedCheck[] = [];
+  for (const [index, command] of resolved.commands.entries()) {
+    let argv: string[];
+    try {
+      argv = tokenizeCommand(command);
+    } catch (error) {
+      return invalidPlan(plan, {
+        ...planErrorFromUsage(error, plan.verificationFile ?? plan.moduleFile),
+        code: "CHECK_COMMAND_INVALID",
+      });
+    }
+    if (argv.length === 0 || (argv[0] ?? "") === "") {
+      return invalidPlan(plan, {
+        code: "CHECK_COMMAND_INVALID",
+        message: `check-${index + 1} is empty.`,
+        hint: "Set a real command in <module-checks><check-1>…</check-1></module-checks>.",
+        file: source === "verification" ? (plan.verificationFile ?? undefined) : plan.moduleFile,
+      });
+    }
+    const policy = inspectCheckCommand(command);
+    planned.push({
+      command,
+      argv: [...argv, ...(index === 0 ? validatedFiles : [])],
+      requiresShellOptIn: policy.requiresShellOptIn,
+      ...(policy.reason === undefined ? {} : { optInReason: policy.reason }),
     });
   }
-  if (argv.length === 0 || (argv[0] ?? "") === "") {
-    return invalidPlan(plan, {
-      code: "CHECK_COMMAND_INVALID",
-      message: "the declared check command is empty.",
-      hint: "Set a real command in <module-checks><check-1>…</check-1></module-checks>.",
-      file: source === "verification" ? (plan.verificationFile ?? undefined) : plan.moduleFile,
-    });
-  }
-
-  const policy = inspectCheckCommand(command);
+  const first = planned[0] as PlannedCheck;
   return {
     ...plan,
     status: "ready",
     source,
-    command,
+    command: first.command,
     files: validatedFiles,
-    argv: [...argv, ...validatedFiles],
-    requiresShellOptIn: policy.requiresShellOptIn,
-    ...(policy.reason === undefined ? {} : { optInReason: policy.reason }),
+    argv: first.argv,
+    commands: planned,
+    markers,
+    requiresShellOptIn: first.requiresShellOptIn,
+    ...(first.optInReason === undefined ? {} : { optInReason: first.optInReason }),
   };
 }
 
@@ -610,8 +786,14 @@ function planErrorFromUsage(error: unknown, file: string | undefined): PlanError
 export interface TrustRecord {
   version: typeof TRUST_RECORD_VERSION;
   generatedAt: string;
-  /** Project-relative POSIX path -> sha256 hex of the file bytes. */
+  /**
+   * Project-relative path -> sha256 of the *command declaration*:
+   * normalized <module-checks> commands for XML sources, raw bytes for config.
+   * Editing a scenario or note no longer invalidates the record.
+   */
   files: Record<string, string>;
+  /** Human-readable command lists captured with the record (for `trust --diff`). */
+  commands?: Record<string, string[]>;
   /** Persisted opt-in for shell-metacharacter commands (written by `mygrace trust --allow-commands`). */
   allowCommands?: boolean;
 }
@@ -690,13 +872,54 @@ function sha256Bytes(content: string | Uint8Array): string {
   return createHash("sha256").update(content).digest("hex");
 }
 
+/** Declared <module-checks> commands for one XML command source; null means "hash bytes". */
+function commandsForSource(projectRoot: string, relativePath: string): string[] | null {
+  if (relativePath === configRelativePath()) return null;
+  let content: string;
+  try {
+    content = readFileSync(join(projectRoot, relativePath), "utf-8");
+  } catch {
+    return null;
+  }
+  try {
+    return parseCheckCommands(content);
+  } catch {
+    return null; // malformed XML: preserve conservative byte hashing
+  }
+}
+
+/**
+ * Hash the command declaration, not the whole file.
+ *
+ * This is the v3.9.0 trust granularity fix: editing <scenarios>, a note or a
+ * purpose no longer forces `mygrace trust`; changing/adding/removing a check
+ * command still does. Files without commands keep byte hashing.
+ */
+function commandSourceHash(projectRoot: string, relativePath: string): string {
+  const commands = commandsForSource(projectRoot, relativePath);
+  if (commands !== null && commands.length > 0) {
+    return sha256Bytes(`module-checks\n${commands.map((command) => command.trim()).join("\n")}\n`);
+  }
+  return sha256Bytes(readFileSync(join(projectRoot, relativePath)));
+}
+
 /** Compute the current `{relpath: sha256}` map covered by the trust record. */
 export function computeTrustHashes(projectRoot: string): Record<string, string> {
   const hashes: Record<string, string> = {};
   for (const relativePath of commandSourceFiles(projectRoot)) {
-    hashes[relativePath] = sha256Bytes(readFileSync(join(projectRoot, relativePath)));
+    hashes[relativePath] = commandSourceHash(projectRoot, relativePath);
   }
   return hashes;
+}
+
+/** Current declared commands grouped by source file (for trust --diff/record metadata). */
+export function computeTrustCommands(projectRoot: string): Record<string, string[]> {
+  const commands: Record<string, string[]> = {};
+  for (const relativePath of commandSourceFiles(projectRoot)) {
+    const declared = commandsForSource(projectRoot, relativePath);
+    if (declared !== null && declared.length > 0) commands[relativePath] = declared;
+  }
+  return commands;
 }
 
 /**
@@ -759,6 +982,25 @@ function validateTrustRecord(value: unknown): TrustRecord {
     }
     files[relativePath] = hash.toLowerCase();
   }
+  let commands: Record<string, string[]> | undefined;
+  if (raw.commands !== undefined) {
+    if (raw.commands === null || typeof raw.commands !== "object" || Array.isArray(raw.commands)) {
+      throw invalidTrust("commands must be an object mapping project-relative paths to command arrays");
+    }
+    commands = {};
+    for (const [rawPath, values] of Object.entries(raw.commands as Record<string, unknown>)) {
+      if (!Array.isArray(values) || values.some((value) => typeof value !== "string")) {
+        throw invalidTrust(`commands entry for "${rawPath}" must be an array of strings`);
+      }
+      let relativePath: string;
+      try {
+        relativePath = assertSafeRelativePath(rawPath, "trust record path").split(sep).join("/");
+      } catch {
+        throw invalidTrust(`commands entry "${rawPath}" is not a safe project-relative path`);
+      }
+      commands[relativePath] = values as string[];
+    }
+  }
   if (raw.allowCommands !== undefined && typeof raw.allowCommands !== "boolean") {
     throw invalidTrust("allowCommands must be a boolean when present");
   }
@@ -766,6 +1008,7 @@ function validateTrustRecord(value: unknown): TrustRecord {
     version: TRUST_RECORD_VERSION,
     generatedAt: raw.generatedAt,
     files,
+    ...(commands === undefined ? {} : { commands }),
     ...(raw.allowCommands === true ? { allowCommands: true } : {}),
   };
 }
@@ -797,10 +1040,12 @@ export function writeTrustRecord(projectRoot: string, options: { allowCommands?:
     }
   }
 
+  const commands = computeTrustCommands(projectRoot);
   const record: TrustRecord = {
     version: TRUST_RECORD_VERSION,
     generatedAt: new Date().toISOString(),
     files,
+    ...(Object.keys(commands).length === 0 ? {} : { commands }),
     ...(allowCommands === true ? { allowCommands: true } : {}),
   };
 
@@ -958,7 +1203,11 @@ export function formatPlannedCommands(plans: readonly ModulePlan[]): string[] {
   const lines = ["Commands that WOULD run (not executed):"];
   for (const plan of ready) {
     const source = plan.source === "verification" ? "verification file" : plan.source === "module" ? "module file (deprecated)" : "config testRunner";
-    lines.push(`  ${plan.module}: ${plan.argv.map(quoteArg).join(" ")}  [${source}]`);
+    const checks = plan.commands.length > 0 ? plan.commands : [{ command: plan.command, argv: plan.argv }];
+    for (const [index, check] of checks.entries()) {
+      const suffix = checks.length > 1 ? ` (check-${index + 1})` : "";
+      lines.push(`  ${plan.module}${suffix}: ${check.argv.map(quoteArg).join(" ")}  [${source}]`);
+    }
   }
   for (const plan of invalid) {
     lines.push(`  ${plan.module}: INVALID — ${plan.error?.message ?? "invalid plan"}`);
@@ -973,13 +1222,32 @@ function quoteArg(value: string): string {
 
 // ─── Executing a plan ──────────────────────────────────────────────────
 
+export interface CheckRunResult {
+  /** Zero-based index in declaration order. */
+  index: number;
+  command: string;
+  ok: boolean;
+  durationMs: number;
+  output: string;
+  /** Raw (uncompacted) stream, used for required-log-marker checks. */
+  rawOutput?: string;
+  error?: { code: string; message: string; hint?: string; file?: string };
+}
+
 export interface ModuleTestResult {
   module: string;
   ok: boolean;
   files: string[];
   output: string;
-  /** Exact command (before `<file>` entries were appended). */
+  /** Exact first command (before `<file>` entries were appended). */
   command?: string;
+  /** Every declared check; one entry for legacy single-check modules. */
+  commands?: string[];
+  checks?: CheckRunResult[];
+  /** Token-shaped markers declared in <required-log-markers>. */
+  markers?: string[];
+  /** Declared markers not observed in any check output. */
+  missingMarkers?: string[];
   source?: CheckSource;
   /** Stable finding code when the module could not be validated/executed. */
   error?: { code: string; message: string; hint?: string; file?: string };
@@ -996,11 +1264,13 @@ export interface ExecutePlanOptions {
 }
 
 function resultFromPlan(plan: ModulePlan): ModuleTestResult {
+  const commands = plan.commands ?? [];
   return {
     module: plan.module,
     ok: false,
     files: plan.files,
     command: plan.command,
+    commands: commands.map((check) => check.command),
     source: plan.source,
     output: "",
   };
@@ -1029,27 +1299,46 @@ export function executeModulePlan(root: string, plan: ModulePlan, options: Execu
       output: hint,
     };
   }
-  if (plan.requiresShellOptIn && !options.authorization.shellOptIn) {
-    const reason = plan.optInReason ?? "needs a shell-style command";
+
+  const checks = plan.commands.length > 0
+    ? plan.commands
+    : [{ command: plan.command, argv: plan.argv, requiresShellOptIn: plan.requiresShellOptIn, ...(plan.optInReason === undefined ? {} : { optInReason: plan.optInReason }) }];
+
+  // Preflight the whole module: a refused check must not produce a partial run
+  // that looks like a test failure.
+  const shellRefused = checks.filter((check) => check.requiresShellOptIn && !options.authorization.shellOptIn);
+  if (shellRefused.length > 0) {
+    const commands = shellRefused.map((check) => `"${check.command}"`).join(", ");
+    const reasons = [...new Set(shellRefused.map((check) => check.optInReason ?? "needs a shell-style command"))].join("; ");
     const hint =
-      `The check command for ${plan.module} ${reason}; argv-only execution is the default. ` +
-      `Pass --allow-commands to run it (review the command first).`;
-    appendAuditRecord(root, { event: "shell_refused", module: plan.module, command: plan.command, reason: "shell-opt-in-required" });
+      `The check command(s) for ${plan.module} need a shell-style opt-in (${reasons}): ${commands}. ` +
+      `argv-only execution is the default; pass --allow-commands to run them (review the commands first).`;
+    for (const check of shellRefused) {
+      appendAuditRecord(root, { event: "shell_refused", module: plan.module, command: check.command, reason: "shell-opt-in-required" });
+    }
     return {
       ...base,
+      refused: true,
       error: { code: "SHELL_COMMAND_REFUSED", message: hint },
       output: hint,
     };
   }
+
   if (options.allowUnsafeCommands !== true) {
-    const unsafe = inspectUnsafeCommand(plan.command);
-    if (unsafe !== null) {
+    for (const check of checks) {
+      const unsafe = inspectUnsafeCommand(check.command);
+      if (unsafe === null) continue;
+      const location =
+        unsafe.token === undefined
+          ? ""
+          : ` (token "${unsafe.token}"${unsafe.tokenIndex === undefined ? "" : ` at argv #${unsafe.tokenIndex}`})`;
       const hint =
-        `Refusing dangerous command for ${plan.module}: it matches "${unsafe.label}". ` +
+        `Refusing dangerous command for ${plan.module}: it matches "${unsafe.label}"${location}. ` +
         `Review it; pass --allow-unsafe-commands only if you really need it.`;
-      appendAuditRecord(root, { event: "policy_refused", module: plan.module, command: plan.command, reason: unsafe.label });
+      appendAuditRecord(root, { event: "policy_refused", module: plan.module, command: check.command, reason: unsafe.label });
       return {
         ...base,
+        refused: true,
         error: { code: "COMMAND_POLICY_DENIED", message: hint },
         output: hint,
       };
@@ -1057,50 +1346,83 @@ export function executeModulePlan(root: string, plan: ModulePlan, options: Execu
   }
 
   const startedAt = Date.now();
-  const [executable, ...argv] = plan.argv;
-  if (executable === undefined) {
-    return {
-      ...base,
-      error: { code: "CHECK_COMMAND_INVALID", message: "the declared check command is empty." },
-      output: "Error: the declared check command is empty.",
-    };
+  const checkResults: CheckRunResult[] = [];
+  let firstError: CheckRunResult["error"];
+  for (const [index, check] of checks.entries()) {
+    const [executable, ...argv] = check.argv;
+    if (executable === undefined) {
+      const error = { code: "CHECK_COMMAND_INVALID", message: `check-${index + 1} is empty.` };
+      checkResults.push({ index, command: check.command, ok: false, durationMs: 0, output: "", error });
+      firstError ??= error;
+      continue;
+    }
+    const checkStarted = Date.now();
+    const result = spawnSync(executable, argv, {
+      cwd: root,
+      encoding: "utf-8",
+      shell: false, // never a shell: argv is passed verbatim
+      timeout: 10 * 60_000,
+      maxBuffer: 16 * 1024 * 1024,
+      env: process.env,
+    });
+    const durationMs = Date.now() - checkStarted;
+    const rawOutput = ((result.stdout ?? "") + (result.stderr ?? "")).trim();
+    if (result.error !== undefined) {
+      const message = `cannot run "${executable}": ${result.error.message}`;
+      const error = { code: "CHECK_COMMAND_FAILED", message };
+      checkResults.push({
+        index,
+        command: check.command,
+        ok: false,
+        durationMs,
+        output: options.compact ? compactOutput(message) : message,
+        rawOutput: message,
+        error,
+      });
+      firstError ??= error;
+      continue;
+    }
+    appendAuditRecord(root, {
+      event: "command_run",
+      module: plan.module,
+      check: index + 1,
+      command: check.command,
+      exitCode: result.status,
+      durationMs,
+      authorization: options.authorization.via,
+      shellOptIn: options.authorization.shellOptIn,
+    });
+    checkResults.push({
+      index,
+      command: check.command,
+      ok: result.status === 0,
+      durationMs,
+      output: options.compact === true ? compactOutput(rawOutput) : rawOutput,
+      rawOutput,
+    });
   }
 
-  const result = spawnSync(executable, argv, {
-    cwd: root,
-    encoding: "utf-8",
-    shell: false, // never a shell: argv is passed verbatim
-    timeout: 10 * 60_000,
-    maxBuffer: 16 * 1024 * 1024,
-    env: process.env,
-  });
+  const multiple = checkResults.length > 1;
+  const output = checkResults
+    .map((check) => {
+      if (!multiple) return check.output;
+      const header = `=== check-${check.index + 1}: ${check.command} — ${check.ok ? "ok" : "FAILED"} ===`;
+      return [header, check.output].filter((line) => line !== "").join("\n");
+    })
+    .filter((line) => line !== "")
+    .join("\n\n");
 
-  const output = ((result.stdout ?? "") + (result.stderr ?? "")).trim();
-  if (result.error !== undefined) {
-    const message = `cannot run "${executable}": ${result.error.message}`;
-    return {
-      ...base,
-      durationMs: Date.now() - startedAt,
-      error: { code: "CHECK_COMMAND_FAILED", message },
-      output: (options.compact ? compactOutput(message) : message) || message,
-    };
-  }
-
-  const durationMs = Date.now() - startedAt;
-  appendAuditRecord(root, {
-    event: "command_run",
-    module: plan.module,
-    command: plan.command,
-    exitCode: result.status,
-    durationMs,
-    authorization: options.authorization.via,
-    shellOptIn: options.authorization.shellOptIn,
-  });
+  const observed = checkResults.map((check) => check.rawOutput ?? "").join("\n");
+  const missingMarkers = plan.markers.filter((marker) => !observed.includes(marker));
   return {
     ...base,
-    ok: result.status === 0,
-    durationMs,
-    output: options.compact === true ? compactOutput(output) : output,
+    ok: checkResults.every((check) => check.ok),
+    durationMs: Date.now() - startedAt,
+    output,
+    checks: checkResults,
+    ...(plan.markers.length === 0 ? {} : { markers: plan.markers }),
+    ...(missingMarkers.length === 0 ? {} : { missingMarkers }),
+    ...(firstError === undefined ? {} : { error: firstError }),
   };
 }
 
@@ -1155,7 +1477,13 @@ export function runModuleTests(root: string, moduleId: string, options: RunModul
 export interface BatchRunResult {
   results: ModuleTestResult[];
   findings: Finding[];
+  /** Modules with actual command/test failures (refusals excluded). */
   failed: number;
+  /** Modules refused before execution (trust/policy/shell opt-in). */
+  refused: number;
+  checksTotal: number;
+  checksFailed: number;
+  checksOk: number;
 }
 
 export function runModulePlans(
@@ -1178,7 +1506,20 @@ export function runModulePlans(
       })
     );
   }
-  return { results, findings, failed: results.filter((result) => !result.ok).length };
+  const checksTotal = results.reduce((sum, result) => sum + (result.checks?.length ?? 1), 0);
+  const checksFailed = results.reduce(
+    (sum, result) => sum + (result.checks?.filter((check) => !check.ok).length ?? (result.ok ? 0 : 1)),
+    0
+  );
+  return {
+    results,
+    findings,
+    failed: results.filter((result) => !result.ok && result.refused !== true).length,
+    refused: results.filter((result) => result.refused === true).length,
+    checksTotal,
+    checksFailed,
+    checksOk: checksTotal - checksFailed,
+  };
 }
 
 /** Serialize a result for `--format json` (stable, no internal fields). */
@@ -1187,6 +1528,9 @@ export function serializeModuleResult(result: ModuleTestResult): Record<string, 
     module: result.module,
     ok: result.ok,
     command: result.command ?? null,
+    commands: result.commands ?? (result.command === undefined ? [] : [result.command]),
+    checks: result.checks ?? [],
+    missingMarkers: result.missingMarkers ?? [],
     source: result.source ?? null,
     files: result.files,
     output: result.output,
@@ -1230,6 +1574,8 @@ export function planAllModules(root: string, modules: readonly string[], config:
         source: "config",
         command: config.testRunner,
         argv: [],
+        commands: [],
+        markers: [],
         files: [],
         moduleFile: `docs/modules/${moduleId}.xml`,
         verificationFile: null,
@@ -1445,6 +1791,11 @@ export const trustCommand = defineCommand({
       default: false,
       description: "Check whether the current trust record is valid without writing anything (exit 1 when missing/stale)",
     },
+    diff: {
+      type: "boolean",
+      default: false,
+      description: "Show command-level changes versus the recorded trust snapshot (exit 1 when commands changed)",
+    },
     revoke: {
       type: "boolean",
       default: false,
@@ -1459,6 +1810,50 @@ export const trustCommand = defineCommand({
         throw new UsageError("--check and --revoke are mutually exclusive.", {
           hint: "Use --check to inspect the record or --revoke to delete it.",
         });
+      }
+      if (args.diff === true && (args.check === true || args.revoke === true)) {
+        throw new UsageError("--diff cannot be combined with --check or --revoke.", {
+          hint: "Run `mygrace trust --diff` alone to compare commands, or use --check/--revoke.",
+        });
+      }
+      if (args.diff === true) {
+        const record = loadTrustRecord(root);
+        if (record === null) {
+          throw new UsageError("No trust record to diff against.", {
+            hint: "Run `mygrace trust` first, then `mygrace trust --diff` after changing commands.",
+          });
+        }
+        const current = computeTrustCommands(root);
+        const previous = record.commands ?? {};
+        const files = [...new Set([...Object.keys(previous), ...Object.keys(current)])].sort();
+        const diff = files
+          .map((file) => ({ file, before: previous[file] ?? [], after: current[file] ?? [] }))
+          .filter((entry) => JSON.stringify(entry.before) !== JSON.stringify(entry.after));
+        const findings: Finding[] = diff.map((entry) =>
+          finding("error", "TRUST_COMMANDS_CHANGED", `${entry.file}: declared commands changed since the trust record`, {
+            file: entry.file,
+            hint: "Review the was/now lines, then run `mygrace trust` to accept them.",
+          })
+        );
+        const lines = [
+          "MyGRACE trust --diff",
+          "====================",
+          "",
+          `Record: ${trustFilePath(root)} (${record.generatedAt})`,
+          diff.length === 0 ? "No command changes." : `${diff.length} file(s) with command changes:`,
+          ...diff.flatMap((entry) => [
+            "",
+            `  ${entry.file}`,
+            ...entry.before.filter((command) => !entry.after.includes(command)).map((command) => `  - ${command}`),
+            ...entry.after.filter((command) => !entry.before.includes(command)).map((command) => `  + ${command}`),
+          ]),
+        ];
+        const envelope = createEnvelope({
+          data: { root, recordPath: trustFilePath(root), diff, clean: diff.length === 0 },
+          findings,
+          meta: { command: "trust", root },
+        });
+        return { envelope, print: () => lines.forEach((line) => console.log(line)) };
       }
       if (args.revoke === true) {
         const recordPath = trustFilePath(root);

@@ -110,9 +110,11 @@ function makeSynthetic(count: number): { root: string; entries: SyntheticEntry[]
     const type = types[index % types.length] ?? "CORE_LOGIC";
     entries.push({ id, type, verificationRef });
 
+    mkdirSync(join(root, "src"), { recursive: true });
+    writeFileSync(join(root, "src", `syn-${suffix}.ts`), `export const syn${suffix} = true;\n`);
     writeFileSync(
       join(root, "docs", "modules", `${id}.xml`),
-      `<${id} NAME="Synthetic ${suffix}" TYPE="${type}" STATUS="done" />\n`
+      `<${id} NAME="Synthetic ${suffix}" TYPE="${type}" STATUS="done"><path>src/syn-${suffix}.ts</path></${id}>\n`
     );
     writeFileSync(
       join(root, "docs", "verification", `${verificationRef}.xml`),
@@ -125,11 +127,13 @@ function makeSynthetic(count: number): { root: string; entries: SyntheticEntry[]
       ].join("\n")
     );
     graphLines.push(
-      `<${id} NAME="Synthetic ${suffix}" TYPE="${type}" STATUS="done" VERIFICATION_REF="${verificationRef}" />`
+      `<${id} NAME="Synthetic ${suffix}" TYPE="${type}" STATUS="done" PATH="src/syn-${suffix}.ts" VERIFICATION_REF="${verificationRef}" />`
     );
     verificationLines.push(`<${verificationRef} MODULE="${id}" PRIORITY="medium" STATUS="done" />`);
   }
 
+  mkdirSync(join(root, "test"), { recursive: true });
+  writeFileSync(join(root, "test", "dummy.test.ts"), "test('dummy', () => expect(1).toBe(1));\n");
   writeGraphEntries(root, graphLines);
   writeFileSync(
     join(root, "docs", "verification-index.xml"),

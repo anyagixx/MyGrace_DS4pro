@@ -44,7 +44,7 @@
 import { defineCommand } from "citty";
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { findProjectRoot, listEntityFiles, readFileOrNull, readIndexFileSafe } from "./grace-common";
 import type { IndexEntry } from "./grace-common";
 import { loadConfig } from "./grace-config";
@@ -323,7 +323,7 @@ export interface FileMapping {
   modules: string[];
   /** Phases this file maps to directly (docs/plans/Phase-N.xml edits). */
   phases: string[];
-  reason: "exact-path" | "dir-prefix" | "docs-entity" | "none";
+  reason: "exact-path" | "dir-prefix" | "docs-entity" | "test-file" | "none";
 }
 
 interface ModuleInfo {
@@ -360,6 +360,36 @@ function moduleInfos(entries: readonly IndexEntry[]): ModuleInfo[] {
     });
   }
   return modules;
+}
+
+/**
+ * Map declared verification `<test-files>` to their module. This is the fallback
+ * when a module has no PATH (or PATH does not cover the test tree): a changed
+ * test file should still resolve to the module it verifies.
+ */
+function testFileOwnersOf(root: string, modules: readonly ModuleInfo[]): Map<string, string> {
+  const owners = new Map<string, string>();
+  for (const module of modules) {
+    if (module.verificationRef === "") continue;
+    const file = `docs/verification/${module.verificationRef}.xml`;
+    const content = readFileOrNull(join(root, file));
+    if (content === null) continue;
+    let declared: string[] = [];
+    try {
+      declared = parseTestFiles(content);
+    } catch {
+      continue;
+    }
+    for (const testFile of declared) {
+      try {
+        const safe = assertSafeRelativePath(testFile, "test file path").split(sep).join("/");
+        if (!owners.has(safe)) owners.set(safe, module.id);
+      } catch {
+        // unsafe entries are reported by lint; impact skips them.
+      }
+    }
+  }
+  return owners;
 }
 
 /**
@@ -675,7 +705,16 @@ export function computeImpact(rootInput: string, options: ChangedFileOptions = {
 
   const graph = loadGraphIndexStrict(root, config); // shard-aware module list
   const modules = moduleInfos(graph.entries);
+  const testFileOwners = testFileOwnersOf(root, modules);
   const mappings = mapChangedFiles(changed.files, modules, sourceRootsOf(config));
+  for (const mapping of mappings) {
+    if (mapping.modules.length > 0) continue;
+    const owner = testFileOwners.get(mapping.file);
+    if (owner !== undefined) {
+      mapping.modules = [owner];
+      mapping.reason = "test-file";
+    }
+  }
 
   const directModuleSet = new Set<string>();
   const directPhases = new Set<string>();

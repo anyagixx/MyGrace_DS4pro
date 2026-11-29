@@ -36,5 +36,6 @@
     <note-1>Read-only and argv-only: git is spawned without a shell, with a 2 s timeout; everything degrades gracefully outside a checkout.</note-1>
     <note-2>Direct modules are matched by exact PATH, module-directory prefix, or docs entity edits; dependents are the transitive reverse DEPENDS closure.</note-2>
     <note-3>Suggested commands include a `mygrace trust` note when the verification plan is untrusted, scoped `mygrace verify --module …` and the final `mygrace ci`.</note-3>
+    <note-4>v3.9.0 fallback: a changed verification &lt;file&gt; maps to its module even when the module has no PATH (reason=test-file).</note-4>
   </notes>
 </M-IMPACT>

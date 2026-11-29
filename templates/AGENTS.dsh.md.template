@@ -31,9 +31,10 @@ Dangerous command patterns are refused even in a trusted project unless
 `--allow-unsafe-commands` is explicit; execution attempts are audited in
 `.mygrace/audit.log` (local, gitignored).
 
-`.mygrace/` is local state: **never commit it** (add it to `.gitignore`). Editing
-`docs/modules/`, `docs/verification/` or the config invalidates the record — run
-`mygrace trust` again. If a command is refused, report the refusal; do not
+`.mygrace/` is local state: **never commit it** (add it to `.gitignore`). Changing
+a declared `<module-checks>` command or the config invalidates the record
+(editing notes/scenarios does not) — run `mygrace trust` again; use
+`mygrace trust --diff` to see command changes. If a command is refused, report the refusal; do not
 bypass it.
 
 ## Domain guidance (optional)

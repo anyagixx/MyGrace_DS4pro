@@ -1,6 +1,6 @@
 # MyGRACE Roadmap — from audit findings to a professional agent engineering harness
 
-> Status: **v3.8.0 shipped 2026-11-27** — visual-explanation skill added (`mygrace-show-me`, 15 skills total), user-invoked and sandboxed. The v3.6/v3.7 evidence/hardening remains; Phase-5 stays wip for external adoption. Quality/token gains remain unproven; Wave 7 tracks the remaining harder-rubric/N work. Baseline: v1.0.1 as audited on 2026-11-22
+> Status: **v3.9.0 shipped 2026-11-29** — P0 corrections from a real 57-module project: token-aware deny policy, all checks executed, REFUSED/exit 2 semantics, lint PATH/test checks, command-level trust hashes + `trust --diff`, `verify --changed/--require-markers`. Phase-5 stays wip for external adoption. Quality/token gains remain unproven; Wave 7 tracks the remaining harder-rubric/N work. Baseline: v1.0.1 as audited on 2026-11-22
 > (see `analysis/00-EXECUTIVE-ASSESSMENT.md` and appendices 01–04).
 > Target: a tool that AI coding agents can use with confidence on software of **any complexity** —
 > from a 3-module script to a 500-module monorepo, on repos you do not fully trust.
@@ -289,6 +289,17 @@ not code changes to the core.
 | Upstream `Bash(open)`/unbounded HTML risk | Bounded self-contained HTML under `.mygrace/show-me/`; no external assets/network; `present`/safe argv opener; no raw shell. |
 | Skill invocation should be explicit | Frontmatter `disable-model-invocation: true`; generator emits `modelInvocable: false` while keeping user invocation. ADR-14. |
 | Surface/count drift | 14 → 15 skills; DSH assets, marketplace, README/AGENTS/template, tests/validators updated together; MIT attribution in `THIRD_PARTY_NOTICES.md`. |
+
+### Wave 12 — Real-project P0 corrections — *v3.9.0*
+
+| Report finding | Resolution |
+|---|---|
+| Deny policy matched paths (`features/service-desk/`) | Token-aware policy (executable/flags), matched token/index in refusal; path components ignored. |
+| `verify` silently ran only `<check-1>` | All `<check-N>` planned/executed; per-check output/counts; first check keeps `<test-files>`, later checks run verbatim. |
+| Policy refusal looked like test failure (exit 1, FAILED, last-failures) | Preflight per module, `REFUSED (policy)`, exit 2, no failure artifact. |
+| Lint missed missing PATH and nonexistent test/check files | `MODULE_PATH_MISSING`, `TEST_FILE_NOT_FOUND`, `CHECK_COMMAND_INVALID`; impact test-file fallback. |
+| Any verification-file note edit forced re-trust | Command-level hashes + `trust --diff`; scenario/note edits keep trust. |
+| Expensive full verify in waves | `verify --changed [--base/--files]`; markers validation through `--require-markers`. |
 
 ## 6. Release gates checklist (copy into every release PR)
 
