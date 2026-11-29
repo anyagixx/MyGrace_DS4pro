@@ -114,7 +114,7 @@ const ROOT_NOTE =
   "back to `MYGRACE_PROJECT_ROOT`, then the last project remembered from an explicit call, then the " +
   "server's working directory.";
 const ROOT_NOTE_FILE =
-  "`path` is the file to inspect; `projectRoot` MUST be the absolute session-workspace root (when omitted " +
+  "`file` is the file to inspect (`path` is a deprecated alias); `projectRoot` MUST be the absolute session-workspace root (when omitted " +
   "it falls back like `path`: `MYGRACE_PROJECT_ROOT`, then the remembered project, then the server's " +
   "working directory).";
 // END_BLOCK_CONSTANTS
@@ -379,16 +379,23 @@ export const TOOLS: readonly ToolDefinition[] = [
     inputSchema: {
       type: "object",
       properties: {
-        path: { type: "string", description: "File path to inspect, relative to the project root.", minLength: 1 },
+        file: { type: "string", description: "File path to inspect, relative to the project root.", minLength: 1 },
+        path: { type: "string", description: "Deprecated alias for `file`.", minLength: 1 },
         projectRoot: { type: "string", description: "Project root (optional; see tool description).", minLength: 1 },
         contracts: { type: "boolean", default: false, description: "Include START_CONTRACT blocks." },
         blocks: { type: "boolean", default: false, description: "Include START_BLOCK/END_BLOCK boundaries." },
       },
-      required: ["path"],
+      required: [],
     },
     rootArg: "projectRoot",
     buildArgs(args, root) {
-      const cmd = ["inspect", "file", "show", requiredStringArg("mygrace_show_file", args, "path"), "--root", root];
+      const fileValue = typeof args.file === "string" && args.file !== "" ? args.file : undefined;
+      const pathValue = typeof args.path === "string" && args.path !== "" ? args.path : undefined;
+      if (fileValue !== undefined && pathValue !== undefined && fileValue !== pathValue) {
+        throw new Error("mygrace_show_file: `file` and deprecated `path` must match when both are provided.");
+      }
+      const file = requiredStringArg("mygrace_show_file", { ...args, path: fileValue ?? pathValue }, "path");
+      const cmd = ["inspect", "file", "show", file, "--root", root];
       if (booleanFlag(args, "contracts")) cmd.push("--contracts");
       if (booleanFlag(args, "blocks")) cmd.push("--blocks");
       return cmd;

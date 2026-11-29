@@ -9,6 +9,38 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [3.10.0] — 2026-11-29
+
+Final hardening release from real-project feedback.
+
+### Added
+
+- **`mygrace module open|close <M-XXX>`** and **`mygrace phase open|close <Phase-N>`**:
+  atomic STATUS updates across the entity file and both indexes (module +
+  verification + graph-index + verification-index; phase + plan-index), with
+  XML validation before/after and no partial writes on missing targets.
+- **`mygrace show_file` MCP ergonomics:** `file` is the canonical argument
+  (`path` remains a deprecated alias); `projectRoot` stays the root.
+- **Failure digest metadata:** `.mygrace/last-failures.md` now starts with
+  generation timestamp and git commit SHA (when available).
+- **Template MCP list deduplicated** (duplicate `mygrace_context`/`verify`/
+  `find_modules` entries).
+
+### Changed
+
+- CLI surface 15 → **17 commands**; docs/skills/counts updated.
+- `verify` exposes the v3.9 semantics in one place: all checks, REFUSED/exit 2,
+  marker warnings, `--changed`, trust-gated execution.
+- Skill `mygrace-cli` documents lifecycle, `trust --check/--diff/--revoke` and
+  the new verify flags.
+
+### Deferred (explicitly)
+
+- `verify --concurrency N` (parallel modules).
+- `module new` / `phase new` / `verification scaffold` generators.
+- Structured `<evidence>` blocks, configurable trace requirement severity,
+  and XML line/column improvements beyond the existing parser errors.
+
 ## [3.9.0] — 2026-11-29
 
 Fixes from a real 57-module project, reproduced by its maintainer.

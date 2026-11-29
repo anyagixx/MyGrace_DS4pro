@@ -46,7 +46,7 @@ import { integrationsCommand } from "./grace-integrations";
 import { diagramCommand } from "./grace-diagram";
 import { capsuleCommand } from "./grace-capsule";
 import { lintCommand } from "./grace-lint";
-import { moduleCommand, phaseCommand, verificationCommand } from "./grace-module";
+import { moduleCommand, phaseCommand, verificationCommand, moduleLifecycleCommand, phaseLifecycleCommand } from "./grace-module";
 import { fileCommand } from "./grace-file";
 import { installDshCommand } from "./grace-install";
 import { initDshCommand } from "./grace-init";
@@ -139,6 +139,8 @@ export const main = defineCommand({
     verify: guard(verifyCommand),
     trust: guard(trustCommand),
     inspect: guard(inspectCommand),
+    module: guard(moduleLifecycleCommand),
+    phase: guard(phaseLifecycleCommand),
     context: guard(contextCommand),
     setup: guard(setupCommand),
     trace: guard(traceCommand),

@@ -93,6 +93,8 @@ describe("verifyCommand", () => {
       const report = readFileSync(join(root, ".mygrace", "last-failures.md"), "utf-8");
       expect(report).toContain("M-A");
       expect(report).toContain("false");
+      expect(report).toContain("Generated:");
+      expect(report).toContain("Commit:");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

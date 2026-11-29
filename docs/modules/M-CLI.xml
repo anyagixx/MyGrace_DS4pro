@@ -9,12 +9,12 @@
     <export-main PURPOSE="Root citty CommandDef (exported for validators/tests/MCP parity checks)." />
     <fn-guard PURPOSE="Recursive error boundary around every command and subcommand." />
     <fn-isDirectInvocation PURPOSE="True only when this file is the process entry point." />
-    <export-main PURPOSE="Registers the 20 top-level commands, including ci, trace, impact, next and projects." />
+    <export-main PURPOSE="Registers the 17 top-level commands, including ci, trace, impact, next, projects, module and phase." />
   </annotations>
 
   <CrossLink to="M-LINT" relation="registers lint" />
   <CrossLink to="M-CI" relation="registers the ci gate" />
-  <CrossLink to="M-MODULE" relation="registers module/phase/verification" />
+  <CrossLink to="M-MODULE" relation="registers module/phase lifecycle plus inspect readers" />
   <CrossLink to="M-TEST" relation="registers test and trust" />
   <CrossLink to="M-VERIFY" relation="registers verify" />
 
@@ -32,7 +32,7 @@
   </contract>
 
   <notes>
-    <note-1>20 top-level commands: ci, lint, module, phase, verification, file, status, setup install, setup init, doctor, test, trust, verify, packet, focus, context-cost, trace, impact, next, projects.</note-1>
+    <note-1>17 top-level commands: ci, lint, status, verify, trust, inspect, context, setup, trace, impact, next, projects, integrations, diagram, capsule, module, phase.</note-1>
     <note-2>Importing this module never executes a command, so scripts and tests can load the command tree.</note-2>
     <note-3>Every command is wrapped by guard(), so a typed error becomes one line plus its documented exit code.</note-3>
   </notes>

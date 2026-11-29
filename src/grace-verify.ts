@@ -31,6 +31,7 @@
 import { defineCommand } from "citty";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { spawnSync } from "node:child_process";
 import { findProjectRoot } from "./grace-common";
 import { createEnvelope, finding } from "./grace-errors";
 import type { Finding } from "./grace-errors";
@@ -59,7 +60,21 @@ export const FAILURE_REPORT_FILENAME = "last-failures.md";
 export function writeFailureReport(root: string, results: readonly ModuleTestResult[]): { path: string } | { error: string } {
   const failed = results.filter((result) => !result.ok && result.refused !== true);
   if (failed.length === 0) return { error: "not called: no test failures (refusals are not test failures)" };
-  const lines: string[] = [];
+  const commit = (() => {
+    try {
+      const result = spawnSync("git", ["-C", root, "rev-parse", "--short", "HEAD"], { encoding: "utf-8", timeout: 2000 });
+      return result.status === 0 ? (result.stdout ?? "").trim() : "unknown";
+    } catch {
+      return "unknown";
+    }
+  })();
+  const lines: string[] = [
+    "# MyGRACE failure digest",
+    "",
+    `Generated: ${new Date().toISOString()}`,
+    `Commit: ${commit}`,
+    "",
+  ];
   for (const result of failed) {
     lines.push(`=== ${result.module} — FAILED ===`);
     if (result.commands !== undefined && result.commands.length > 1) {

@@ -43,8 +43,8 @@
 // END_CHANGE_SUMMARY
 
 import { defineCommand } from "citty";
-import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, renameSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import {
   findProjectRoot,
   formatTable,
@@ -60,7 +60,7 @@ import {
   loadGraphIndex,
   loadGraphIndexStrict,
 } from "./grace-shard";
-import { findElements, textOf, tryParseXml } from "./grace-xml";
+import { findElements, parseXml, textOf, tryParseXml } from "./grace-xml";
 import type { IndexEntry } from "./grace-xml";
 
 // ─── Safe index access ──────────────────────────────────────────────────
@@ -474,6 +474,172 @@ export const moduleShardCmd = defineCommand({
       console.log("Next: run `mygrace lint --path . --strict` to verify the sharded index.");
     }
     process.exit(envelope.exitCode);
+  },
+});
+
+// ─── Lifecycle: module/phase open·close (v3.10.0) ─────────────────────
+
+type LifecycleKind = "module" | "phase";
+type LifecycleAction = "open" | "close";
+
+function lifecycleStatus(kind: LifecycleKind, action: LifecycleAction): string {
+  return action === "close" ? "done" : kind === "module" ? "wip" : "wip";
+}
+
+function setRootStatus(content: string, tag: string, status: string): string {
+  const opening = new RegExp(`<${tag}\\b[^>]*>`, "u");
+  const match = opening.exec(content);
+  if (match === null) throw new UsageError(`Cannot find <${tag}> root in the entity file.`);
+  const tagText = match[0];
+  const next = /\bSTATUS="[^"]*"/u.test(tagText)
+    ? tagText.replace(/\bSTATUS="[^"]*"/u, `STATUS="${status}"`)
+    : tagText.replace(/>$/, ` STATUS="${status}">`);
+  return content.slice(0, match.index) + next + content.slice(match.index + tagText.length);
+}
+
+function setIndexStatus(content: string, tag: string, status: string): string {
+  const line = new RegExp(`<${tag}\\b[^>]*>`, "u");
+  const match = line.exec(content);
+  if (match === null) throw new UsageError(`Index entry ${tag} not found in the root index.`);
+  const tagText = match[0];
+  const next = /\bSTATUS="[^"]*"/u.test(tagText)
+    ? tagText.replace(/\bSTATUS="[^"]*"/u, `STATUS="${status}"`)
+    : tagText.replace(/\s*\/?>$/, (ending) => ` STATUS="${status}"${ending}`);
+  return content.slice(0, match.index) + next + content.slice(match.index + tagText.length);
+}
+
+function atomicRewrite(path: string, content: string): void {
+  const temp = `${path}.mygrace-tmp-${process.pid}-${Date.now()}`;
+  writeFileSync(temp, content, "utf-8");
+  renameSync(temp, path);
+}
+
+function validateXmlOrThrow(content: string, file: string): void {
+  parseXml(content, file);
+}
+
+/**
+ * Update a module/phase status in the two entity files and the two indexes.
+ *
+ * Deliberately narrow: only STATUS is changed; contracts, scenarios, phase
+ * steps and verification commands stay untouched. This removes the six-file
+ * manual sync that produced drift in real projects.
+ */
+function runLifecycle(
+  root: string,
+  kind: LifecycleKind,
+  action: LifecycleAction,
+  id: string,
+  format: string
+): void {
+  const status = lifecycleStatus(kind, action);
+  const changes: Array<{ file: string; before: string; after: string }> = [];
+
+  const entityId = assertEntityId(kind, id);
+  const entityFile = entityPath(root, kind, entityId);
+  const entityRel = `docs/${kind === "module" ? "modules" : "plans"}/${entityId}.xml`;
+  const entityContent = readFileOrNull(entityFile);
+  if (entityContent === null) throw new UsageError(`${entityRel} not found.`);
+  const entityStatus = /<[^>]+\bSTATUS="([^"]*)"/u.exec(entityContent)?.[1] ?? "(none)";
+  const nextEntity = setRootStatus(entityContent, entityId, status);
+  validateXmlOrThrow(nextEntity, entityRel);
+  changes.push({ file: entityRel, before: entityStatus, after: status });
+
+  const indexFile = kind === "module" ? "graph-index.xml" : "plan-index.xml";
+  const indexPath = join(root, "docs", indexFile);
+  const indexContent = readFileOrNull(indexPath);
+  if (indexContent === null) throw new UsageError(`docs/${indexFile} not found.`);
+  const nextIndex = setIndexStatus(indexContent, entityId, status);
+  validateXmlOrThrow(nextIndex, `docs/${indexFile}`);
+  changes.push({ file: `docs/${indexFile}`, before: "entry", after: status });
+
+  if (kind === "module") {
+    const verificationId = `V-${entityId}`;
+    const verificationPath = join(root, "docs", "verification", `${verificationId}.xml`);
+    const verificationContent = readFileOrNull(verificationPath);
+    if (verificationContent === null) throw new UsageError(`docs/verification/${verificationId}.xml not found.`);
+    const nextVerification = setRootStatus(verificationContent, verificationId, status);
+    validateXmlOrThrow(nextVerification, `docs/verification/${verificationId}.xml`);
+    changes.push({ file: `docs/verification/${verificationId}.xml`, before: "entry", after: status });
+
+    const verificationIndexPath = join(root, "docs", "verification-index.xml");
+    const verificationIndexContent = readFileOrNull(verificationIndexPath);
+    if (verificationIndexContent === null) throw new UsageError("docs/verification-index.xml not found.");
+    const nextVerificationIndex = setIndexStatus(verificationIndexContent, verificationId, status);
+    validateXmlOrThrow(nextVerificationIndex, "docs/verification-index.xml");
+    changes.push({ file: "docs/verification-index.xml", before: "entry", after: status });
+
+    atomicRewrite(verificationPath, nextVerification);
+    atomicRewrite(verificationIndexPath, nextVerificationIndex);
+  }
+
+  atomicRewrite(entityFile, nextEntity);
+  atomicRewrite(indexPath, nextIndex);
+
+  const payload = {
+    root,
+    kind,
+    action,
+    id: entityId,
+    status,
+    changes,
+  };
+  if (format === "json") {
+    console.log(JSON.stringify({ ok: true, exitCode: 0, data: payload, findings: [], meta: { command: `${kind} ${action}`, root } }, null, 2));
+    return;
+  }
+  console.log(`MyGRACE ${kind} ${action}`);
+  console.log("=====================");
+  for (const change of changes) console.log(`  ${change.file}: ${change.before} → ${change.after}`);
+  console.log("");
+  console.log("Next: run `mygrace lint --strict` (and `mygrace ci`) to confirm the indexes are consistent.");
+}
+
+export const moduleLifecycleCommand = defineCommand({
+  meta: { name: "module", description: "Module lifecycle: open (wip) or close (done) atomically across entity + indexes" },
+  subCommands: {
+    open: defineCommand({
+      meta: { name: "open", description: "Set a module and its verification entry to STATUS=wip" },
+      args: {
+        id: { type: "positional", description: "Module ID (e.g. M-AUTH)" },
+        path: { type: "string", default: ".", description: "Project root" },
+        format: { type: "string", default: "text", description: "Output format: text or json" },
+      },
+      run: ({ args }) => runLifecycle(findProjectRoot(args.path), "module", "open", typeof args.id === "string" ? args.id : "", assertFormat(args.format)),
+    }),
+    close: defineCommand({
+      meta: { name: "close", description: "Set a module and its verification entry to STATUS=done" },
+      args: {
+        id: { type: "positional", description: "Module ID (e.g. M-AUTH)" },
+        path: { type: "string", default: ".", description: "Project root" },
+        format: { type: "string", default: "text", description: "Output format: text or json" },
+      },
+      run: ({ args }) => runLifecycle(findProjectRoot(args.path), "module", "close", typeof args.id === "string" ? args.id : "", assertFormat(args.format)),
+    }),
+  },
+});
+
+export const phaseLifecycleCommand = defineCommand({
+  meta: { name: "phase", description: "Phase lifecycle: open (wip) or close (done) atomically across phase + plan index" },
+  subCommands: {
+    open: defineCommand({
+      meta: { name: "open", description: "Set a phase to STATUS=wip" },
+      args: {
+        id: { type: "positional", description: "Phase ID (e.g. Phase-1)" },
+        path: { type: "string", default: ".", description: "Project root" },
+        format: { type: "string", default: "text", description: "Output format: text or json" },
+      },
+      run: ({ args }) => runLifecycle(findProjectRoot(args.path), "phase", "open", typeof args.id === "string" ? args.id : "", assertFormat(args.format)),
+    }),
+    close: defineCommand({
+      meta: { name: "close", description: "Set a phase to STATUS=done" },
+      args: {
+        id: { type: "positional", description: "Phase ID (e.g. Phase-1)" },
+        path: { type: "string", default: ".", description: "Project root" },
+        format: { type: "string", default: "text", description: "Output format: text or json" },
+      },
+      run: ({ args }) => runLifecycle(findProjectRoot(args.path), "phase", "close", typeof args.id === "string" ? args.id : "", assertFormat(args.format)),
+    }),
   },
 });
 

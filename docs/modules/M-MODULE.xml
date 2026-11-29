@@ -1,6 +1,6 @@
 <!-- Module contract for M-MODULE. Target 30-80 lines (sizeBudgets.module); keep it a contract, not an implementation log. -->
 <M-MODULE NAME="Index navigation commands" TYPE="CORE_LOGIC" STATUS="done">
-  <purpose>Expose index-first navigation commands (module/phase/verification) with validated ids and readable XML errors.</purpose>
+  <purpose>Expose index-first navigation and module/phase lifecycle commands with validated ids and readable XML errors.</purpose>
   <path>src/grace-module.ts</path>
   <depends>M-COMMON,M-PATHS,M-ERRORS,M-XML,M-SHARD</depends>
   <verification-ref>V-M-MODULE</verification-ref>
@@ -19,7 +19,7 @@
   <CrossLink to="M-XML" relation="structural reads; malformed XML becomes XML_INVALID" />
 
   <contract>
-    <purpose>Expose index-first navigation commands (module/phase/verification) with validated ids and readable XML errors.</purpose>
+    <purpose>Expose index-first navigation and module/phase lifecycle commands with validated ids and readable XML errors.</purpose>
     <inputs>
       <param name="id" type="string" description="Module, phase or verification id or unique module prefix." />
       <param name="path" type="string" description="Project root." />
@@ -36,6 +36,7 @@
   </contract>
 
   <notes>
+    <note-4>Lifecycle commands change only STATUS; contracts, scenarios, commands and phase steps are untouched and both indexes are validated before/after the atomic rewrite.</note-4>
     <note-1>Index-first is enforced by design: commands read docs/*.xml indexes, not arbitrary files.</note-1>
     <note-2>Raw index text is validated before printing so a corrupt index never looks like an empty one.</note-2>
     <note-3>Ids printed from an index are re-validated defensively before they reach other tools.</note-3>

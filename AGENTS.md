@@ -122,7 +122,7 @@ AGENTS.md                  # this file
 
 When `docs/graph-index.xml` approaches `indexCaps.graph`, shard it: `mygrace inspect module shard` is a dry run, `--apply` writes `docs/modules/shard-<slug>.xml` + `<Shard href=.../>` refs and a backup; reads are shard-transparent except `module show`. `sourceDirs`/`markupExts` replace defaults, `testRunner` is only the no-`<module-checks>` fallback; `mygrace projects` covers monorepos.
 
-## Commands (15 CLI)
+## Commands (17 CLI)
 
 - `mygrace status --path .` / `mygrace ci --path .` / `mygrace next --path .` — snapshot / one-command gate / deterministic next action
 - `mygrace lint --strict --path .` — integrity gate; add `--changed --base <ref>` (or `--files`) for incremental scope
@@ -130,6 +130,7 @@ When `docs/graph-index.xml` approaches `indexCaps.graph`, shard it: `mygrace ins
 - `mygrace integrations status --path .` — detect optional external tools (Octocode/Archify/Modern Web Guidance) and tested versions; advisory only
 - `mygrace diagram [--kind architecture|workflow|tree] [--format json|mermaid|html] [--check]` — render the docs graph; `--check` verifies every committed IR
 - `mygrace capsule list|validate|qualify|run|continue` — experimental allowlisted routines (disabled unless `integrations.capsules.enabled`)
+- `mygrace module open|close <ID>` / `mygrace phase open|close <Phase-N>` — atomic status changes across entity + indexes
 - `mygrace trust --path .` — review/record project commands; `--check` inspects, `--revoke` removes; dangerous patterns need `--allow-unsafe-commands`; `.mygrace/audit.log` records execution
 - `mygrace verify --module M-XXX` — scoped tests/digest (the old `test` command was merged here in v2.0)
 - `mygrace context packet M-XXX` / `focus M-XXX` / `cost` / `guidance "<query>"` — worker prompt / set / budget / domain guidance packs

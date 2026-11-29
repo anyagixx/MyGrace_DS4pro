@@ -1,6 +1,6 @@
 ---
 name: mygrace-cli
-description: "Reference for the mygrace CLI (15 commands) and MCP server (21 tools): quality gate, trust, index reads, verification and JSON envelopes. Use when you need the exact command/flag/tool for a MyGRACE operation."
+description: "Reference for the mygrace CLI (17 commands) and MCP server (21 tools): quality gate, trust, index reads, verification and JSON envelopes. Use when you need the exact command/flag/tool for a MyGRACE operation."
 whenToUse: "You need a concrete CLI command or MCP tool — flags, exit codes, trust behaviour or JSON output."
 ---
 
@@ -41,9 +41,10 @@ but explicit paths are required for correctness across multiple projects.
 
 ## Execution commands (trust-gated)
 
-- `mygrace trust --path <root>` — review declared commands, write `.mygrace/trust.json`
-- `mygrace verify --module <M-XXX> [--compact] [--allow-commands] --path <root>`
-- `mygrace verify [--module <M-XXX>] [--allow-commands] --path <root>` — digest; `.mygrace/last-failures.md` on failure
+- `mygrace trust --path <root>` — review declared commands, write `.mygrace/trust.json`; `--check` validates, `--diff` shows command changes, `--revoke` removes it
+- `mygrace module open|close <M-XXX> --path <root> [--format json]` — atomic STATUS update across module, verification and both indexes
+- `mygrace phase open|close <Phase-N> --path <root> [--format json]` — atomic STATUS update across phase file and plan index
+- `mygrace verify [--module <M-XXX> | --all | --changed [--base/--files]] [--require-markers] [--allow-commands] --path <root>` — every declared check, compact digest; policy refusals exit 2 as REFUSED; `.mygrace/last-failures.md` only on test failures
 - `mygrace lint --strict --path <root>` — integrity gate; incremental scope with `--changed [--base <ref>]` or `--files a,b,c`
 - `mygrace trace <ID> --path <root> [--format json] [--code] [--strict-contracts]` — proof chain (module/verification → tests → command provenance → requirements → phases → dependents); ID is M-XXX or V-M-XXX; exit 1 on broken chain; `--code` adds the optional MODULE_MAP↔symbol check (Octocode, ADR-9), `--strict-contracts` promotes missing symbols to errors
 - `mygrace impact [--files a,b,c] [--staged] [--since <ref>] --path <root> [--format json] [--code-graph]` — changed files → modules, dependents, verification blast radius, phases, suggested commands (`--files` works without git); `--code-graph` adds real code import edges via optional Octocode (info findings only)

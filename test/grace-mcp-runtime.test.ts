@@ -314,6 +314,17 @@ describe("MCP argument validation", () => {
     expect(buildToolCommand("mygrace_trust", { path: P, format: "text" })).toEqual(["trust", "--path", P]);
   });
 
+  test("show_file accepts the canonical `file` and the deprecated `path` alias", () => {
+    const root = resolve(DEMO);
+    expect(buildToolCommand("mygrace_show_file", { file: "AGENTS.md", projectRoot: root })).toEqual([
+      "inspect", "file", "show", "AGENTS.md", "--root", root,
+    ]);
+    expect(buildToolCommand("mygrace_show_file", { path: "AGENTS.md", projectRoot: root })).toEqual([
+      "inspect", "file", "show", "AGENTS.md", "--root", root,
+    ]);
+    expect(() => buildToolCommand("mygrace_show_file", { projectRoot: root })).toThrow(/missing required argument/);
+  });
+
   test("buildToolCommand never emits `undefined` or a literal 'undefined' id", () => {
     for (const tool of TOOLS) {
       const args = MINIMAL_CALL_ARGS[tool.name];

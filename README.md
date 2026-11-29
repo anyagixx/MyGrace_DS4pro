@@ -9,11 +9,11 @@ entity they need, instead of re-reading the tree.
 and a five-minute path. Upgrading from v1.x? See
 [`docs/migrations/v2.0.md`](docs/migrations/v2.0.md). Full reference is below.
 
-It is a CLI (`mygrace`, 15 commands) plus an agent methodology (15 skills) and
+It is a CLI (`mygrace`, 17 commands) plus an agent methodology (15 skills) and
 an MCP server (21 tools). It does not generate code, call a model, or send telemetry — it
 enforces traceability and context discipline for the agent you already use.
 
-Current version: `3.9.0`
+Current version: `3.10.0`
 
 > Distribution is **GitHub Releases + source**: there is no npm publication
 > (decision 2026-11-25). `@osovv` is a third-party scope (the project's starting
@@ -209,7 +209,7 @@ of this repository (Bun 1.4.5): `setup init`, `ci`, `trust`, `verify`,
 is environment-dependent: in a bare checkout without a DeepSeek Harness
 integration it reports the missing DSH pieces and exits 1, with hints for each.
 
-## CLI commands (15)
+## CLI commands (17)
 
 | Command | What it does |
 |---|---|
@@ -217,6 +217,8 @@ integration it reports the missing DSH pieces and exits 1, with hints for each.
 | `mygrace lint` | Validate XML, index↔entity drift, caps/budgets, markup; `--strict`, `--format json`, incremental `--changed`/`--base`/`--files` |
 | `mygrace status` | Health snapshot from the three indexes + lint summary; `--format json` |
 | `mygrace verify` | Run every declared `<check-N>` with a compact digest; writes `.mygrace/last-failures.md` on test failure; `--module`, `--all`, `--changed [--base/--files]`, `--require-markers`, `--allow-unsafe-commands`; policy refusals exit 2 |
+| `mygrace module` | Lifecycle: `open M-X` (wip) / `close M-X` (done) atomically across module, verification and both indexes |
+| `mygrace phase` | Lifecycle: `open Phase-N` / `close Phase-N` atomically across the phase file and plan index |
 | `mygrace trust` | Review declared commands and write `.mygrace/trust.json`; `--check` verifies without writing, `--diff` shows command changes, `--revoke` deletes the record |
 | `mygrace inspect` | Index/entity readers: `module index|find|show|list|shard`, `phase index|show`, `verification index`, `file show <path>` |
 | `mygrace context` | Worker context: `packet M-X` (self-contained prompt), `focus M-X` (minimal set), `cost` (read budget), `guidance <query>` (domain guidance packs) |

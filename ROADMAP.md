@@ -1,6 +1,6 @@
 # MyGRACE Roadmap — from audit findings to a professional agent engineering harness
 
-> Status: **v3.9.0 shipped 2026-11-29** — P0 corrections from a real 57-module project: token-aware deny policy, all checks executed, REFUSED/exit 2 semantics, lint PATH/test checks, command-level trust hashes + `trust --diff`, `verify --changed/--require-markers`. Phase-5 stays wip for external adoption. Quality/token gains remain unproven; Wave 7 tracks the remaining harder-rubric/N work. Baseline: v1.0.1 as audited on 2026-11-22
+> Status: **v3.10.0 shipped 2026-11-29** — final hardening: P0 corrections from a real 57-module project, atomic module/phase lifecycle commands, `trust --diff`, `verify --changed/--require-markers`, failure-digest metadata. CLI 17 commands / 15 skills. Phase-5 stays wip for external adoption. Quality/token gains remain unproven; Wave 7 tracks the remaining harder-rubric/N work. Baseline: v1.0.1 as audited on 2026-11-22
 > (see `analysis/00-EXECUTIVE-ASSESSMENT.md` and appendices 01–04).
 > Target: a tool that AI coding agents can use with confidence on software of **any complexity** —
 > from a 3-module script to a 500-module monorepo, on repos you do not fully trust.
@@ -14,7 +14,7 @@
 > the capsule lifecycle is covered by fake-CLI tests. Real Octocode 0.29.2 graph session verified
 > (warm FastEmbed cache: MCP initialize ~2.1 s; `trace --code` 8/9 symbols; `impact --code-graph`
 > 4 module edges); the adapter now matches the real `graphrag` API.
-> Surface: **15 CLI commands · 21 MCP tools · 15 skills** (v2.0 breaking consolidation; migration guide in `docs/migrations/v2.0.md`; quickstart keeps the daily path to `next` + `ci`). Committed deterministic diagram IRs for
+> Surface: **17 CLI commands · 21 MCP tools · 15 skills** (v2.0 breaking consolidation; migration guide in `docs/migrations/v2.0.md`; quickstart keeps the daily path to `next` + `ci`). Committed deterministic diagram IRs for
 > three kinds; experimental capsules with allowlisted read-only programs, replay qualification,
 > judgment hand-back and deopt-to-skill (no token-savings claims; a 12-session
 > pre-registered pilot was inconclusive, see analysis/capsule-eval/report.md).
@@ -300,6 +300,17 @@ not code changes to the core.
 | Lint missed missing PATH and nonexistent test/check files | `MODULE_PATH_MISSING`, `TEST_FILE_NOT_FOUND`, `CHECK_COMMAND_INVALID`; impact test-file fallback. |
 | Any verification-file note edit forced re-trust | Command-level hashes + `trust --diff`; scenario/note edits keep trust. |
 | Expensive full verify in waves | `verify --changed [--base/--files]`; markers validation through `--require-markers`. |
+
+### Wave 13 — Lifecycle and final hardening — *v3.10.0*
+
+| Item | Resolution |
+|---|---|
+| Six-file manual close/open | `mygrace module open|close` and `mygrace phase open|close` update entity + indexes atomically, validate XML, and never partially write on a missing target. |
+| CLI surface/docs drift | 15 → 17 commands across README/AGENTS/templates/architecture/skills; DSH assets regenerated. |
+| MCP `show_file` ergonomics | `file` canonical, `path` deprecated alias; root remains `projectRoot`. |
+| Failure digest provenance | timestamp + git commit SHA at the top of `.mygrace/last-failures.md`. |
+| Template duplicate MCP list | deduplicated to the 21 unique tools. |
+| Parallel verification | Deferred (`verify --concurrency`); documented. |
 
 ## 6. Release gates checklist (copy into every release PR)
 
