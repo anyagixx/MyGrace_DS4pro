@@ -3,7 +3,7 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "MyGRACE — MyGRACE",
-    "subtitle": "33 modules · 138 dependencies · 33 verifications",
+    "subtitle": "33 modules · 140 dependencies · 33 verifications",
     "output": "architecture.html",
     "quality_profile": "standard"
   },
@@ -210,7 +210,7 @@
       "sublabel": "UTILITY · done",
       "tag": "V-M-INIT",
       "pos": [
-        960,
+        1360,
         332
       ],
       "size": [
@@ -271,7 +271,7 @@
       "tag": "V-M-LINT",
       "pos": [
         1360,
-        332
+        484
       ],
       "size": [
         280,
@@ -286,7 +286,7 @@
       "tag": "V-M-LINT-GIT",
       "pos": [
         960,
-        484
+        332
       ],
       "size": [
         280,
@@ -316,7 +316,7 @@
       "tag": "V-M-MCP",
       "pos": [
         960,
-        636
+        484
       ],
       "size": [
         280,
@@ -346,7 +346,7 @@
       "tag": "V-M-MODULE",
       "pos": [
         1360,
-        484
+        636
       ],
       "size": [
         280,
@@ -421,7 +421,7 @@
       "tag": "V-M-SHARD",
       "pos": [
         960,
-        788
+        636
       ],
       "size": [
         280,
@@ -451,7 +451,7 @@
       "tag": "V-M-TEST",
       "pos": [
         1360,
-        636
+        788
       ],
       "size": [
         280,
@@ -637,9 +637,9 @@
       "to": "M-CODE-GRAPH"
     },
     {
-      "id": "M-INIT-to-M-CONFIG",
+      "id": "M-INIT-to-M-COMMON",
       "from": "M-INIT",
-      "to": "M-CONFIG"
+      "to": "M-COMMON"
     },
     {
       "id": "M-INSTALL-to-M-ERRORS",
@@ -742,7 +742,7 @@
       "dot": "cyan",
       "title": "Graph",
       "items": [
-        "33 modules · 138 declared dependencies",
+        "33 modules · 140 declared dependencies",
         "32 primary edges drawn · 5 phases · 33 verifications"
       ]
     },

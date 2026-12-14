@@ -9,6 +9,39 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.1.0] — 2026-12-15
+
+Onboarding release: draft a MyGRACE map from an existing repository without
+editing source code.
+
+### Added
+
+- **`mygrace setup init --from-code`** — scans the configured `sourceDirs`,
+  groups source files by directory into `M-001…` modules, matches test files by
+  stem (`*.test.*`, `*.spec.*`, `*_test.*`, `test_*.py`, `tests/`), and writes
+  draft module contracts, verification entries and `Phase-1` + all three
+  indexes. `--max-modules 1-60` bounds the draft (default 40).
+  - **Docs-only:** source/test files are never modified.
+  - **Safe re-run:** a populated `docs/graph-index.xml` is never overwritten
+    without `--force`; a missing source tree exits 2 with an actionable error.
+  - **Lint-clean draft:** `mygrace lint --strict` and `mygrace ci` pass on the
+    generated draft when matched tests exist; modules without matched tests are
+    reported by `ci` as coverage gaps.
+- `docs/quickstart.md`, `README.md`, `mygrace-init` skill and `docs/adoption.md`
+  document the new onboarding path and review/trust checklist.
+
+### Changed
+
+- `M-INIT` depends on `M-COMMON`/`M-ERRORS`; V-M-INIT covers from-code success,
+  overwrite refusal and empty-source failure.
+- Current suite: **796 tests / 42 files**; coverage unchanged (94.32% functions /
+  88.75% lines). CLI remains 18 commands / 21 MCP tools / 15 skills.
+
+### Compatibility
+
+- Additive: no existing command, flag, trust-record or MCP change. Projects
+  already initialized are unaffected; `--from-code` is opt-in.
+
 ## [4.0.0] — 2026-12-15
 
 Security and truth-hardening release from the v3.11 audit. CLI commands, trust

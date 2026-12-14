@@ -10,6 +10,7 @@ whenToUse: "A new project needs MyGRACE scaffolding before the plan/verification
 
 ```
 mygrace setup init --path . --name <ProjectName> [--keywords k1,k2]   [--annotation "one line"] [--language typescript] [--runtime bun]   [--framework <name>] [--testRunner "bun test"] [--force]
+mygrace setup init --from-code --path . --name <ProjectName> [--max-modules 40]
 ```
 
 It creates `docs/{modules,plans,verification,archive}`, the three index files,
@@ -42,3 +43,7 @@ skipped unless `--force` is passed.
   (`rules/`, `plugins/`, legacy `extensions/`) are reference material, not part
   of project scaffolding.
 - Keep `.mygrace/` out of git — the trust record is local state.
+
+## Existing repository (`--from-code`)
+
+`setup init --from-code` drafts modules, matching tests and `Phase-1` from `sourceDirs` (docs only). Review the draft before trust; a populated map requires `--force`.

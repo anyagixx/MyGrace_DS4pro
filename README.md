@@ -13,7 +13,7 @@ It is a CLI (`mygrace`, 18 commands) plus an agent methodology (15 skills) and
 an MCP server (21 tools). It does not generate code, call a model, or send telemetry — it
 enforces traceability and context discipline for the agent you already use.
 
-Current version: `4.0.0` (trust hardening + docs truth; see [`docs/migrations/v4.0.md`](docs/migrations/v4.0.md))
+Current version: `4.1.0` (trust hardening + docs truth; see [`docs/migrations/v4.0.md`](docs/migrations/v4.0.md))
 
 > Distribution is **GitHub Releases + source**: there is no npm publication
 > (decision 2026-11-25). `@osovv` is a third-party scope (the project's starting
@@ -182,6 +182,8 @@ execute.
 ```bash
 # 1. create a project (docs/ indexes + AGENTS.md + mygrace.config.json)
 bun run src/grace.ts setup init --path /tmp/my-project --name MyProject
+# or, for an existing repository: draft modules + matching tests + Phase-1
+bun run src/grace.ts setup init --from-code --path /tmp/my-project --name MyProject
 
 # 2. fill docs/requirements.xml + docs/technology.xml, then use the
 #    mygrace-plan / mygrace-verification skills to build the module graph
@@ -602,7 +604,7 @@ index entry.
 
 ```bash
 bun run typecheck               # tsc --noEmit (strict)
-bun test                        # unit/integration tests (794 tests / 42 files); use test:scoped for test/ only
+bun test                        # unit/integration tests (796 tests / 42 files); use test:scoped for test/ only
 bun run test:demo               # demo-store integration tests
 bun run lint:demo               # lint the checked-in demo (must be 0/0)
 bun run validate:marketplace    # packaging/skills/version truth gate

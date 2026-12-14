@@ -6,7 +6,7 @@ Decisions and their rationale live in [`ROADMAP.md`](../ROADMAP.md) §4 (ADR-1 �
 ADR-8); the change workflow lives in [`CONTRIBUTING.md`](../CONTRIBUTING.md); the
 trust boundary lives in [`SECURITY.md`](../SECURITY.md).
 
-> **Snapshot:** **v4.0.0** source tree after the trust-hardening pass: strict XML
+> **Snapshot:** **v4.1.0** source tree after the trust-hardening pass: strict XML
 > layer, typed errors/exit codes, safe ids/paths, project config (including
 > `trace`), lint teeth with incremental `--changed`, trust-gated argv execution
 > with command-level hashes, hardened read-only MCP trust surface, atomic
@@ -16,7 +16,7 @@ trust boundary lives in [`SECURITY.md`](../SECURITY.md).
 > hardening (no write-capable trust or unsafe override over MCP).
 > **The repository governs itself:** `mygrace ci --path .` passes on `docs/`
 > (33 modules, 5 phases with 4 done and 1 wip, 33 verifications, 45 declared test
-> files, lint 0/0) and the suite is **794 tests across 42 files**. The opt-in DSH
+> files, lint 0/0) and the suite is **796 tests across 42 files**. The opt-in DSH
 > status panel is LIVE (not exercised in a live GUI session in CI), and
 > distribution is tag-driven GitHub Releases (no npm). The CLI exposes **18
 > top-level commands**; the MCP server exposes **21 tools**. The enforcement
@@ -92,7 +92,7 @@ Dependency rules:
 | `src/grace-verify.ts` | Agent-loop verification: runs planned module checks under the same authorization as `test`, compact digest, `.mygrace/last-failures.md` only on failure, text/JSON envelopes. | `grace-test`, `grace-common`, `grace-config`, `grace-errors` |
 | `src/grace-packet.ts` | `packet` (self-contained worker prompt: contract + verification + deps) and `focus` (minimal working set); ids validated, JSON envelope. | `grace-common`, `grace-paths` |
 | `src/grace-context.ts` | `context-cost`: per-operation line/byte/token-estimate budget from the real project files (same line/byte model as `scripts/measure-context.ts`); config-aware; JSON envelope. | `grace-common`, `grace-config` |
-| `src/grace-init.ts` | `setup init`: creates `docs/{modules,plans,verification,archive}`, writes scaffold files from `templates/` (`graph-index`, `plan-index`, `verification-index`, `operational-packets`, `requirements`, `technology`, `AGENTS.md`) and the default `mygrace.config.json`. Refuses to overwrite without `--force`. | `grace-config`, `node:fs`, `templates/` |
+| `src/grace-init.ts` | `setup init`: creates `docs/{modules,plans,verification,archive}`, writes scaffold files from `templates/`, and the default `mygrace.config.json`; `--from-code` drafts modules (by source directory), matching test files, verification entries and `Phase-1` from the source tree. Refuses to overwrite without `--force`. | `grace-config`, `grace-common`, `grace-errors`, `node:fs`, `templates/` |
 | `src/grace-install.ts` | `setup install`: copies `skills/mygrace/grace-*` → `$DSH_HOME/skills/mygrace-*`, inserts the `mcp-mygrace` row into the profile's `cordis.patch.yml` (launcher = `process.execPath` + absolute `grace-mcp.ts`), and, with `--panel`, installs the **LIVE** status-panel host route + browser card (private package; reads `mygrace status --format json` through the launcher). YAML is parsed and validated before/after each edit, writes are atomic, backups are timestamped, failed components exit non-zero. Flags: `--dry-run`, `--uninstall`, `--profile`, `--panel`, `--dshHome`; `--bundle` is a removed-in-v1.1 stub that exits 2. | `grace-errors`, `yaml`, `node:fs`, `node:child_process` |
 | `src/grace-mcp.ts` | stdio MCP server (`@modelcontextprotocol/sdk`), 21 tools: derives `ListTools` from the catalog, validates arguments, launches the CLI without a `PATH` dependency (`MYGRACE_BIN` → package-local `src/grace.ts` via `process.execPath` → `mygrace` on `PATH`), preserves stdout/stderr on failure, configurable timeout (`MYGRACE_MCP_TIMEOUT_MS`, default 120 s). | `grace-mcp-commands`, MCP SDK |
 | `src/grace-mcp-commands.ts` | Single source of truth for MCP tools: `TOOLS` (`name`, `description`, `inputSchema`, `rootArg`, `buildArgs`, optional `digestOutput`), `TOOL_NAMES`, `buildToolCommand()`, `validateToolArgs()`. No SDK imports. | `grace-errors` only (pure) |

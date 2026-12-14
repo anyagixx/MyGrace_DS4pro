@@ -19,6 +19,8 @@ Everything else is reference material for when those two are not enough.
 ```bash
 # 1. scaffold docs/, AGENTS.md and mygrace.config.json
 mygrace setup init --path /tmp/my-project --name MyProject
+# existing codebase: draft modules, matching tests and Phase-1
+mygrace setup init --from-code --path /tmp/my-project --name MyProject
 
 # 2. describe requirements + technology, then use the mygrace-plan and
 #    mygrace-verification skills to design modules/phases/verification

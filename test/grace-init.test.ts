@@ -1,6 +1,6 @@
 import { describe, test, expect } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -62,6 +62,51 @@ describe("setup init", () => {
 
       // ADR-1: local trust state must never be committed.
       expect(readFileSync(join(project, ".gitignore"), "utf-8")).toContain(".mygrace/");
+    });
+  }, 30_000);
+
+  test("--from-code drafts modules, verification and a phase from the source tree", () => {
+    withTempDir((project) => {
+      mkdirSync(join(project, "src", "auth"), { recursive: true });
+      mkdirSync(join(project, "src", "cart"), { recursive: true });
+      mkdirSync(join(project, "test"), { recursive: true });
+      writeFileSync(join(project, "src", "auth", "auth.ts"), "export const auth = 1;\n");
+      writeFileSync(join(project, "src", "cart", "cart.ts"), "export const cart = 1;\n");
+      writeFileSync(join(project, "src", "cart", "cart.test.ts"), 'test("cart", () => {});\n');
+      writeFileSync(join(project, "test", "auth.test.ts"), 'test("auth", () => {});\n');
+
+      const result = runInit(project, ["--from-code", "--name", "AdoptTest"]);
+      expect(result.status).toBe(0);
+      const graph = readFileSync(join(project, "docs", "graph-index.xml"), "utf-8");
+      expect(graph).toContain('M-001');
+      expect(graph).toContain('M-002');
+      expect(graph).toContain('src/auth');
+      expect(graph).toContain('V-M-002');
+      expect(existsSync(join(project, "docs", "verification", "V-M-002.xml"))).toBe(true);
+      expect(existsSync(join(project, "docs", "plans", "Phase-1.xml"))).toBe(true);
+      const verification = readFileSync(join(project, "docs", "verification", "V-M-002.xml"), "utf-8");
+      expect(verification).toContain("src/cart/cart.test.ts");
+      expect(verification).toContain("bun test src/cart/cart.test.ts");
+
+      const lint = execFileSync(process.execPath, ["run", CLI, "lint", "--path", project, "--strict"], {
+        encoding: "utf-8",
+        env: { ...process.env },
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      expect(lint).toContain("All checks passed");
+
+      // A second --from-code run refuses to overwrite an existing module map.
+      const second = runInit(project, ["--from-code", "--name", "AdoptTest"]);
+      expect(second.status).toBe(2);
+      expect(second.stdout).toContain("already contains modules");
+    });
+  }, 60_000);
+
+  test("--from-code fails cleanly when no source files are present", () => {
+    withTempDir((project) => {
+      const result = runInit(project, ["--from-code", "--name", "Empty"]);
+      expect(result.status).toBe(2);
+      expect(result.stdout).toContain("found no source files");
     });
   }, 30_000);
 

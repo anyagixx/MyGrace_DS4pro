@@ -31,8 +31,11 @@
 
 import { defineCommand } from "citty";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
-import { CONFIG_FILENAME, cloneDefault, serializeConfig } from "./grace-config";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { CONFIG_FILENAME, cloneDefault, serializeConfig, tryLoadConfig } from "./grace-config";
+import type { MyGraceConfig } from "./grace-config";
+import { walkFiles } from "./grace-common";
+import { UsageError } from "./grace-errors";
 
 // ─── Helpers ────────────────────────────────────────────────────────────
 
@@ -86,6 +89,262 @@ function ensureGitignore(root: string): { action: "created" | "listed" | "noted"
   return { action: alreadyIgnored ? "listed" : "noted", path: gitignorePath };
 }
 
+// ─── `--from-code` onboarding (v4.1.0) ─────────────────────────────────
+
+interface DraftGroup {
+  id: string;
+  name: string;
+  path: string;
+  files: string[];
+  tests: string[];
+}
+
+function escapeXml(value: string): string {
+  return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+
+function toPosix(value: string): string {
+  return value.split(sep).join("/");
+}
+
+function isTestFile(relativePath: string): boolean {
+  const base = basename(relativePath).toLowerCase();
+  return /\.(?:test|spec)\.[cm]?[jt]sx?$/u.test(base)
+    || /_test\.(?:go|py|rs|rb|php|java)$/u.test(base)
+    || /^test_.*\.py$/u.test(base)
+    || /(?:^|\/)(?:tests?|__tests__)\//u.test(relativePath);
+}
+
+function sourceFileStem(relativePath: string): string {
+  const base = basename(relativePath);
+  const dot = base.lastIndexOf(".");
+  return (dot > 0 ? base.slice(0, dot) : base).toLowerCase();
+}
+
+function testFileStem(relativePath: string): string {
+  let stem = sourceFileStem(relativePath);
+  stem = stem.replace(/\.(?:test|spec)$/u, "").replace(/^test_/u, "").replace(/_test$/u, "");
+  return stem;
+}
+
+function scanSourceFiles(root: string, config: MyGraceConfig): string[] {
+  const files: string[] = [];
+  for (const dir of config.sourceDirs) {
+    const absolute = join(root, dir);
+    if (!existsSync(absolute)) continue;
+    for (const file of walkFiles(absolute, { exts: config.markupExts, ignoreDirs: config.ignoreDirs })) {
+      const rel = toPosix(relative(root, file));
+      if (!isTestFile(rel)) files.push(rel);
+    }
+  }
+  return [...new Set(files)].sort();
+}
+
+function scanTestFiles(root: string, config: MyGraceConfig): string[] {
+  const files: string[] = [];
+  const roots = [...config.sourceDirs, "test", "tests"];
+  for (const dir of roots) {
+    const absolute = join(root, dir);
+    if (!existsSync(absolute)) continue;
+    for (const file of walkFiles(absolute, { exts: config.markupExts, ignoreDirs: config.ignoreDirs })) {
+      const rel = toPosix(relative(root, file));
+      if (isTestFile(rel)) files.push(rel);
+    }
+  }
+  return [...new Set(files)].sort();
+}
+
+
+function buildDraftGroups(root: string, config: MyGraceConfig, maxModules: number): { groups: DraftGroup[]; skipped: number } {
+  const sourceFiles = scanSourceFiles(root, config);
+  if (sourceFiles.length === 0) {
+    throw new UsageError("--from-code found no source files under the configured sourceDirs.", {
+      hint: `Checked: ${config.sourceDirs.join(", ")}. Add source files or adjust sourceDirs in ${CONFIG_FILENAME}.`,
+    });
+  }
+  const byDir = new Map<string, string[]>();
+  for (const file of sourceFiles) {
+    const dir = file.includes("/") ? file.slice(0, file.lastIndexOf("/")) : ".";
+    const list = byDir.get(dir) ?? [];
+    list.push(file);
+    byDir.set(dir, list);
+  }
+  let entries = [...byDir.entries()].map(([dir, files]) => ({ path: dir === "." ? files[0]! : dir, files }));
+  if (entries.length > maxModules) {
+    const byTop = new Map<string, string[]>();
+    for (const entry of entries) {
+      const top = entry.files[0]!.includes("/") ? entry.files[0]!.split("/")[0]! : ".";
+      const list = byTop.get(top) ?? [];
+      list.push(...entry.files);
+      byTop.set(top, list);
+    }
+    entries = [...byTop.entries()].map(([top, files]) => ({ path: top === "." ? files[0]! : top, files })).sort((a, b) => a.path.localeCompare(b.path));
+  }
+  const skipped = Math.max(0, entries.length - maxModules);
+  entries = entries.slice(0, maxModules);
+  const testFiles = scanTestFiles(root, config);
+  const groups: DraftGroup[] = entries.map((entry, index) => {
+    const id = `M-${String(index + 1).padStart(3, "0")}`;
+    const name = entry.path === "." ? basename(root) : basename(entry.path);
+    const stems = new Set(entry.files.map(sourceFileStem));
+    const tests = testFiles.filter((test) => {
+      if (!stems.has(testFileStem(test))) return false;
+      return entry.path === "." ? true : test.startsWith(`${entry.path}/`) || test.startsWith(`test/`) || test.startsWith(`tests/`);
+    });
+    return { id, name, path: entry.path, files: entry.files, tests };
+  });
+  return { groups, skipped };
+}
+
+function draftCheckCommand(config: MyGraceConfig, tests: readonly string[]): string {
+  const runner = config.testRunner.trim();
+  if (tests.length === 0) return runner;
+  if (/^(?:bun test|pytest|jest|vitest|mocha)\b/u.test(runner)) return `${runner} ${tests.join(" ")}`;
+  return runner;
+}
+
+function draftModuleXml(group: DraftGroup): string {
+  const purpose = `Draft contract for ${group.name} (${group.files.length} source file(s)); refine the purpose, interfaces and dependencies.`.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  return readFileSync(join(templatesDir(), "module", "M-XXX.xml.template"), "utf-8")
+    .replace(/<CrossLink[^>]*>\s*/u, "")
+    .replace(/\$MODULE_NAME/g, escapeXml(group.name))
+    .replace(/\$MODULE_TYPE/g, "CORE_LOGIC")
+    .replace(/\$MODULE_PURPOSE/g, purpose)
+    .replace(/\$MODULE_PATH/g, escapeXml(group.path))
+    .replace(/\$MODULE_DEPENDS/g, "")
+    .replace(/\$VERIFICATION_REF/g, `V-${group.id}`)
+    .replace(/M-XXX/g, group.id);
+}
+
+function draftVerificationXml(group: DraftGroup, config: MyGraceConfig): string {
+  const template = readFileSync(join(templatesDir(), "verification", "V-M-XXX.xml.template"), "utf-8");
+  const fileEntries = group.tests.length > 0
+    ? group.tests.map((test) => `    <file>${escapeXml(test)}</file>`).join("\n")
+    : "";
+  const testsBlock = fileEntries === "" ? "  <test-files>\n  </test-files>" : `  <test-files>\n${fileEntries}\n  </test-files>`;
+  return template
+    .replace(/<test-files>[\s\S]*?<\/test-files>/u, testsBlock)
+    .replace(/\$MODULE_ID/g, group.id)
+    .replace(/\$PRIORITY/g, "medium")
+    .replace(/\$TEST_FILE_PATH/g, escapeXml(group.tests[0] ?? ""))
+    .replace(/\$VERIFICATION_COMMAND/g, escapeXml(draftCheckCommand(config, group.tests)))
+    .replace(/\$SUCCESS_SCENARIO_DESCRIPTION/g, escapeXml(`${group.name} satisfies its contract on the success path.`))
+    .replace(/\$FAILURE_SCENARIO_DESCRIPTION/g, escapeXml(`${group.name} reports invalid input with a coded error.`))
+    .replace(/\$MODULE_NAME/g, escapeXml(group.name))
+    .replace(/\$FUNCTION_NAME/g, "run")
+    .replace(/\$BLOCK_NAME/g, "VALIDATE")
+    .replace(/V-M-XXX/g, `V-${group.id}`);
+}
+
+function draftPhaseXml(groups: readonly DraftGroup[]): string {
+  const steps = groups.map((group, index) =>
+    `  <step-${index + 1} module="${group.id}" description="Draft: implement/verify ${escapeXml(group.name)}." status="pending" />`
+  ).join("\n");
+  const lines = [
+    `<!-- Phase plan (draft from --from-code). Target 50-200 lines. -->`,
+    `<Phase-1 name="Initial adoption" status="pending">`,
+    `  <description>Draft phase generated by setup init --from-code: review modules, verification and tests.</description>`,
+    ``,
+    `  <outcome>`,
+    `    <item-1>Every drafted module has a reviewed contract, verification entry and evidence.</item-1>`,
+    `    <item-2>Declared test files exist and the check commands are reviewed before trust.</item-2>`,
+    `    <item-3>No source module is left without a reviewed contract and verification entry.</item-3>`,
+    `  </outcome>`,
+    ``,
+    `  <deliverables>`,
+    `    <item-1>Reviewed module contracts and dependency links.</item-1>`,
+    `    <item-2>Verification scenarios, test files and required markers per module.</item-2>`,
+    `    <item-3>An adoption report listing reviewed modules, gaps and trust decisions.</item-3>`,
+    `  </deliverables>`,
+    ``,
+    `  <acceptance-gates>`,
+    `    <item-1>mygrace lint --strict passes.</item-1>`,
+    `    <item-2>mygrace verify --all passes after trust review.</item-2>`,
+    `    <item-3>Every command is reviewed and trusted by a human; no command runs from repository data alone.</item-3>`,
+    `  </acceptance-gates>`,
+    ``,
+    `  <risks>`,
+    `    <item-1>Draft module boundaries may be too coarse or too fine; adjust before implementation.</item-1>`,
+    `    <item-2>Missing test files will be reported by mygrace ci; add real tests.</item-2>`,
+    `    <item-3>Draft commands may not fit the project runtime; adjust testRunner before trusting.</item-3>`,
+    `  </risks>`,
+    ``,
+    `  <notes>`,
+    `    <note-1>Generated from the source tree; no code was modified.</note-1>`,
+    `    <note-2>Replace placeholder purposes with reviewed contracts.</note-2>`,
+    `    <note-3>Review scripts/tests before running mygrace trust.</note-3>`,
+    `    <note-4>Run mygrace next to see the first required action.</note-4>`,
+    `    <note-5>Generated modules use directory-level boundaries; split or merge them as the design becomes clear.</note-5>`,
+    `    <note-6>Test files are matched by stem; verify that each mapping is semantically correct.</note-6>`,
+    `    <note-7>Modules without matched tests will make mygrace ci report VERIFICATION_WITHOUT_TEST_FILES.</note-7>`,
+    `    <note-8>Keep phase status and plan-index status in sync with phase open/close.</note-8>`,
+    `    <note-9>Review SECURITY.md before recording trust in a cloned repository.</note-9>`,
+    `    <note-10>Re-run setup init --from-code --force only if you intend to discard the drafted map.</note-10>`,
+    `    <note-11>Record dependencies explicitly in DEPENDS once module boundaries are reviewed.</note-11>`,
+    `    <note-12>Use mygrace impact after review to see which modules a change touches.</note-12>`,
+    `    <note-13>Keep source paths project-relative and inside the repository root.</note-13>`,
+    `    <note-14>Add structured &lt;evidence&gt; to verification files after running checks.</note-14>`,
+    `    <note-15>Close this phase only after all steps and the plan index agree.</note-15>`,
+    `    <note-16>Consider shrinking source modules that exceed the module size budget.</note-16>`,
+    `  </notes>`,
+    ``,
+    steps,
+    `</Phase-1>`,
+    ``,
+  ];
+  return lines.join("\n");
+}
+
+function writeFromCode(root: string, projectName: string, maxModules: number, force: boolean): void {
+  const configResult = tryLoadConfig(root);
+  const config = configResult.ok ? configResult.result.config : cloneDefault();
+  const graphPath = join(root, "docs", "graph-index.xml");
+  const existingGraph = existsSync(graphPath) ? readFileSync(graphPath, "utf-8") : "";
+  const graphWithoutComments = existingGraph.replace(/<!--[\s\S]*?-->/gu, "");
+  if (!force && /<M-[A-Za-z0-9]/u.test(graphWithoutComments)) {
+    throw new UsageError("docs/graph-index.xml already contains modules; refusing to overwrite the project map.", {
+      hint: "Run without --from-code to keep existing docs, or pass --force to regenerate the draft.",
+    });
+  }
+  const { groups, skipped } = buildDraftGroups(root, config, Math.max(1, Math.min(maxModules, 60)));
+  for (const dir of ["docs/modules", "docs/plans", "docs/verification"]) mkdirSync(join(root, dir), { recursive: true });
+  for (const group of groups) {
+    writeFileSync(join(root, "docs", "modules", `${group.id}.xml`), draftModuleXml(group));
+    writeFileSync(join(root, "docs", "verification", `V-${group.id}.xml`), draftVerificationXml(group, config));
+  }
+  writeFileSync(join(root, "docs", "plans", "Phase-1.xml"), draftPhaseXml(groups));
+  const moduleLines = groups.map((group) =>
+    `  <${group.id} NAME="${escapeXml(group.name)}" TYPE="CORE_LOGIC" STATUS="pending" PATH="${escapeXml(group.path)}" DEPENDS="" VERIFICATION_REF="V-${group.id}" />`
+  ).join("\n");
+  writeFileSync(
+    graphPath,
+    `<GraphIndex project="${escapeXml(projectName)}" version="1.0.0">\n  <keywords>mygrace,adoption-draft</keywords>\n  <annotation>Draft generated by setup init --from-code; review before implementation.</annotation>\n${moduleLines}\n</GraphIndex>\n`
+  );
+  const verificationLines = groups.map((group) =>
+    `  <V-${group.id} MODULE="${group.id}" PRIORITY="medium" STATUS="pending" />`
+  ).join("\n");
+  writeFileSync(
+    join(root, "docs", "verification-index.xml"),
+    `<VerificationIndex project="${escapeXml(projectName)}">\n${verificationLines}\n</VerificationIndex>\n`
+  );
+  writeFileSync(
+    join(root, "docs", "plan-index.xml"),
+    `<PlanIndex project="${escapeXml(projectName)}" version="1.0.0">\n  <Phase-1 name="Initial adoption" status="pending" steps="${groups.length}" />\n</PlanIndex>\n`
+  );
+  console.log();
+  console.log(`From-code draft: ${groups.length} module(s), ${groups.reduce((sum, group) => sum + group.tests.length, 0)} test file(s) mapped.`);
+  if (skipped > 0) console.log(`  WARNING: ${skipped} source group(s) skipped (raise --max-modules or adjust sourceDirs).`);
+  for (const group of groups) {
+    const testNote = group.tests.length === 0 ? "no tests matched" : `${group.tests.length} test file(s)`;
+    console.log(`  ${group.id}  ${group.name}  ${group.path}  (${group.files.length} source, ${testNote})`);
+  }
+  console.log();
+  console.log("Next steps:");
+  console.log("  1. Review docs/graph-index.xml and each draft module contract (boundaries, depends, purpose).");
+  console.log("  2. Add real tests for modules without matched test files, then map them in V-M-*.xml.");
+  console.log("  3. Run `mygrace lint --strict`, then `mygrace next`; review commands and `mygrace trust`.");
+}
+
 // ─── Command ────────────────────────────────────────────────────────────
 
 export const initDshCommand = defineCommand({
@@ -103,6 +362,8 @@ export const initDshCommand = defineCommand({
     framework: { type: "string", default: "", description: "Framework (optional)" },
     testRunner: { type: "string", default: "bun test", description: "Test runner" },
     force: { type: "boolean", default: false, description: "Overwrite existing files" },
+    fromCode: { type: "boolean", default: false, description: "Draft docs modules/verification/phase from the existing source tree (setup init --from-code)" },
+    maxModules: { type: "string", default: "40", description: "Maximum drafted modules for --from-code (1-60)" },
   },
   run: async ({ args }) => {
     const root = resolve(args.path);
@@ -190,14 +451,26 @@ export const initDshCommand = defineCommand({
       console.log(`• note: add \`.mygrace/\` to ${gitignore.path} — the trust record is local state`);
     }
 
+    if (args.fromCode === true) {
+      const maxModules = Number(args.maxModules ?? 40);
+      if (!Number.isInteger(maxModules) || maxModules < 1 || maxModules > 60) {
+        throw new UsageError("--max-modules must be an integer between 1 and 60.", {
+          hint: "Use the default 40, or raise it up to 60 (verification-index cap).",
+        });
+      }
+      writeFromCode(root, name, maxModules, force);
+    }
+
     console.log();
     console.log(`Done: ${created} created, ${skipped} skipped.`);
-    console.log();
-    console.log("Next steps:");
-    console.log("  1. Fill docs/requirements.xml and docs/technology.xml.");
-    console.log("  2. Invoke the mygrace-plan skill to design modules and phases.");
-    console.log("  3. Invoke mygrace-verification, then mygrace-execute.");
-    console.log(`  4. Adjust ${CONFIG_FILENAME} (sourceDirs, indexCaps, sizeBudgets, testRunner) if the defaults do not fit.`);
-    console.log("  The DSH agent auto-loads AGENTS.md — no further setup needed.");
+    if (args.fromCode !== true) {
+      console.log();
+      console.log("Next steps:");
+      console.log("  1. Fill docs/requirements.xml and docs/technology.xml.");
+      console.log("  2. Invoke the mygrace-plan skill to design modules and phases.");
+      console.log("  3. Invoke mygrace-verification, then mygrace-execute.");
+      console.log(`  4. Adjust ${CONFIG_FILENAME} (sourceDirs, indexCaps, sizeBudgets, testRunner) if the defaults do not fit.`);
+      console.log("  The DSH agent auto-loads AGENTS.md — no further setup needed.");
+    }
   },
 });

@@ -1,11 +1,11 @@
 # MyGRACE Roadmap — from audit findings to a professional agent engineering harness
 
-> Status: **v4.0.0 shipped 2026-12-15** — trust hardening + docs truth: read-only MCP trust, no MCP unsafe override, rewritten SECURITY/threat model, validator coverage for SECURITY/architecture, v4 migration guide. CLI 18 commands / 21 MCP tools / 15 skills. Phase-5 stays wip for external adoption; P1 follow-ups (Node runtime, onboarding, surface simplification, external case studies) are tracked in Wave 16. Quality/token gains remain unproven. Baseline: v1.0.1 as audited on 2026-11-22
+> Status: **v4.1.0 shipped 2026-12-15** — onboarding: `setup init --from-code` drafts modules/verification/Phase-1 from a source tree (lint-clean, docs only, no overwrite without --force). CLI 18 commands / 21 MCP tools / 15 skills. Phase-5 stays wip for external adoption; remaining P1 follow-ups (Node runtime/standalone binary, surface simplification, external case studies, bus factor) are tracked in Wave 16. Quality/token gains remain unproven. Baseline: v1.0.1 as audited on 2026-11-22
 > (see `analysis/00-EXECUTIVE-ASSESSMENT.md` and appendices 01–04).
 > Target: a tool that AI coding agents can use with confidence on software of **any complexity** —
 > from a 3-module script to a 500-module monorepo, on repos you do not fully trust.
-> **v4.0.0 shipped evidence:** `bun run release:check` green (typecheck 0,
-> **794 tests / 42 files**, coverage 94.32% functions / 88.75% lines, demo lint,
+> **v4.1.0 shipped evidence:** `bun run release:check` green (typecheck 0,
+> **796 tests / 42 files**, coverage 94.32% functions / 88.75% lines, demo lint,
 > doc-truth gates, pack-smoke, diagram IR freshness, capsule validation),
 > `mygrace ci --path .` PASS on this repository (**33 modules / 5 phases /
 > 33 verifications / 45 declared test files**), and `bun run publish:dry` proves
@@ -331,10 +331,11 @@ not code changes to the core.
 | `validate-docs` missed SECURITY/architecture/count variants | Validator scans both, catches `MCP tools (N)`, duplicate tools in MCP sections, stale commands/counts; `--all` green. |
 | Historical v1 audit could be mistaken for current | Labelled historical with pointer to current state; v4 migration guide added. |
 
-### Wave 16 — Adoption and product follow-ups (next)
+### Wave 16 — Adoption and product follow-ups (in progress)
 
+- ✅ v4.1.0: `setup init --from-code` — draft modules/tests/Phase-1 from an existing source tree (lint-clean, refuses overwrite without `--force`).
 - Node runtime support or a standalone binary (currently Bun-only).
-- Faster onboarding: generate draft `docs/` entities from an existing repository.
+- Remaining onboarding: richer heuristics for large repos and missing-test suggestions.
 - Simplify the optional surface (capsules/MWG/guidance/lint-provider/panel) into clearly experimental tiers.
 - External adoption: 3–5 public case studies, independent tokenizer measurement, human assessment; security review by a second party.
 - Release cadence and bus-factor work (external reviewers/contributors, support policy).

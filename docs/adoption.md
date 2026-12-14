@@ -10,8 +10,9 @@ self-owned benchmarks.
    `psf/requests`) into a scratch directory.
 2. Generate artifacts over the real layout:
    ```bash
-   mygrace setup init --path /tmp/oss-project --name OSSProject
-   # add module/phase/verification entities for the real source tree
+   mygrace setup init --from-code --path /tmp/oss-project --name OSSProject
+   # review the drafted modules/tests/Phase-1; add missing verification
+   # (or setup init + manual entities for a hand-curated benchmark)
    mygrace lint --strict --path /tmp/oss-project
    mygrace ci --path /tmp/oss-project
    ```
@@ -23,7 +24,7 @@ self-owned benchmarks.
 4. Record results and limitations in an issue using the "Adoption report"
    template.
 
-## Current evidence (v3.6.0)
+## Current evidence (v4.1.0)
 
 - CLI on real OSS: 105–237 ms / 65–83 MB (express, requests); see
   `analysis/external-benchmark.md`.
@@ -34,6 +35,8 @@ self-owned benchmarks.
 - No external production user has adopted MyGRACE yet. Until one does, claims are
   limited to measured benchmarks and reproducible gates — do not present them as
   market validation.
+- v4.1.0 adds `setup init --from-code` onboarding; it drafts a lint-clean map
+  (modules by directory, tests by stem, `Phase-1`) and never edits source code.
 
 ## What to report
 
