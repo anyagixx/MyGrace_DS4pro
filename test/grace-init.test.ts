@@ -102,6 +102,22 @@ describe("setup init", () => {
     });
   }, 60_000);
 
+  test("--from-code with a single module still produces a lint-clean phase", () => {
+    withTempDir((project) => {
+      mkdirSync(join(project, "src"), { recursive: true });
+      mkdirSync(join(project, "test"), { recursive: true });
+      writeFileSync(join(project, "src", "solo.ts"), "export const solo = 1;\n");
+      writeFileSync(join(project, "test", "solo.test.ts"), 'test("solo", () => {});\n');
+      expect(runInit(project, ["--from-code", "--name", "Solo"]).status).toBe(0);
+      const lint = execFileSync(process.execPath, ["run", CLI, "lint", "--path", project, "--strict"], {
+        encoding: "utf-8",
+        env: { ...process.env },
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      expect(lint).toContain("All checks passed");
+    });
+  }, 60_000);
+
   test("--from-code fails cleanly when no source files are present", () => {
     withTempDir((project) => {
       const result = runInit(project, ["--from-code", "--name", "Empty"]);

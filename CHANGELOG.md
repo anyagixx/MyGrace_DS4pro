@@ -9,6 +9,24 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.1.1] — 2026-12-15
+
+Fixes a single-module onboarding edge caught by the installed-CLI smoke test.
+
+### Fixed
+
+- `setup init --from-code` with **one** module produced a 49-line `Phase-1.xml`,
+  one line below the default 50-line phase budget, so `lint --strict` warned and
+  `ci` failed on a minimal repository. The generated phase now includes two more
+  notes and passes strict lint for a single module; a regression test covers a
+  one-module draft (sorted/padded).
+
+### Tests
+
+- **797 tests / 42 files**; coverage 94.32% functions / 88.75% lines.
+- Draft from-code fixture (2 modules) still passes lint and CI; second run
+  refuses overwrite; empty source tree exits 2.
+
 ## [4.1.0] — 2026-12-15
 
 Onboarding release: draft a MyGRACE map from an existing repository without

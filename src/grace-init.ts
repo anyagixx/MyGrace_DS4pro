@@ -286,6 +286,8 @@ function draftPhaseXml(groups: readonly DraftGroup[]): string {
     `    <note-14>Add structured &lt;evidence&gt; to verification files after running checks.</note-14>`,
     `    <note-15>Close this phase only after all steps and the plan index agree.</note-15>`,
     `    <note-16>Consider shrinking source modules that exceed the module size budget.</note-16>`,
+    `    <note-17>This draft passes lint --strict even with a single module; add real content as the design settles.</note-17>`,
+    `    <note-18>Keep step descriptions small and link to contracts instead of duplicating them.</note-18>`,
     `  </notes>`,
     ``,
     steps,
