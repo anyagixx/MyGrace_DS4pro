@@ -1,5 +1,10 @@
 # MyGRACE / `@osovv/mygrace-cli` v1.0.1 — полный аудит и честная экспертная оценка
 
+> **Historical document (2026-11-22, v1.0.1).** This audit describes the pre-v2
+> state and is kept as a remediation record. Many findings were fixed in v2–v4;
+> see `SECURITY.md`, `ROADMAP.md` and `CHANGELOG.md` for the current state. It is
+> not a description of v4.0.0.
+
 **Объект:** `/home/truffle/Downloads/MyGrace_DS4pro-main` — MyGRACE, «масштабируемый GRACE» для AI-агентов: индексы вместо монолитных XML, per-entity файлы, семантическая разметка, CLI + MCP-сервер + 15 скиллов + интеграция с DeepSeek Harness (DSH).
 **Дата аудита:** 2026-11-22. **Окружение:** Linux, bun 1.4.5, node 26.13.1, реальный DSH 0.2.1-rc.2 (`/usr/lib/node_modules/@deepseek-ai/dsh/`), живой Web GUI на :3080 (не перезапускался).
 **Состав:** 181 файл, ~670 КБ (896 КБ вместе с `analysis/`, без `node_modules`); `src/` — 15 файлов / 2 450 строк TS; 11 файлов тестов; 15 скиллов; 14 шаблонов; 4 пакета-плагина.

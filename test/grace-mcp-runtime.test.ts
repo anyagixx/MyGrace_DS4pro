@@ -11,8 +11,8 @@
  *   - initialize handshake and the exact documented tool list (17 baseline tools
  *     + trace/impact/next/projects = 21; docs are updated by the docs owner);
  *   - successful calls (status, lint, show_module) on examples/demo-store;
- *   - `mygrace_trust` on a disposable copy of the demo project (never mutates
- *     examples/demo-store);
+ *   - `mygrace_trust` is read-only and never writes trust; a disposable copy is
+ *     never mutated; `mygrace_verify` has no MCP unsafe-command bypass;
  *   - `path` omitted → server working directory; `MYGRACE_PROJECT_ROOT` fallback;
  *   - structured errors for missing/typed/enum/unknown arguments, with no
  *     `undefined` ever reaching the CLI (`docs/modules/undefined.xml` regression);
@@ -38,6 +38,7 @@ import {
   resolveLauncher,
   resolveTimeoutMs,
 } from "../src/grace-mcp";
+import { writeTrustRecord } from "../src/grace-test";
 import {
   TOOL_NAMES,
   TOOLS,
@@ -306,12 +307,21 @@ describe("MCP argument validation", () => {
     if (trustDefault.ok) expect(trustDefault.args.format).toBe("json");
   });
 
-  test("mygrace_trust maps to the CLI trust command (json by default, text on request)", () => {
+  test("mygrace_trust maps to read-only trust --check (json by default, text on request)", () => {
     const validated = validateToolArgs("mygrace_trust", { path: P });
     expect(validated.ok).toBe(true);
     if (!validated.ok) return;
-    expect(buildToolCommand("mygrace_trust", validated.args)).toEqual(["trust", "--path", P, "--format", "json"]);
-    expect(buildToolCommand("mygrace_trust", { path: P, format: "text" })).toEqual(["trust", "--path", P]);
+    expect(buildToolCommand("mygrace_trust", validated.args)).toEqual(["trust", "--path", P, "--check", "--format", "json"]);
+    expect(buildToolCommand("mygrace_trust", { path: P, format: "text" })).toEqual(["trust", "--path", P, "--check"]);
+    const schema = getToolDefinition("mygrace_trust")!.inputSchema.properties;
+    expect(schema.check).toBeUndefined();
+    expect(schema.revoke).toBeUndefined();
+  });
+
+  test("mygrace_verify does not expose the unsafe-command override over MCP", () => {
+    const tool = getToolDefinition("mygrace_verify")!;
+    expect(tool.inputSchema.properties.allowUnsafeCommands).toBeUndefined();
+    expect(buildToolCommand("mygrace_verify", { path: P, module: "M-A" })).toEqual(["verify", "--path", P, "--module", "M-A"]);
   });
 
   test("show_file accepts the canonical `file` and the deprecated `path` alias", () => {
@@ -627,14 +637,21 @@ describe("MCP server over stdio with an empty PATH (C-3 regression)", () => {
     expect(structured?.error?.exitCode).toBe(1);
   }, 30_000);
 
-  test("mygrace_trust writes the record on a disposable copy (examples/demo-store untouched)", async () => {
+  test("mygrace_trust is read-only: it never writes trust on a disposable copy", async () => {
     const scratch = mkdtempSync(join(ROOT, ".tmp-mcp-trust-"));
     const project = join(scratch, "demo-store");
     try {
       cpSync(DEMO, project, { recursive: true });
-      const result = await client.callTool({ name: "mygrace_trust", arguments: { path: project } });
-      expect(result.isError).toBeFalsy();
-      const text = textOf(result as { content?: Array<{ type: string; text?: string }> });
+      // No trust record: the read-only check must report stale/missing and write nothing.
+      const missing = await client.callTool({ name: "mygrace_trust", arguments: { path: project } });
+      expect(missing.isError).toBe(true);
+      expect(existsSync(join(project, ".mygrace", "trust.json"))).toBe(false);
+
+      // A record written by the human CLI path is inspected successfully; the tool still writes nothing.
+      writeTrustRecord(project);
+      const trusted = await client.callTool({ name: "mygrace_trust", arguments: { path: project } });
+      expect(trusted.isError).toBeFalsy();
+      const text = textOf(trusted as { content?: Array<{ type: string; text?: string }> });
       const envelope = JSON.parse(text) as {
         ok: boolean;
         exitCode: number;
@@ -643,7 +660,6 @@ describe("MCP server over stdio with an empty PATH (C-3 regression)", () => {
       expect(envelope.ok).toBe(true);
       expect(envelope.exitCode).toBe(0);
       expect(envelope.data?.trusted).toBe(true);
-      expect(existsSync(join(project, ".mygrace", "trust.json"))).toBe(true);
       // Never mutate the checked-in fixture.
       expect(existsSync(join(DEMO, ".mygrace"))).toBe(false);
     } finally {

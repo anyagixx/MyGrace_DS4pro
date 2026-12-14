@@ -13,7 +13,7 @@ It is a CLI (`mygrace`, 18 commands) plus an agent methodology (15 skills) and
 an MCP server (21 tools). It does not generate code, call a model, or send telemetry — it
 enforces traceability and context discipline for the agent you already use.
 
-Current version: `3.11.0`
+Current version: `4.0.0` (trust hardening + docs truth; see [`docs/migrations/v4.0.md`](docs/migrations/v4.0.md))
 
 > Distribution is **GitHub Releases + source**: there is no npm publication
 > (decision 2026-11-25). `@osovv` is a third-party scope (the project's starting
@@ -76,6 +76,15 @@ Commands run argv-only (never through a shell), shell-style commands need an
 extra explicit opt-in, and `.mygrace/` is local state: add it to your project's
 `.gitignore` (a fresh `setup init` project has none; `mygrace trust` warns when the
 record is not ignored).
+
+**MCP is read-only for trust.** `mygrace_trust` maps to `mygrace trust --check`
+and never writes, refreshes or revokes the record; `mygrace_verify` does not
+expose `--allow-unsafe-commands` over MCP. Recording trust is a human CLI step:
+review the commands **and the scripts/tests they invoke**, then run
+`mygrace trust` in a terminal. Trust is command-level approval, not a sandbox:
+approved commands inherit your environment and privileges, `allowCommands: true`
+in a cloned repo bypasses the trust record, and `.mygrace/last-failures.md` /
+test output can contain secrets. See [`SECURITY.md`](SECURITY.md).
 
 Defense in depth beyond trust:
 
@@ -249,6 +258,10 @@ quality gate is `mcp__mygrace__ci`.
 `mygrace_impact` · `mygrace_next` · `mygrace_projects` · `mygrace_integrations` ·
 `mygrace_diagram` · `mygrace_capsule_list` · `mygrace_capsule_run`
 
+The trust **tool** is **read-only** (`trust --check`); it never authorizes commands.
+The `--allow-unsafe-commands` override is CLI-only and not exposed to MCP; trust
+must be recorded by a human with `mygrace trust`. See [`SECURITY.md`](SECURITY.md).
+
 ### Optional integrations (ADR-9)
 
 The core gates are deterministic, offline and dependency-free. Three external tools
@@ -367,7 +380,7 @@ markup only. It prints the scope line and adds `data.scope` to the JSON envelope
 
 Core command benchmarks (median wall time / peak RSS, 7 runs after a warm-up) on
 this repository, `examples/demo-store` and a generated lint-clean 70-module
-project: `mygrace ci` ≈ 380 ms / 109 MB on 29 modules and ≈ 419 ms / 94 MB on 70
+project: `mygrace ci` ≈ 380 ms / 109 MB on the 29-module repo at benchmark time (33 now) and ≈ 419 ms / 94 MB on 70
 modules; `status` and `lint --strict` ≈ 155–260 ms. On two real external repos (expressjs/express, psf/requests) the same
 commands are 105–237 ms / 65–83 MB; curated agent sessions still show no
 consistent token benefit, and the MyGRACE+MWG arm was more expensive
@@ -589,7 +602,7 @@ index entry.
 
 ```bash
 bun run typecheck               # tsc --noEmit (strict)
-bun test                        # unit/integration tests (639 tests / 31 files); use test:scoped for test/ only
+bun test                        # unit/integration tests (794 tests / 42 files); use test:scoped for test/ only
 bun run test:demo               # demo-store integration tests
 bun run lint:demo               # lint the checked-in demo (must be 0/0)
 bun run validate:marketplace    # packaging/skills/version truth gate
@@ -600,7 +613,7 @@ bun run release:check           # release:check == ci (what a tag must pass befo
 bun run ci                      # all of the above (release gate)
 
 # repo self-check (dogfooding): the project's own docs/ graph
-# (29 modules, 4 phases, 29 verifications, 39 declared test files; PASS)
+# (33 modules, 5 phases, 33 verifications, 45 declared test files; PASS)
 bun run src/grace.ts ci --path .
 ```
 

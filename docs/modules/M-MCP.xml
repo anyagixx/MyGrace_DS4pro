@@ -36,5 +36,6 @@
     <note-1>The server is a transport adapter, not a second implementation: every tool maps to a CLI command (21 tools including mygrace_ci, mygrace_trace, mygrace_impact, mygrace_next, mygrace_projects, mygrace_integrations, mygrace_diagram, mygrace_capsule_list and mygrace_capsule_run).</note-1>
     <note-2>The launcher works from a plain checkout without a global mygrace binary or PATH entry.</note-2>
     <note-3>Failure details are returned with isError instead of a stack trace.</note-3>
+    <note-4>v4.0: trust is read-only over MCP and unsafe-command overrides are CLI-only; the server never authorizes commands on a model's behalf.</note-4>
   </notes>
 </M-MCP>

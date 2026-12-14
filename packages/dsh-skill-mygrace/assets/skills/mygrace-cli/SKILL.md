@@ -59,16 +59,19 @@ but explicit paths are required for correctness across multiple projects.
 - `mygrace capsule run <name> [--module M-XXX] [--files a,b]` — run a qualified capsule; stops at judgment and prints the continue id; `capsule continue <run-id>` resumes
 - `mygrace context packet <M-XXX>` / `mygrace context focus <M-XXX>` — worker prompt / minimal set
 
-## MCP tools (25)
+## MCP tools (21)
 
-`mygrace_find_modules`, `mygrace_show_module`, `mygrace_show_phase`,
-`mygrace_find_modules`, `mygrace_phase_index`, `mygrace_doctor`,
-`mygrace_verify`, `mygrace_trust`, `mygrace_ci`, `mygrace_context`,
-`mygrace_context`, `mygrace_context`, `mygrace_verify`,
+`mygrace_show_module`, `mygrace_show_phase`, `mygrace_find_modules`,
+`mygrace_phase_index`, `mygrace_doctor`, `mygrace_context`, `mygrace_verify`,
 `mygrace_list_verifications`, `mygrace_lint`, `mygrace_show_file`,
-`mygrace_status`, `mygrace_trace`, `mygrace_impact`, `mygrace_next`,
-`mygrace_projects`, `mygrace_integrations`, `mygrace_diagram`,
-`mygrace_capsule_list`, `mygrace_capsule_run`.
+`mygrace_status`, `mygrace_trust`, `mygrace_ci`, `mygrace_trace`,
+`mygrace_impact`, `mygrace_next`, `mygrace_projects`, `mygrace_integrations`,
+`mygrace_diagram`, `mygrace_capsule_list`, `mygrace_capsule_run`.
+
+The trust **tool** is read-only: it maps to `mygrace trust --check` and never
+writes or revokes `.mygrace/trust.json`. The human runs `mygrace trust` in a
+terminal after reviewing the commands. The verify **tool** has no unsafe-command
+override over MCP; `--allow-unsafe-commands` is CLI-only.
 
 MCP `path` is optional: explicit argument → `MYGRACE_PROJECT_ROOT` → server
 working directory. Prefer MCP for index reads; use the CLI for anything the MCP

@@ -1,20 +1,18 @@
 # MyGRACE Roadmap — from audit findings to a professional agent engineering harness
 
-> Status: **v3.11.0 shipped 2026-11-29** — final backlog closure: lifecycle + scaffold generators, `verify --concurrency`, configurable trace severity, structured `<evidence>`, cleanup of P0/P1 review defects. CLI 18 commands / 15 skills. Phase-5 stays wip for external adoption. Quality/token gains remain unproven; Wave 7 tracks the remaining harder-rubric/N work. Baseline: v1.0.1 as audited on 2026-11-22
+> Status: **v4.0.0 shipped 2026-12-15** — trust hardening + docs truth: read-only MCP trust, no MCP unsafe override, rewritten SECURITY/threat model, validator coverage for SECURITY/architecture, v4 migration guide. CLI 18 commands / 21 MCP tools / 15 skills. Phase-5 stays wip for external adoption; P1 follow-ups (Node runtime, onboarding, surface simplification, external case studies) are tracked in Wave 16. Quality/token gains remain unproven. Baseline: v1.0.1 as audited on 2026-11-22
 > (see `analysis/00-EXECUTIVE-ASSESSMENT.md` and appendices 01–04).
 > Target: a tool that AI coding agents can use with confidence on software of **any complexity** —
 > from a 3-module script to a 500-module monorepo, on repos you do not fully trust.
-> **v3.1.0 shipped evidence:** `bun run release:check` green (typecheck 0, **727 tests / 35 files**,
-> demo lint, doc-truth gates, pack-smoke, **diagram IR freshness for all three kinds**, capsule validation),
-> `mygrace ci --path .` PASS on this repository (**29 modules / 4 phases / 29 verifications /
-> 39 declared test files**), and `bun run publish:dry` proves the publish artifact (68 files, 259 kB, 29 shipped src files, 137 relative + 28 bare imports). G13 green with
-> `MYGRACE_INTEGRATIONS=off`; G14: recorded-payload + fake-Octocode/fake-Archify contract tests run
-> in `bun test`, real-binary smokes stay manual; G15 checks **architecture, tree and workflow** IRs
-> (all validated/delivered against real Archify 3.2.0 and 3.3.x); G16 shipped capsules validate and
-> the capsule lifecycle is covered by fake-CLI tests. Real Octocode 0.29.2 graph session verified
-> (warm FastEmbed cache: MCP initialize ~2.1 s; `trace --code` 8/9 symbols; `impact --code-graph`
-> 4 module edges); the adapter now matches the real `graphrag` API.
-> Surface: **18 CLI commands · 21 MCP tools · 15 skills** (v2.0 breaking consolidation; migration guide in `docs/migrations/v2.0.md`; quickstart keeps the daily path to `next` + `ci`). Committed deterministic diagram IRs for
+> **v4.0.0 shipped evidence:** `bun run release:check` green (typecheck 0,
+> **794 tests / 42 files**, coverage 94.32% functions / 88.75% lines, demo lint,
+> doc-truth gates, pack-smoke, diagram IR freshness, capsule validation),
+> `mygrace ci --path .` PASS on this repository (**33 modules / 5 phases /
+> 33 verifications / 45 declared test files**), and `bun run publish:dry` proves
+> the publish artifact (73 files, 325 kB, 18 commands). MCP hardening is covered
+> by security regression tests; `validate:docs --all` passes across README,
+> AGENTS, SECURITY, architecture, skills, templates, rules and extensions.
+> Surface: **18 CLI commands · 21 MCP tools · 15 skills** (v2.0 breaking consolidation; migration guides in `docs/migrations/v2.0.md` and `docs/migrations/v4.0.md`; quickstart keeps the daily path to `next` + `ci`). Committed deterministic diagram IRs for
 > three kinds; experimental capsules with allowlisted read-only programs, replay qualification,
 > judgment hand-back and deopt-to-skill (no token-savings claims; a 12-session
 > pre-registered pilot was inconclusive, see analysis/capsule-eval/report.md).
@@ -321,6 +319,25 @@ not code changes to the core.
 | Free-form evidence | Optional structured `<evidence>` with lint validation + 90-day staleness warning. |
 | UC-level requirement noise | `trace.requirementGapSeverity` / `phaseGapSeverity` config, default info. |
 | CLI/docs drift after scaffolds | 18 commands; validators, templates, skills and DSH assets regenerated. |
+
+### Wave 15 — Trust hardening and docs truth — *v4.0.0*
+
+| Audit finding | Resolution |
+|---|---|
+| MCP `mygrace_trust` could write trust from a model call | Read-only mapping to `trust --check`; check/revoke args removed; regression tests assert no record is created. |
+| MCP `mygrace_verify` exposed `allowUnsafeCommands` | Removed from MCP schema/mapping; CLI-only override after human review. |
+| `SECURITY.md` described v1 whole-file trust and 17 tools | Rewritten: command-level hashes, 21 tools, 4.x support, GitHub Releases, explicit trust limits. |
+| `docs/architecture.md`, README, skills drifted | Snapshot/counts and retired command/tool lists corrected; `mygrace-cli` 25-tool duplicate list replaced. |
+| `validate-docs` missed SECURITY/architecture/count variants | Validator scans both, catches `MCP tools (N)`, duplicate tools in MCP sections, stale commands/counts; `--all` green. |
+| Historical v1 audit could be mistaken for current | Labelled historical with pointer to current state; v4 migration guide added. |
+
+### Wave 16 — Adoption and product follow-ups (next)
+
+- Node runtime support or a standalone binary (currently Bun-only).
+- Faster onboarding: generate draft `docs/` entities from an existing repository.
+- Simplify the optional surface (capsules/MWG/guidance/lint-provider/panel) into clearly experimental tiers.
+- External adoption: 3–5 public case studies, independent tokenizer measurement, human assessment; security review by a second party.
+- Release cadence and bus-factor work (external reviewers/contributors, support policy).
 
 ## 6. Release gates checklist (copy into every release PR)
 

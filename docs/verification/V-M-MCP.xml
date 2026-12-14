@@ -11,6 +11,7 @@
   <scenarios>
     <scenario-1 kind="success">Initialize/list/call work over stdio from a plain checkout without a PATH binary.</scenario-1>
     <scenario-2 kind="failure">Invalid arguments return a structured error with isError; CLI failures preserve stdout/stderr.</scenario-2>
+    <scenario-3 kind="success">mygrace_trust is read-only and mygrace_verify has no unsafe override over MCP.</scenario-3>
   </scenarios>
 
   <required-log-markers>
@@ -19,5 +20,6 @@
 
   <notes>
     <note-1>Covered by test/grace-mcp-runtime.test.ts.</note-1>
+    <note-2>v4.0: read-only trust and no MCP unsafe override are asserted in the same runtime test file.</note-2>
   </notes>
 </V-M-MCP>

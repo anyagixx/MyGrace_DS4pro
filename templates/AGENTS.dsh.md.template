@@ -37,6 +37,14 @@ a declared `<module-checks>` command or the config invalidates the record
 `mygrace trust --diff` to see command changes. If a command is refused, report the refusal; do not
 bypass it.
 
+**Trust is a human CLI checkpoint, not a sandbox.** The MCP `mygrace_trust` tool
+is read-only (`trust --check`); it never writes/revokes trust. The
+`--allow-unsafe-commands` override is CLI-only and is not exposed to MCP. Trust
+covers declared commands, not the scripts/tests/dependencies they run; approved
+commands inherit your environment and privileges, and `allowCommands: true` in a
+cloned repo bypasses the record. Review scripts/tests before trusting; see
+`SECURITY.md`.
+
 ## Domain guidance (optional)
 
 If `mygrace.config.json` declares `guidancePacks`, consult them before domain-specific implementation:

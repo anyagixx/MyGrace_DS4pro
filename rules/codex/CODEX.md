@@ -32,7 +32,7 @@ Caps and budgets come from `mygrace.config.json` (`indexCaps`, `sizeBudgets`) an
 
 ## Configuration
 
-`mygrace.config.json` (written by `mygrace init-dsh`): `sourceDirs`, `markupExts`, `ignoreDirs`, `indexCaps`, `sizeBudgets`, `testRunner`, `allowCommands`, `language`.
+`mygrace.config.json` (written by `mygrace setup init`): `sourceDirs`, `markupExts`, `ignoreDirs`, `indexCaps`, `sizeBudgets`, `testRunner`, `allowCommands`, `language`.
 
 ## Archiving
 

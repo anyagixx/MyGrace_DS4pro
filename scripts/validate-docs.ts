@@ -113,7 +113,7 @@ interface DocSource {
 
 function collectSources(root: string, includeAll: boolean): DocSource[] {
   const files: string[] = [];
-  for (const filename of ["README.md", "AGENTS.md"]) {
+  for (const filename of ["README.md", "AGENTS.md", "SECURITY.md", join("docs", "architecture.md")]) {
     const full = join(root, filename);
     if (existsSync(full)) files.push(full);
   }
@@ -160,6 +160,15 @@ const STALE_CLAIM_PATTERNS: Array<{ pattern: RegExp; hint: string }> = [
   { pattern: /\b(?:16|17) skills\b/i, hint: "the repository ships 15 skills; update the claim" },
   { pattern: /96[-–]97%/, hint: "superseded by the honest line+proxy metric (see scripts/measure-context.ts)" },
   { pattern: /\b(?:7|8) MCP tools?\b/i, hint: "the MCP catalogue exposes the full tool set; count again from code" },
+  { pattern: /\b17 tools\b/i, hint: "the MCP catalogue has 21 tools; update the count" },
+  { pattern: /\b23 MCP tools?\b/i, hint: "the MCP catalogue has 21 tools; update the count" },
+  { pattern: /\b20 top-level commands\b/i, hint: "the CLI exposes 18 top-level commands; update the snapshot" },
+  { pattern: /\b28 modules\b/i, hint: "the repository now has 33 modules; update the snapshot" },
+  { pattern: /\b639 tests\b/i, hint: "update the test count from the current suite" },
+  { pattern: /\bpending Wave-1 CLI wiring\b/i, hint: "trust is wired into the CLI; remove the stale pending note" },
+  { pattern: /\bmygrace (?:init-dsh|install-dsh|context-cost|packet|focus)\b/i, hint: "use the current command surface (setup init, setup install, context cost/packet/focus)" },
+  { pattern: /\bmygrace test\b/i, hint: "the old test command was merged into `mygrace verify`" },
+  { pattern: /\b1\.0\.x\b/i, hint: "supported versions are the current 4.x line; update the support table" },
 ];
 
 /** Package names that look like `mygrace-*` but are not skills. */
@@ -177,6 +186,32 @@ function tableSkillNames(content: string): string[] {
     if (match !== null) names.push(match[1]!);
   }
   return names;
+}
+
+/** Tools listed inside an `MCP tools` section (README/AGENTS/skills); duplicates are drift. */
+function mcpSectionToolDuplicates(content: string): Array<{ name: string; line: number }> {
+  const duplicates: Array<{ name: string; line: number }> = [];
+  let inSection = false;
+  let seen = new Map<string, number>();
+  content.split("\n").forEach((text, index) => {
+    if (/^#{1,3}\s+MCP tools\b/i.test(text)) {
+      inSection = true;
+      seen = new Map();
+      return;
+    }
+    if (inSection && /^#{1,3}\s+/.test(text)) {
+      inSection = false;
+      return;
+    }
+    if (!inSection) return;
+    for (const match of text.matchAll(/\bmygrace_[a-z][a-z0-9_]*\b/g)) {
+      const name = match[0];
+      const first = seen.get(name);
+      if (first !== undefined) duplicates.push({ name, line: index + 1 });
+      else seen.set(name, index + 1);
+    }
+  });
+  return duplicates;
 }
 
 function validateDocumentation(options: Options): DocError[] {
@@ -246,7 +281,10 @@ function validateDocumentation(options: Options): DocError[] {
         });
       }
     }
-    for (const claim of countClaims(source.content, /(\d+)\s+MCP tools?\b/i)) {
+    for (const claim of [
+      ...countClaims(source.content, /(\d+)\s+MCP tools?\b/i),
+      ...countClaims(source.content, /MCP tools \((\d+)/i),
+    ]) {
       if (claim.value !== TOOL_NAMES.length) {
         errors.push({
           message: `Claims ${claim.value} MCP tools ("${claim.text}") but catalogue has ${TOOL_NAMES.length}`,
@@ -254,6 +292,13 @@ function validateDocumentation(options: Options): DocError[] {
           line: claim.line,
         });
       }
+    }
+    for (const duplicate of mcpSectionToolDuplicates(source.content)) {
+      errors.push({
+        message: `MCP tools section repeats "${duplicate.name}" (first seen earlier in the section)`,
+        file: source.relative,
+        line: duplicate.line,
+      });
     }
 
     // 5. Known-stale marketing claims are hard failures.

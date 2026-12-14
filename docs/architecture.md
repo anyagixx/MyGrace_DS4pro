@@ -6,26 +6,27 @@ Decisions and their rationale live in [`ROADMAP.md`](../ROADMAP.md) §4 (ADR-1 �
 ADR-8); the change workflow lives in [`CONTRIBUTING.md`](../CONTRIBUTING.md); the
 trust boundary lives in [`SECURITY.md`](../SECURITY.md).
 
-> **Snapshot:** v1.7.0 source tree after Waves 0–6: integrations layer (v1.4), diagram exporter (v1.5, all three kinds in v1.7), capsules (v1.6) (audit → foundation → safety →
-> dogfooding → scale → release engineering): strict XML layer, typed errors/exit
-> codes, safe ids/paths, project config, lint teeth (including incremental
-> `--changed`), trust-gated command execution, hardened MCP runtime, installer
-> hardening, validators/CI, sharded indexes (ADR-6), multi-language path
-> (Python/Go fixtures + `language-matrix` CI job), traceability/impact/next-step
-> query surface and monorepo discovery. **The repository governs itself:**
-> `mygrace ci --path .` passes on `docs/` (28 modules, 4 phases, 28 verifications,
-> 32 declared test files, lint 0/0) and the suite is 639 tests across 31 files.
-> Since v1.3 the opt-in DSH status panel is **LIVE** (real data over
-> `GET /api/mygrace.status`), and publishing is tag-driven via
-> `.github/workflows/release.yml` (package publish-ready, not published yet). The
-> CLI exposes 20 top-level commands (including `trace`, `impact`, `next`,
-> `projects`, `integrations`, `diagram`); the MCP server exposes 23 tools. The enforcement table in §6 states
-> the current truth for every invariant — update it whenever a wave lands.
+> **Snapshot:** **v4.0.0** source tree after the trust-hardening pass: strict XML
+> layer, typed errors/exit codes, safe ids/paths, project config (including
+> `trace`), lint teeth with incremental `--changed`, trust-gated argv execution
+> with command-level hashes, hardened read-only MCP trust surface, atomic
+> installer, validators/CI, sharded indexes (ADR-6), multi-language path,
+> traceability/impact/next-step query surface, monorepo discovery, module/phase
+> lifecycle and scaffold commands, structured `<evidence>`, and the v4 MCP
+> hardening (no write-capable trust or unsafe override over MCP).
+> **The repository governs itself:** `mygrace ci --path .` passes on `docs/`
+> (33 modules, 5 phases with 4 done and 1 wip, 33 verifications, 45 declared test
+> files, lint 0/0) and the suite is **794 tests across 42 files**. The opt-in DSH
+> status panel is LIVE (not exercised in a live GUI session in CI), and
+> distribution is tag-driven GitHub Releases (no npm). The CLI exposes **18
+> top-level commands**; the MCP server exposes **21 tools**. The enforcement
+> table in §6 states the current truth for every invariant — update it whenever a
+> wave lands.
 
 ## 1. Layering
 
 ```
-mygrace (bin) ──► src/grace.ts          citty command tree (22 commands) + guard() error boundary
+mygrace (bin) ──► src/grace.ts          citty command tree (18 commands) + guard() error boundary
                      │
         ┌────────────┴─────────────┬───────────────────────┐
         ▼                          ▼                       ▼
@@ -70,7 +71,7 @@ Dependency rules:
 
 | Module | Responsibility | Depends on |
 |---|---|---|
-| `src/grace.ts` | CLI entry: citty `defineCommand` tree (ci, lint, module, phase, verification, file, status, setup install, setup init, doctor, test, trust, verify, packet, focus, context-cost), `guard()` wrapper that turns a thrown `MyGraceError` into one readable line plus the documented exit code, `runMain()`. | all command modules, `grace-errors` |
+| `src/grace.ts` | CLI entry: citty `defineCommand` tree (18 top-level commands: ci, lint, status, verify, trust, inspect, context, setup, trace, impact, next, projects, integrations, diagram, capsule, module, phase, verification), `guard()` wrapper that turns a thrown `MyGraceError` into one readable line plus the documented exit code, `runMain()`. | all command modules, `grace-errors` |
 | `src/grace-errors.ts` | Exit-code constants (`0/1/2/3`), `Finding` + `finding()`, typed errors (`UsageError`, `ConfigError`, `ProjectNotFoundError`, `XmlError`, `TrustError`), `exitCodeForFindings()`, JSON envelope (`createEnvelope`), `printJson()`, `handleCliError()`. Pure formatting; no filesystem. | none (leaf) |
 | `src/grace-xml.ts` | Strict XML layer: well-formedness validation with line/column, element tree, structural index/entity parsing (`M-*`, `V-M-*`, `Phase-N`), accessors (`findElements`, `childElements`, `textOf`, `attr`, `elementAtPath`), serialization helpers. Malformed XML is an `XmlError`, never a silent empty result. | `grace-errors`, `fast-xml-parser` |
 | `src/grace-paths.ts` | Id grammars (`M-…`, `V-M-…`, `Phase-N`), `assertEntityId`, `entityDir`/`entityPath`, `assertSafeRelativePath`, `resolveWithin`/`isWithin` containment. | `grace-errors`, `node:path` |
@@ -78,7 +79,7 @@ Dependency rules:
 | `src/grace-common.ts` | Project-root discovery (`docs/graph-index.xml` marker), index reads (`readIndexFile`, `readIndexFileSafe`), deterministic file walk (`walkFiles`, ignores configured dirs, no symlink following), table formatting, line counting. | `grace-errors`, `grace-xml` |
 | `src/grace-shard.ts` | Sharded module indexes (ADR-6): `<Shard href count/>` root references and `<ModuleShard project group count>` files; `resolveShardPath()` containment, `loadGraphIndex()`/`loadGraphIndexStrict()` union readers with coded findings, deterministic `buildShardPlan()`/`applyShardPlan()` (atomic writes, timestamped backups, idempotent). Deliberately imports no `grace-common` (no cycle). | `grace-errors`, `grace-xml`, `grace-paths` (config type only) |
 | `src/grace-lint.ts` | Quality gate: structural XML validation for every `docs/*.xml`, index ↔ entity drift for all documented fields, duplicate entries, index caps and entity size budgets from config, markup checks over configured source dirs, incremental `--changed` scope, verification-ref integrity, and the shard layer (`SHARD_FILE_MISSING`, `SHARD_ROOT_INVALID`, `SHARD_COUNT_MISMATCH`, `PATH_UNSAFE`, `DUPLICATE_INDEX_ENTRY`, `INDEX_TOO_LARGE` per shard). `--strict` promotes warnings; `--format json` emits the envelope. Exports `collectLintIssues()` (used by `doctor`/`status`). | `grace-common`, `grace-xml`, `grace-config`, `grace-errors`, `grace-paths` |
-| `src/grace-module.ts` | `module {index,find,show,list,shard}`, `phase {index,show}` and `verification index` read commands; `module index` prints a shard summary; reads are shard-transparent except `module show` (direct entity read); `module shard` delegates to `grace-shard.ts`; ids validated through `grace-paths`. | `grace-common`, `grace-shard`, `grace-paths` |
+| `src/grace-module.ts` | `inspect` readers plus `module new|open|close`, `phase new|open|close`, `verification scaffold`; read commands `module {index,find,show,list,shard}`, `phase {index,show}`, `verification index`; `module index` prints a shard summary; reads are shard-transparent except `module show` (direct entity read); `module shard` delegates to `grace-shard.ts`; ids validated through `grace-paths`. | `grace-common`, `grace-shard`, `grace-paths` |
 | `src/grace-file.ts` | `file show`: file-local `MODULE_CONTRACT`, `MODULE_MAP`, `CHANGE_SUMMARY`, function contracts and semantic blocks. | own file parsing |
 | `src/grace-status.ts` | Aggregated health: counts per status/priority from the three indexes plus lint error/warning totals; config-aware; text and JSON envelope. | `grace-common`, `grace-lint`, `grace-config` |
 | `src/grace-doctor.ts` | Environment/integration health: project lint summary, effective config (`sourceDirs`, `language`, `allowCommands`), DSH, rtk, caveman, `mygrace-*` skills, MCP row, status panel, dev tools; JSON envelope, exit 1 on errors. | `grace-common`, `grace-lint`, `grace-install` (skill list), `grace-config` |
@@ -92,8 +93,8 @@ Dependency rules:
 | `src/grace-packet.ts` | `packet` (self-contained worker prompt: contract + verification + deps) and `focus` (minimal working set); ids validated, JSON envelope. | `grace-common`, `grace-paths` |
 | `src/grace-context.ts` | `context-cost`: per-operation line/byte/token-estimate budget from the real project files (same line/byte model as `scripts/measure-context.ts`); config-aware; JSON envelope. | `grace-common`, `grace-config` |
 | `src/grace-init.ts` | `setup init`: creates `docs/{modules,plans,verification,archive}`, writes scaffold files from `templates/` (`graph-index`, `plan-index`, `verification-index`, `operational-packets`, `requirements`, `technology`, `AGENTS.md`) and the default `mygrace.config.json`. Refuses to overwrite without `--force`. | `grace-config`, `node:fs`, `templates/` |
-| `src/grace-install.ts` | `setup install`: copies `skills/mygrace/grace-*` → `$DSH_HOME/skills/mygrace-*`, inserts the `mcp-mygrace` row into the profile's `cordis.patch.yml` (launcher = `process.execPath` + absolute `grace-mcp.ts`), and, with `--panel`, installs the **LIVE** status-panel host route + browser card (private package; reads `mygrace status --format json` through the launcher). YAML is parsed and validated before/after each edit, writes are atomic, backups are timestamped, failed components exit non-zero. Flags: `--bundle`, `--source`, `--dryRun`, `--uninstall`, `--profile`, `--panel`, `--dshHome`. | `grace-errors`, `yaml`, `node:fs`, `node:child_process` |
-| `src/grace-mcp.ts` | stdio MCP server (`@modelcontextprotocol/sdk`), 23 tools: derives `ListTools` from the catalog, validates arguments, launches the CLI without a `PATH` dependency (`MYGRACE_BIN` → package-local `src/grace.ts` via `process.execPath` → `mygrace` on `PATH`), preserves stdout/stderr on failure, configurable timeout (`MYGRACE_MCP_TIMEOUT_MS`, default 120 s). | `grace-mcp-commands`, MCP SDK |
+| `src/grace-install.ts` | `setup install`: copies `skills/mygrace/grace-*` → `$DSH_HOME/skills/mygrace-*`, inserts the `mcp-mygrace` row into the profile's `cordis.patch.yml` (launcher = `process.execPath` + absolute `grace-mcp.ts`), and, with `--panel`, installs the **LIVE** status-panel host route + browser card (private package; reads `mygrace status --format json` through the launcher). YAML is parsed and validated before/after each edit, writes are atomic, backups are timestamped, failed components exit non-zero. Flags: `--dry-run`, `--uninstall`, `--profile`, `--panel`, `--dshHome`; `--bundle` is a removed-in-v1.1 stub that exits 2. | `grace-errors`, `yaml`, `node:fs`, `node:child_process` |
+| `src/grace-mcp.ts` | stdio MCP server (`@modelcontextprotocol/sdk`), 21 tools: derives `ListTools` from the catalog, validates arguments, launches the CLI without a `PATH` dependency (`MYGRACE_BIN` → package-local `src/grace.ts` via `process.execPath` → `mygrace` on `PATH`), preserves stdout/stderr on failure, configurable timeout (`MYGRACE_MCP_TIMEOUT_MS`, default 120 s). | `grace-mcp-commands`, MCP SDK |
 | `src/grace-mcp-commands.ts` | Single source of truth for MCP tools: `TOOLS` (`name`, `description`, `inputSchema`, `rootArg`, `buildArgs`, optional `digestOutput`), `TOOL_NAMES`, `buildToolCommand()`, `validateToolArgs()`. No SDK imports. | `grace-errors` only (pure) |
 | `src/grace-integrations.ts` | ADR-9 registry: detects optional external tools (Octocode, Archify, Modern Web Guidance) via config → env → PATH, probes `--version`, checks pinned tested ranges, prints actionable hints; `mygrace integrations status`; advisory (exit 0) and never required by the core gates. | `grace-config`, `grace-common`, `grace-errors`, `grace-test` |
 | `src/grace-lint-providers.ts` | ADR-11 external lint providers: trust gate, deny list, timeout/audit, `legacy-scan`/`json-findings` adapters mapping provider JSON to coded findings. | `grace-config`, `grace-errors`, `grace-test`, `grace-integrations` |
@@ -343,9 +344,9 @@ The tool's credibility depends on this table being true.
 | No shell interpolation | Commands run argv-only; shell-style commands additionally need explicit opt-in | `grace-test.ts` (`tokenizeCommand`, `inspectCheckCommand`, `spawnSync(..., { shell: false })`) | **enforced** |
 | Layout and budgets are configurable | No hardcoded `src/` in new code; caps/budgets/runner from config | `grace-config.ts`; lint caps/budgets detectors; doctor/status/context/test/verify | **enforced** |
 | Index caps and size budgets are enforced | Index line caps = errors (per shard: `indexCaps.graph`), entity size ranges = warnings, both from config | `grace-lint.ts` (`lintIndexCaps`, `lintEntityBudgets`), `grace-shard.ts` | **enforced** |
-| Sharded indexes stay valid and transparent | Root references resolve inside `docs/`, declared counts match actual entries, ids are unique across shards, every shard respects the cap; `list`/`find`/`status`/`ci`/`test`/`verify` read the same union; `module show` reads the entity directly | `grace-shard.ts` (`loadGraphIndex*`, `resolveShardPath`), `grace-lint.ts`, `grace-module.ts`; scale test `test/grace-shard.test.ts` (150 modules / 3 shards) | **enforced** (unit + synthetic-scale test; repo flat 28 modules 0/0) |
+| Sharded indexes stay valid and transparent | Root references resolve inside `docs/`, declared counts match actual entries, ids are unique across shards, every shard respects the cap; `list`/`find`/`status`/`ci`/`test`/`verify` read the same union; `module show` reads the entity directly | `grace-shard.ts` (`loadGraphIndex*`, `resolveShardPath`), `grace-lint.ts`, `grace-module.ts`; scale test `test/grace-shard.test.ts` (150 modules / 3 shards) | **enforced** (unit + synthetic-scale test; repo flat 33 modules 0/0) |
 | Any configured language works | Layout, extensions, ignores and fallback runner come from config; a non-TS module `PATH` resolves; Python `#` / Go `//` dialects are understood | `grace-config.ts`, `grace-lint.ts`, `grace-status.ts`, `grace-ci.ts`, `grace-test.ts`; `test/grace-language.test.ts` + CI `language-matrix` job | **enforced** (Python/Go fixtures) |
-| MCP catalog cannot drift | One catalog for names, schemas and mappings; arguments validated | `grace-mcp-commands.ts` (`TOOLS`, `TOOL_NAMES`, `validateToolArgs`), `grace-mcp.ts` | **enforced**: 23 tools, including `mygrace_trust`, `mygrace_ci`, `mygrace_trace`, `mygrace_impact`, `mygrace_next`, `mygrace_projects`, `mygrace_integrations`, `mygrace_diagram` |
+| MCP catalog cannot drift | One catalog for names, schemas and mappings; arguments validated | `grace-mcp-commands.ts` (`TOOLS`, `TOOL_NAMES`, `validateToolArgs`), `grace-mcp.ts` | **enforced**: 21 tools, including `mygrace_trust` (read-only check), `mygrace_trust`, `mygrace_ci`, `mygrace_trace`, `mygrace_impact`, `mygrace_next`, `mygrace_projects`, `mygrace_integrations`, `mygrace_diagram` |
 | External integrations cannot break the core | Integrations are optional: missing/disabled/unsupported tools yield `INTEGRATION_*` findings and the command keeps its output and exit code; out-of-range versions are never used; the adapter allowlist is read-only | `grace-integrations.ts` (`resolveIntegration`, `integrationFindings`), `grace-code-graph.ts` (allowlist, timeouts), `test/grace-integrations.test.ts`, `test/grace-code-graph.test.ts`, `test/grace-diagram.test.ts` | **enforced** (unit + fake-Octocode/fake-Archify contracts; real-binary smoke stays manual — Octocode 0.29.2 MCP startup on our host, Archify 3.2/3.3 verified manually) |
 | Traceability is queryable | `mygrace trace <ID>` returns the chain module/verification → tests → command provenance → requirements → phases → dependents, with stable codes: chain breaks are errors (exit 1), optional links are info (exit 0) | `grace-trace.ts` (`traceModule`, `TRACE_FINDING_CODES`, `formatTraceText`); `test/grace-trace.test.ts` | **enforced** (tested gap matrix on a fixture project) |
 | Change impact is computed, not guessed | `mygrace impact` maps changed files to modules/dependents/blast radius; no file source is a usage error, unmapped files are an info finding | `grace-impact.ts` (`resolveChangedFiles`, `computeImpact`); `test/grace-impact.test.ts` | **enforced** (explicit files without git + staged/since paths) |

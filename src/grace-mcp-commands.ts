@@ -302,17 +302,14 @@ export const TOOLS: readonly ToolDefinition[] = [
     name: "mygrace_verify",
     description:
       "Scoped module tests with a compact digest; on failure writes `.mygrace/last-failures.md`. " +
-      "Exit 1 on failure — for agent loops. " +
+      "Exit 1 on failure — for agent loops. Trust-gated: commands only run with a current trust record or repo " +
+      "`allowCommands`; shell commands and dangerous patterns are refused. The `--allow-unsafe-commands` override " +
+      "is deliberately CLI-only (not exposed to MCP) and requires a human review. " +
       ROOT_NOTE,
     inputSchema: {
       type: "object",
       properties: {
         module: { type: "string", pattern: MODULE_ID_PATTERN, description: "Module ID (e.g. M-AUTH); omit = all modules in graph-index.xml." },
-        allowUnsafeCommands: {
-          type: "boolean",
-          default: false,
-          description: "One-off opt-in for deny-listed dangerous command patterns (requires an explicit review).",
-        },
         path: { type: "string", description: "Absolute session-workspace root; pass it explicitly (see server instructions).", minLength: 1 },
       },
     },
@@ -321,7 +318,6 @@ export const TOOLS: readonly ToolDefinition[] = [
       const cmd = ["verify", "--path", root];
       const moduleId = stringArg(args, "module");
       if (moduleId !== undefined) cmd.push("--module", moduleId);
-      if (booleanFlag(args, "allowUnsafeCommands")) cmd.push("--allow-unsafe-commands");
       return cmd;
     },
   },
@@ -420,29 +416,26 @@ export const TOOLS: readonly ToolDefinition[] = [
   {
     name: "mygrace_trust",
     description:
-      "Write/refresh the project trust record (.mygrace/trust.json) after reviewing the project-declared commands, " +
-      "so mygrace_test and mygrace_verify may execute them (ADR-1). Mutating but safe on an untrusted repo: it only " +
-      "records sha256 hashes; never commit `.mygrace/`. JSON output by default. " +
+      "Inspect whether the local trust record (.mygrace/trust.json) is current for the project-declared commands " +
+      "(READ-ONLY: this tool never writes, refreshes or revokes trust). To record reviewed commands, the human must " +
+      "run `mygrace trust` in a terminal after reviewing the printed commands; that is the ADR-1 human checkpoint. " +
+      "Exit 1 means the record is missing or stale. JSON output by default. " +
       ROOT_NOTE,
     inputSchema: {
       type: "object",
       properties: {
-        path: { type: "string", description: "Project root to trust (optional).", minLength: 1 },
-        check: { type: "boolean", default: false, description: "Only verify the current trust record (exit 1 when missing/stale)." },
-        revoke: { type: "boolean", default: false, description: "Delete the local trust record so project commands are refused again." },
+        path: { type: "string", description: "Project root to inspect (optional).", minLength: 1 },
         format: {
           type: "string",
           enum: ["text", "json"],
           default: "json",
-          description: "Output format; json returns the record summary envelope.",
+          description: "Output format; json returns the check/record summary envelope.",
         },
       },
     },
     rootArg: "path",
     buildArgs(args, root) {
-      const cmd = ["trust", "--path", root];
-      if (args.check === true) cmd.push("--check");
-      if (args.revoke === true) cmd.push("--revoke");
+      const cmd = ["trust", "--path", root, "--check"];
       if (wantsJson(args)) cmd.push("--format", "json");
       return cmd;
     },

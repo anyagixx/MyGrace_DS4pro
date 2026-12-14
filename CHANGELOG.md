@@ -9,6 +9,65 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.0.0] — 2026-12-15
+
+Security and truth-hardening release from the v3.11 audit. CLI commands, trust
+record schema and project docs layout are unchanged; MCP trust/unsafe behaviour
+is intentionally tightened (see `docs/migrations/v4.0.md`).
+
+### Security
+
+- **`mygrace_trust` MCP tool is read-only.** It now maps to `mygrace trust --check`
+  and never writes, refreshes or revokes `.mygrace/trust.json`; the `check` and
+  `revoke` MCP arguments are removed. A model can no longer record trust and then
+  execute repo commands, bypassing the human ADR-1 review checkpoint.
+- **`allowUnsafeCommands` removed from MCP `mygrace_verify`.** The deny-list
+  override is CLI-only (`mygrace verify --allow-unsafe-commands`) and requires a
+  human review; a model cannot pass it through MCP.
+- **Dependency audit fixed:** transitive `cross-spawn` updated 7.0.6 → 7.1.2
+  (`bun update cross-spawn`), clearing the critical/high Windows command-injection
+  advisories reported by `bun audit --production`; the release gate is green
+  again.
+- **`SECURITY.md` rewritten to match the implementation:** command-level trust
+  hashes (not whole-file hashes), 21 MCP tools, 4.x support table, GitHub
+  Releases distribution, and a new "What trust does NOT cover" section (no
+  sandbox, scripts/tests not hashed, inherited environment, output/secrets,
+  repo-controlled `allowCommands`, heuristic deny-list, read-only MCP trust).
+- Security regression tests assert the read-only trust mapping, absence of
+  MCP write/revoke/unsafe arguments, and that calling `mygrace_trust` does not
+  create a trust record.
+
+### Documentation truth
+
+- `validate-docs` now also checks `SECURITY.md` and `docs/architecture.md`,
+  catches `MCP tools (N)` counts, duplicate tools inside an MCP section, stale
+  command names (`mygrace test`, `init-dsh`, `install-dsh`, `context-cost`,
+  `packet`, `focus`), stale counts (`17/23 tools`, `20 commands`, `28 modules`,
+  `639 tests`) and the old support matrix.
+- The `mygrace-cli` skill's retired 25-tool list (with duplicate tools) was
+  replaced with the real 21-tool catalogue; stale command names across skills,
+  rules and extensions were corrected.
+- `README.md`, `AGENTS.md`, the DSH template and `docs/architecture.md` now
+  describe the current 18 CLI / 21 MCP / 15 skills / 33 modules / 5 phases /
+  33 verifications / 45 test files / 794 tests state.
+- The v1.0.1 audit in `analysis/00-EXECUTIVE-ASSESSMENT.md` is labelled historical
+  and points to the current state.
+
+### Added
+
+- `docs/migrations/v4.0.md` — MCP breaking changes, trust compatibility,
+  upgrade checklist and rollback notes.
+- `scripts/validate-docs.ts --all` now passes across templates, rules,
+  extensions and plugins as well as the core docs, and `bun run validate:docs`
+  (and CI) now runs the full scan by default.
+
+### Compatibility
+
+- **CLI:** no breaking command/flag changes; `.mygrace/trust.json` remains valid.
+- **MCP:** `mygrace_trust` loses write/revoke; `mygrace_verify` loses
+  `allowUnsafeCommands`. Record trust and unsafe overrides from the CLI only.
+- No npm publication; distribution remains GitHub Releases + source.
+
 ## [3.11.0] — 2026-11-29
 
 Closes the remaining review backlog.
