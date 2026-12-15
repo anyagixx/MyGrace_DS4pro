@@ -296,3 +296,7 @@ release. `bun.lock` is committed and `bun install --frozen-lockfile` is used in 
 guidance subsystem; it fetches public npm metadata, records integrity/signature
 fields and never downloads or executes a package. `--check-registry` repeats the
 read and reports drift. Normal search/retrieval remains offline.
+
+## Guardrails are not a sandbox
+
+`mygrace setup hooks` and the optional `mygrace setup guard` DSH bundle enforce workflow discipline (module mapping, `ci`, trust-gated verification) and never record trust. They do not sandbox commands or repository code: project-declared commands still run with your privileges after human trust. See `docs/adr/ADR-17-verification-readiness-and-adoption-guard.md`.

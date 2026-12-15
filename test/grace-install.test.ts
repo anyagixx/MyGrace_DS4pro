@@ -27,6 +27,10 @@ import {
   launcherScript,
   listBackupFiles,
   gitHooksDir,
+  guardInstall,
+  guardPackageDir,
+  guardRemove,
+  guardStatus,
   hooksStatus,
   installGitHooks,
   mcpPatchRow,
@@ -160,6 +164,40 @@ describe("mcpPatchRow", () => {
     const row = panelPatchRow() as any;
     expect(row.insert[0].id).toBe(PANEL_ENTRY_ID);
     expect(row.insert[0].name).toBe("mygrace-status-panel");
+  });
+});
+
+describe("guard bundle delivery (setup guard)", () => {
+  test("status reads profile deps; install/remove call dsh plugin with the shipped bundle", () => {
+    const home = tempDir("mygrace-guard-home-");
+    const profile = "web";
+    const dir = join(home, "profiles", profile);
+    mkdirSync(dir, { recursive: true });
+    expect(guardPackageDir()).toContain("packages/mygrace-guard");
+    expect(existsSync(guardPackageDir())).toBe(true);
+    const absent = guardStatus({ home, profile });
+    expect(absent.code).toBe(0);
+    expect(absent.lines.join("\n")).toContain("guard: not installed");
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ dependencies: { "mygrace-guard": "link:../../x" } }));
+    const present = guardStatus({ home, profile });
+    expect(present.code).toBe(0);
+    expect(present.lines.join("\n")).toContain("guard: installed");
+    // Fake dsh records argv + DSH_HOME so the test does not need a DSH installation.
+    const fake = tempDir("mygrace-fake-dsh-");
+    const fakeBin = join(fake, "dsh");
+    writeFileSync(fakeBin, '#!/bin/sh\nprintf "%s\\n" "$@" > "$DSH_HOME/args.txt"\nprintf "DSH_HOME=%s\\n" "$DSH_HOME" >> "$DSH_HOME/args.txt"\n');
+    chmodSync(fakeBin, 0o755);
+    const installed = guardInstall({ home, profile, dshBin: fakeBin });
+    expect(installed.code).toBe(0);
+    const args = readFileSync(join(home, "args.txt"), "utf-8");
+    expect(args).toContain("plugin");
+    expect(args).toContain("--profile");
+    expect(args).toContain("add");
+    expect(args).toContain(guardPackageDir());
+    expect(args).toContain(`DSH_HOME=${home}`);
+    const removed = guardRemove({ home, profile, dshBin: fakeBin });
+    expect(removed.code).toBe(0);
+    expect(readFileSync(join(home, "args.txt"), "utf-8")).toContain("remove");
   });
 });
 

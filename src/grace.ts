@@ -48,7 +48,7 @@ import { capsuleCommand } from "./grace-capsule";
 import { lintCommand } from "./grace-lint";
 import { moduleCommand, phaseCommand, verificationCommand, moduleLifecycleCommand, phaseLifecycleCommand, verificationScaffoldGroup } from "./grace-module";
 import { fileCommand } from "./grace-file";
-import { hooksCommand, installDshCommand } from "./grace-install";
+import { guardCommand, hooksCommand, installDshCommand } from "./grace-install";
 import { initDshCommand } from "./grace-init";
 import { statusCommand } from "./grace-status";
 import { doctorCommand } from "./grace-doctor";
@@ -118,11 +118,12 @@ const contextCommand = defineCommand({
 
 /** `mygrace setup` — bootstrap/install/diagnostics for DSH environments. */
 const setupCommand = defineCommand({
-  meta: { name: "setup", description: "Setup: init (scaffold), install (DSH), hooks (git guardrails), doctor (diagnostics)" },
+  meta: { name: "setup", description: "Setup: init (scaffold), install (DSH), hooks (git guardrails), guard (DSH plugin), doctor (diagnostics)" },
   subCommands: {
     init: initDshCommand,
     install: installDshCommand,
     hooks: hooksCommand,
+    guard: guardCommand,
     doctor: doctorCommand,
   },
 });

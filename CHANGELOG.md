@@ -9,6 +9,37 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.10.1] — 2026-12-15
+
+Guard bundle delivery (Wave 18).
+
+### Added
+
+- **`mygrace setup guard install|remove|status --profile web`**:
+  - `install` links the shipped `packages/mygrace-guard` bundle into a DSH
+    profile through `dsh plugin add` (no hand-written profile edits); missing
+    `dsh` fails with an actionable message;
+  - `status` reads the profile's package.json dependency and prints the bundle
+    path/state;
+  - `remove` calls `dsh plugin remove mygrace-guard`.
+- **`packages/mygrace-guard` is now included in the release tarball** (`files`),
+  so Node/DSH users can install it from the release, not only the checkout.
+- Temp-DSH pilot: install → `--dump-config` composes the `mygrace-guard` row with
+  `config.mode: advisory` → status reports the link → remove cleans up.
+- Unit test uses a fake `dsh` binary to assert argv/`DSH_HOME` and profile-dep
+  status; suite **812 tests / 42 files**.
+- README/quickstart/MATURITY/architecture/SECURITY/skills/M-INSTALL/V-M-INSTALL/
+  ROADMAP/CHANGELOG updated; guard DETAIL clarifies install, advisory default and
+  limits.
+
+### Notes
+
+- Guard mode stays **advisory by default**; strict is opt-in after the live
+  hook pilot. Guard is workflow enforcement, not a sandbox; it never records
+  trust.
+- Live hook execution in a booted DSH profile, `setup ci install`, M1–M4 metrics
+  and the strict-default decision remain the next Wave 18 steps.
+
 ## [4.10.0] — 2026-12-15
 
 Wave 18 starts: managed git guardrails for any agent/editor.

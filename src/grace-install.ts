@@ -1616,6 +1616,132 @@ export const hooksCommand = defineCommand({
   },
 });
 
+// ─── DSH guard bundle delivery (Wave 18, v4.10.1) ──────────────────────
+
+/** Absolute path of the shipped guard bundle (packages/mygrace-guard). */
+export function guardPackageDir(): string {
+  return resolve(import.meta.dirname, "..", "packages", "mygrace-guard");
+}
+
+export interface GuardResult {
+  code: number;
+  lines: string[];
+}
+
+function runDshPlugin(
+  dshBin: string,
+  home: string,
+  profile: string,
+  args: string[]
+): { ok: boolean; stdout: string; stderr: string; notFound: boolean } {
+  const result = spawnSync(dshBin, ["plugin", "--profile", profile, ...args], {
+    encoding: "utf-8",
+    env: { ...process.env, DSH_HOME: home },
+  });
+  const notFound = (result.error as NodeJS.ErrnoException | undefined)?.code === "ENOENT";
+  return {
+    ok: result.status === 0,
+    stdout: result.stdout ?? "",
+    stderr: result.stderr ?? "",
+    notFound,
+  };
+}
+
+/** Whether the guard package is linked into a DSH profile. */
+export function guardStatus(options: { home?: string; profile?: string } = {}): GuardResult {
+  const home = resolve(options.home ?? dshHome());
+  const profile = options.profile ?? "web";
+  const packagePath = join(home, "profiles", profile, "package.json");
+  const guardDir = guardPackageDir();
+  const lines = [
+    `Guard bundle: ${guardDir}${existsSync(guardDir) ? "" : " (missing — package may be incomplete)"}`,
+    `Profile: ${profile} (${home})`,
+  ];
+  if (!existsSync(packagePath)) {
+    lines.push("  guard: not installed (profile not initialized)");
+    return { code: existsSync(guardDir) ? 0 : 1, lines };
+  }
+  try {
+    const pkg = JSON.parse(readFileSync(packagePath, "utf-8")) as {
+      dependencies?: Record<string, string>;
+      devDependencies?: Record<string, string>;
+    };
+    const linked = pkg.dependencies?.["mygrace-guard"] ?? pkg.devDependencies?.["mygrace-guard"];
+    lines.push(linked === undefined ? "  guard: not installed" : `  guard: installed (${linked}) — verify with \`dsh --profile ${profile} --dump-config\``);
+    return { code: 0, lines };
+  } catch (error) {
+    lines.push(`  guard: cannot read profile package.json (${error instanceof Error ? error.message : String(error)})`);
+    return { code: 1, lines };
+  }
+}
+
+/** Install the guard bundle into a DSH profile via `dsh plugin add` (no hand-written profile edits). */
+export function guardInstall(options: { home?: string; profile?: string; dshBin?: string } = {}): GuardResult {
+  const home = resolve(options.home ?? dshHome());
+  const profile = options.profile ?? "web";
+  const guardDir = guardPackageDir();
+  if (!existsSync(guardDir)) {
+    return { code: 1, lines: [`Guard bundle missing at ${guardDir} — package may be incomplete.`] };
+  }
+  const result = runDshPlugin(options.dshBin ?? "dsh", home, profile, ["add", guardDir]);
+  if (result.notFound) {
+    return {
+      code: 1,
+      lines: ["`dsh` was not found on PATH; install DeepSeek Harness, then run `mygrace setup guard install`.", "Manual alternative: `dsh plugin --profile " + profile + " add " + guardDir + "`."],
+    };
+  }
+  const lines = (result.stdout + result.stderr).trim().split("\n").filter((line) => line !== "");
+  if (!result.ok) {
+    return { code: 1, lines: [...lines, "Guard install failed — read the dsh plugin output above."] };
+  }
+  return {
+    code: 0,
+    lines: [
+      ...lines,
+      "Guard bundle linked into the profile. Restart the harness or open a new session, then confirm the row:",
+      `  DSH_HOME=${home} dsh --profile ${profile} --dump-config | grep -A3 mygrace-guard`,
+      "Mode is profile-level (`advisory` by default); edit the mygrace-guard row config to `strict` after pilot. The guard is workflow enforcement, not a sandbox.",
+    ],
+  };
+}
+
+/** Remove the guard bundle from a DSH profile via `dsh plugin remove`. */
+export function guardRemove(options: { home?: string; profile?: string; dshBin?: string } = {}): GuardResult {
+  const home = resolve(options.home ?? dshHome());
+  const profile = options.profile ?? "web";
+  const result = runDshPlugin(options.dshBin ?? "dsh", home, profile, ["remove", "mygrace-guard"]);
+  if (result.notFound) {
+    return { code: 1, lines: ["`dsh` was not found on PATH; remove mygrace-guard with `dsh plugin --profile " + profile + " remove mygrace-guard`."] };
+  }
+  const lines = (result.stdout + result.stderr).trim().split("\n").filter((line) => line !== "");
+  return { code: result.ok ? 0 : 1, lines: [...lines, result.ok ? "Guard bundle removed from the profile." : "Guard remove failed — read the dsh plugin output above."] };
+}
+
+export const guardCommand = defineCommand({
+  meta: {
+    name: "guard",
+    description:
+      "Install/remove/status the MyGRACE DSH guard bundle (advisory|strict edit and commit/push guardrails). Uses `dsh plugin add/remove`; never edits profile files by hand and never records trust.",
+  },
+  args: {
+    action: { type: "positional", default: "status", description: "install | remove | status" },
+    profile: { type: "string", default: "web", description: "DSH profile (default: web)" },
+  },
+  run: async ({ args }) => {
+    const action = String(args.action ?? "status");
+    const profile = String(args.profile ?? "web");
+    let result: GuardResult;
+    if (action === "install") result = guardInstall({ profile });
+    else if (action === "remove") result = guardRemove({ profile });
+    else if (action === "status") result = guardStatus({ profile });
+    else {
+      throw new UsageError(`Unknown guard action "${action}".`, { hint: "Use `mygrace setup guard install|remove|status`." });
+    }
+    for (const line of result.lines) console.log(line);
+    if (result.code !== 0) process.exit(result.code);
+  },
+});
+
 export const installDshCommand = defineCommand({
   meta: {
     name: "install",
