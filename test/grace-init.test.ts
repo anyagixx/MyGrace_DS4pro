@@ -69,10 +69,12 @@ describe("setup init", () => {
     withTempDir((project) => {
       mkdirSync(join(project, "src", "auth"), { recursive: true });
       mkdirSync(join(project, "src", "cart"), { recursive: true });
+      mkdirSync(join(project, "src", "util"), { recursive: true });
       mkdirSync(join(project, "test"), { recursive: true });
       writeFileSync(join(project, "src", "auth", "auth.ts"), "export const auth = 1;\n");
       writeFileSync(join(project, "src", "cart", "cart.ts"), "export const cart = 1;\n");
       writeFileSync(join(project, "src", "cart", "cart.test.ts"), 'test("cart", () => {});\n');
+      writeFileSync(join(project, "src", "util", "util.ts"), "export const util = 1;\n");
       writeFileSync(join(project, "test", "auth.test.ts"), 'test("auth", () => {});\n');
 
       const result = runInit(project, ["--from-code", "--name", "AdoptTest"]);
@@ -80,6 +82,7 @@ describe("setup init", () => {
       const graph = readFileSync(join(project, "docs", "graph-index.xml"), "utf-8");
       expect(graph).toContain('M-001');
       expect(graph).toContain('M-002');
+      expect(graph).toContain('M-003');
       expect(graph).toContain('src/auth');
       expect(graph).toContain('V-M-002');
       expect(existsSync(join(project, "docs", "verification", "V-M-002.xml"))).toBe(true);
@@ -87,6 +90,10 @@ describe("setup init", () => {
       const verification = readFileSync(join(project, "docs", "verification", "V-M-002.xml"), "utf-8");
       expect(verification).toContain("src/cart/cart.test.ts");
       expect(verification).toContain("bun test src/cart/cart.test.ts");
+      const report = readFileSync(join(project, "docs", "adoption-report.md"), "utf-8");
+      expect(report).toContain("drafted modules: **3**");
+      expect(report).toContain("modules needing tests: **1**");
+      expect(report).toContain("suggested test: `test/util.test.ts`");
 
       const lint = execFileSync(process.execPath, ["run", CLI, "lint", "--path", project, "--strict"], {
         encoding: "utf-8",

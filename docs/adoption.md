@@ -11,7 +11,7 @@ self-owned benchmarks.
 2. Generate artifacts over the real layout:
    ```bash
    mygrace setup init --from-code --path /tmp/oss-project --name OSSProject
-   # review the drafted modules/tests/Phase-1; add missing verification
+   # review the drafted modules/tests/Phase-1 and docs/adoption-report.md; add missing tests/verification
    # (or setup init + manual entities for a hand-curated benchmark)
    mygrace lint --strict --path /tmp/oss-project
    mygrace ci --path /tmp/oss-project
@@ -24,7 +24,7 @@ self-owned benchmarks.
 4. Record results and limitations in an issue using the "Adoption report"
    template.
 
-## Current evidence (v4.1.0)
+## Current evidence (v4.2.0)
 
 - CLI on real OSS: 105–237 ms / 65–83 MB (express, requests); see
   `analysis/external-benchmark.md`.
