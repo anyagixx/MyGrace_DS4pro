@@ -5,6 +5,17 @@ observable result. Scripts are plain Node ESM files under
 `docs/verification/scenarios/<map>/`; the runner executes them and stores
 evidence.
 
+## Helpers (`_kit.mjs`)
+
+`setup init --from-code --verify-kit` writes `docs/verification/scenarios/_kit.mjs`.
+Import it from a map folder: `import { assert, cleanup, freePort, requestJson, runCommand, startService, tmpDir, writeEvidence } from "../_kit.mjs";`
+(nested folders use the matching relative path). The runner skips files starting with `_`.
+
+- **CLI:** `runCommand(command, args, { cwd, env, timeoutMs })` → `{ ok, status, stdout, stderr }`.
+- **HTTP/isolated service:** `const port = await freePort(); const service = await startService({ command, args, env: { PORT: String(port) }, readyUrl: \`http://127.0.0.1:${port}/\` });` then `requestJson(url)`, `assert`, and `await service.stop()` in `finally`. Use `tmpDir()`/`cleanup()` for per-run data directories.
+- **Evidence:** `writeEvidence("name.json", data)` writes under `MYGRACE_EVIDENCE_DIR`.
+- `startService` stops only the process group it started, never by name; `stop()` is idempotent. Allocate a fresh port and temp data directory per scenario so parallel runs do not share state.
+
 ## Contract
 
 - File name: `<id>.<slug>.mjs` (e.g. `submit-ok.mjs` under `checkout/`).

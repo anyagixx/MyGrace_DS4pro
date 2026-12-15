@@ -9,6 +9,30 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.9.1] — 2026-12-15
+
+Verification-kit adapters and isolation helpers (Wave 17).
+
+### Added
+
+- `setup init --from-code --verify-kit` now also writes
+  `docs/verification/scenarios/_kit.mjs` (skipped by the runner):
+  - `runCommand()` argv-only CLI capture;
+  - `freePort()` + `tmpDir()`/`cleanup()` for isolated instances/data;
+  - `startService()` with `readyUrl` wait, captured stdout/stderr and an
+    idempotent `stop()` that kills only the process group it started (never by
+    name);
+  - `waitForHttp()`, `requestJson()` and `writeEvidence()`.
+- Scenario guide/playbook document the adapter contract and per-scenario
+  isolation rules (fresh port/data dir, cleanup in `finally`).
+- New test spawns a localhost HTTP service through `_kit.mjs`, asserts a JSON
+  probe, writes evidence, calls `stop()` twice and checks cleanup.
+
+### Changed
+
+- Suite: **807 tests / 42 files**; coverage unchanged. Docs/M-INIT/V-M-INIT/
+  skills/ROADMAP updated; no CLI/MCP/trust changes.
+
 ## [4.9.0] — 2026-12-15
 
 Verification-readiness foundation (Wave 17) + ADR-17/guard spike.

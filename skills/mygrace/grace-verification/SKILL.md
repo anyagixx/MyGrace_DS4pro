@@ -24,7 +24,7 @@ If `docs/verification/PLAYBOOK.md` exists, follow it: feature maps live under
 `docs/verification/features/`, scenario scripts under `docs/verification/scenarios/`,
 and `scripts/mygrace-verify/verify.mjs run` records evidence under
 `.mygrace/evidence/` (this runner is a project command — review and trust it).
-Keep gaps explicit with `## Not covered` in maps and optional `<blind-spots>` /
+Scenarios may import `../_kit.mjs` for CLI/HTTP isolation (`runCommand`, `freePort`, `startService`, `requestJson`, `tmpDir`, `writeEvidence`); it stops only the process group it started. Keep gaps explicit with `## Not covered` in maps and optional `<blind-spots>` /
 `<counterexamples>` in V-M (substitute check + scenario/baseline/evidence).
 
 ## Lazy process

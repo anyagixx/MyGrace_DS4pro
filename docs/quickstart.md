@@ -27,7 +27,7 @@ mygrace setup init --from-code --path /tmp/my-project --name MyProject
 # --max-modules merges adjacent directories instead of dropping source groups;
 # Python projects auto-detect pytest + package sourceDirs (flags override)
 
-# optional verification-readiness draft: PLAYBOOK, feature/scenario guides, runner
+# optional verification-readiness draft: PLAYBOOK, feature/scenario guides, runner + _kit.mjs CLI/HTTP helpers
 mygrace setup init --from-code --verify-kit --path /tmp/my-project --name MyProject
 
 # 2. describe requirements + technology, then use the mygrace-plan and

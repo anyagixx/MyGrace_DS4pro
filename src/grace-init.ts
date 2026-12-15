@@ -545,6 +545,7 @@ function writeVerifyKit(root: string, projectName: string, groups: readonly Draf
     { template: "features-readme.md.template", dest: "docs/verification/features/README.md" },
     { template: "scenarios-readme.md.template", dest: "docs/verification/scenarios/README.md" },
     { template: "verify.mjs.template", dest: "scripts/mygrace-verify/verify.mjs" },
+    { template: "kit.mjs.template", dest: "docs/verification/scenarios/_kit.mjs" },
   ];
   const entrypoints = detectEntrypoints(root);
   const modules = groups.map((group) => `- ${group.id} \`${group.path}\` — ${group.files.length} source file(s), ${group.tests.length} matched test(s)`);

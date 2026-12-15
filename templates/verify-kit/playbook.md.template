@@ -28,7 +28,7 @@ and the `Not covered` section.
 
 ## Scenario scripts and evidence
 
-- Scripts live under `docs/verification/scenarios/<map>/<id>.<slug>.mjs`.
+- Scripts live under `docs/verification/scenarios/<map>/<id>.<slug>.mjs`; the generated `docs/verification/scenarios/_kit.mjs` provides CLI/HTTP helpers (`runCommand`, `freePort`, `tmpDir`, `startService`, `waitForHttp`, `requestJson`, `writeEvidence`) and is skipped by the runner.
 - A script is a Node ESM program: exit 0 means pass, non-zero means fail. It
   receives `MYGRACE_EVIDENCE_DIR`, `MYGRACE_PROJECT_ROOT` and `MYGRACE_RUN_ID`.
 - Run all scenarios (or one map) with the generated runner:

@@ -327,6 +327,51 @@ describe("setup init", () => {
     });
   }, 30_000);
 
+  test("verify-kit adapters isolate a service, run CLI and record evidence", () => {
+    withTempDir((project) => {
+      mkdirSync(join(project, "src"), { recursive: true });
+      mkdirSync(join(project, "test"), { recursive: true });
+      writeFileSync(join(project, "src", "app.js"), "export const x = 1;\n");
+      writeFileSync(join(project, "test", "app.test.js"), 'test("x", () => {});\n');
+      expect(runInit(project, ["--from-code", "--verify-kit", "--name", "AdapterKit"]).status).toBe(0);
+      mkdirSync(join(project, "docs", "verification", "scenarios", "checkout"), { recursive: true });
+      writeFileSync(
+        join(project, "docs", "verification", "scenarios", "checkout", "http-smoke.mjs"),
+        [
+          'import { assert, cleanup, freePort, requestJson, runCommand, startService, tmpDir, writeEvidence } from "../_kit.mjs";',
+          'const cli = runCommand(process.execPath, ["-e", "console.log(\\"cli ok\\")"]);',
+          'assert(cli.ok && cli.stdout.includes("cli ok"), "CLI helper should capture stdout");',
+          'const dataDir = tmpDir("mygrace-scenario-data-");',
+          'const port = await freePort();',
+          'const service = await startService({',
+          '  command: process.execPath,',
+          '  args: ["-e", "require(\\"node:http\\").createServer((req, res) => { res.setHeader(\\"content-type\\", \\"application/json\\"); res.end(JSON.stringify({ ok: true, marker: process.env.MARKER })); }).listen(Number(process.env.PORT), \\"127.0.0.1\\")"],',
+          '  env: { PORT: String(port), MARKER: "isolated" },',
+          '  readyUrl: `http://127.0.0.1:${port}/health`,',
+          '});',
+          'try {',
+          '  const response = await requestJson(`http://127.0.0.1:${port}/`);',
+          '  assert(response.ok && response.json?.marker === "isolated", "HTTP helper should reach the isolated instance");',
+          '  writeEvidence("probe.json", { port, response: response.json });',
+          '  await service.stop();',
+          '  await service.stop();',
+          '} finally {',
+          '  await service.stop();',
+          '  cleanup(dataDir);',
+          '}',
+          'console.log("http-smoke PASS");',
+          "",
+        ].join("\n")
+      );
+      const out = execFileSync("node", ["scripts/mygrace-verify/verify.mjs", "run", "--evidence-dir", ".mygrace/evidence/adapter-run"], { cwd: project, encoding: "utf-8" });
+      expect(out).toContain("1 passed, 0 failed");
+      const probe = JSON.parse(readFileSync(join(project, ".mygrace", "evidence", "adapter-run", "checkout", "http-smoke", "probe.json"), "utf-8")) as { response: { marker: string } };
+      expect(probe.response.marker).toBe("isolated");
+      const summary = JSON.parse(readFileSync(join(project, ".mygrace", "evidence", "adapter-run", "summary.json"), "utf-8")) as { passed: number };
+      expect(summary.passed).toBe(1);
+    });
+  }, 60_000);
+
   test("--from-code fails cleanly when no source files are present", () => {
     withTempDir((project) => {
       const result = runInit(project, ["--from-code", "--name", "Empty"]);

@@ -14,7 +14,7 @@
     <scenario-3 kind="failure">--force overwrites a stale AGENTS.md instead of silently keeping it.</scenario-3>
     <scenario-4 kind="success">The generated config carries the documented defaults and the requested language/testRunner.</scenario-4>
     <scenario-5 kind="success">--from-code drafts modules, matching tests and Phase-1 from a source tree; lint --strict passes, docs/adoption-report.md lists missing-test suggestions, --max-modules merges groups instead of dropping them, and a second run refuses to overwrite. For Python projects it detects pytest + package sourceDirs and maps tests/test_*.py.</scenario-5>
-    <scenario-8 kind="success">--from-code --verify-kit writes playbook, guides and a runner that passes/fails scenarios and records evidence; --verify-kit without --from-code exits 2.</scenario-8>
+    <scenario-8 kind="success">--from-code --verify-kit writes playbook, guides and a runner that passes/fails scenarios and records evidence; _kit.mjs isolates a localhost service, runs CLI, writes evidence and stops only its own process group; --verify-kit without --from-code exits 2.</scenario-8>
     <scenario-6 kind="failure">--from-code with no source files exits 2 with an actionable usage error.</scenario-6>
     <scenario-7 kind="success">Test discovery excludes __init__.py/conftest.py, matches nested parent dirs and maps all tests for a single-module draft; 35+ test files are packed so V stays within 60 lines.</scenario-7>
   </scenarios>
