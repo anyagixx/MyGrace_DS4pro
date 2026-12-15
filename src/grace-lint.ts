@@ -64,6 +64,7 @@
 //          MODULE_CONTRACT fields or block markers (the analysis normalises line endings).
 // END_CHANGE_SUMMARY
 
+import { createHash } from "node:crypto";
 import { defineCommand } from "citty";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -1598,6 +1599,73 @@ export function lintIndependentEvidence(root: string, options: { implementerFami
   return issues;
 }
 
+/**
+ * Check committed docs/freeze.json against current acceptance artifacts.
+ * Opt-in via lint/ci --frozen; warnings fail under --strict / ci.
+ */
+export function lintFreezeDrift(root: string): LintIssue[] {
+  const file = join(root, "docs", "freeze.json");
+  if (!existsSync(file)) {
+    return [
+      finding("warning", "FREEZE_MISSING", "No docs/freeze.json — acceptance artifacts are not frozen", {
+        file: "docs/freeze.json",
+        hint: "Run `mygrace phase freeze <Phase-N> --path .` after acceptance review.",
+      }),
+    ];
+  }
+  let record: {
+    phase?: string;
+    requirementsSha256?: string | null;
+    verificationSha256?: string | null;
+    decisionsSha256?: string | null;
+  };
+  try {
+    record = JSON.parse(readFileSync(file, "utf-8")) as typeof record;
+  } catch (error) {
+    return [
+      finding("error", "FREEZE_INVALID", `docs/freeze.json is not valid JSON: ${error instanceof Error ? error.message : String(error)}`, {
+        file: "docs/freeze.json",
+        hint: "Regenerate with `mygrace phase freeze <Phase-N> --force`.",
+      }),
+    ];
+  }
+  const issues: LintIssue[] = [];
+  const sha = (path: string): string | null => (existsSync(path) ? createHash("sha256").update(readFileSync(path)).digest("hex") : null);
+  const requirementsNow = sha(join(root, "docs", "requirements.xml"));
+  if (record.requirementsSha256 !== undefined && record.requirementsSha256 !== requirementsNow) {
+    issues.push(finding("warning", "FREEZE_DRIFT", `Frozen requirements changed since docs/freeze.json (${record.phase ?? "unknown phase"})`, {
+      file: "docs/requirements.xml",
+      hint: "Review the change; refreeze with `mygrace phase freeze <Phase-N> --force` and record the reason in docs/decisions/.",
+    }));
+  }
+  const verificationDir = join(root, "docs", "verification");
+  const files = existsSync(verificationDir) ? readdirSync(verificationDir).filter((name) => /^V-M-.*\.xml$/u.test(name)).sort() : [];
+  const hash = createHash("sha256");
+  for (const name of files) {
+    hash.update(name);
+    hash.update("\0");
+    hash.update(readFileSync(join(verificationDir, name)));
+    hash.update("\0");
+  }
+  const verificationNow = files.length === 0 ? null : hash.digest("hex");
+  if (record.verificationSha256 !== undefined && record.verificationSha256 !== verificationNow) {
+    issues.push(finding("warning", "FREEZE_DRIFT", `Frozen verification entities changed since docs/freeze.json (${record.phase ?? "unknown phase"})`, {
+      file: "docs/verification/",
+      hint: "Review the changed V-M files; refreeze with `mygrace phase freeze <Phase-N> --force`.",
+    }));
+  }
+  if (typeof record.decisionsSha256 === "string" && record.decisionsSha256 !== "") {
+    const decisionsNow = sha(join(root, "docs", "decisions", `${record.phase ?? ""}.md`));
+    if (decisionsNow !== record.decisionsSha256) {
+      issues.push(finding("warning", "FREEZE_DECISIONS_DRIFT", `Decisions file docs/decisions/${record.phase ?? ""}.md changed since freeze`, {
+        file: `docs/decisions/${record.phase ?? ""}.md`,
+        hint: "Record why the decision list changed and refreeze with --force.",
+      }));
+    }
+  }
+  return issues;
+}
+
 export function collectLintIssues(
   root: string,
   allowMissingDocs: boolean,
@@ -1844,6 +1912,11 @@ export const lintCommand = defineCommand({
       type: "string",
       description: "Implementer model family for --require-independent comparison (or MYGRACE_IMPLEMENTER_FAMILY)",
     },
+    frozen: {
+      type: "boolean",
+      default: false,
+      description: "Check acceptance artifacts against committed docs/freeze.json (opt-in)",
+    },
   },
   run: async ({ args }) => {
     const startedAt = Date.now();
@@ -1903,6 +1976,7 @@ export const lintCommand = defineCommand({
       if (args.requireIndependent === true) {
         issues.push(...lintIndependentEvidence(root, { implementerFamily: String(args.implementerFamily ?? process.env.MYGRACE_IMPLEMENTER_FAMILY ?? "") }));
       }
+      if (args.frozen === true) issues.push(...lintFreezeDrift(root));
     } catch (error) {
       const typed = asTypedError(error);
       if (format === "json") {

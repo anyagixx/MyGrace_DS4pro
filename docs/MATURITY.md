@@ -4,7 +4,7 @@ MyGRACE is a young project. This page states plainly which surfaces are core,
 which are optional, and which are experimental, so users can decide what to
 depend on. It is the canonical tier list; `mygrace doctor` prints a summary row.
 
-Last reviewed: **v4.11.0** (2026-12-15).
+Last reviewed: **v4.12.0** (2026-12-15).
 
 ## Tiers
 
@@ -31,6 +31,7 @@ Last reviewed: **v4.11.0** (2026-12-15).
 | Surface | How it is enabled | Limits |
 |---|---|---|
 | **Node 22.6+ runtime** (`dist/grace.mjs`, `dist/grace-mcp.mjs`) | Release tarball includes `dist/`; source checkouts run `bun run build:node`; `setup install --node` writes the Node MCP row | Tested in CI on Node 26; package `bin` still runs the TS source under Bun. MCP over `dist/grace-mcp.mjs` launches `dist/grace.mjs` through `process.execPath`. |
+| **`phase freeze` / `--frozen`** | Explicit command / opt-in flag | Writes committed `docs/freeze.json` hashing requirements, all V-M files and optional `docs/decisions/<Phase>.md`; `lint/ci --frozen` warns on missing freeze or drift. `--force` refreezes after review; drift is a discipline check, not an immutable ledger. |
 | **Independent evidence flags** | `lint/ci --require-independent [--implementer-family <f>]` | Opt-in warnings for missing verifier provenance (`verifierModel`/`verifierFamily`/`verdict=pass`) and same-family verification; provenance is recorded metadata, not cryptographic proof. |
 | **`setup guard stats`** | Local read of `.mygrace/audit.log` | Guard-side edit coverage/bypass/gate-clear counts; no telemetry, cannot prove every commit ran a gate. Pilot protocol in `docs/guard-pilot.md`. |
 | **`setup ci install`** | Explicit command | Writes a marker-managed `.github/workflows/mygrace.yml` that downloads the pinned release tarball and runs trust-free `mygrace ci` from the Node bundle. Tests stay in your CI; `ci --tests` is never auto-enabled. Refuses unmanaged workflow unless `--force` (backup kept). |

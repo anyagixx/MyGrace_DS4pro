@@ -36,6 +36,7 @@
   </contract>
 
   <notes>
+    <note-0>v4.12.0: phase freeze writes docs/freeze.json (sha256 of requirements + all V-M files + optional decisions file); --force refreezes; lint/ci --frozen check drift.</note-0>
     <note-5>Scaffolds follow variant A: source/test paths must already exist; no code is generated. They validate XML and indexes before atomic writes.</note-5>
     <note-4>Lifecycle commands change only STATUS; contracts, scenarios, commands and phase steps are untouched and both indexes are validated before/after the atomic rewrite.</note-4>
     <note-1>Index-first is enforced by design: commands read docs/*.xml indexes, not arbitrary files.</note-1>

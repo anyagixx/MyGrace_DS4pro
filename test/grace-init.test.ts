@@ -485,6 +485,57 @@ describe("setup init", () => {
     });
   }, 60_000);
 
+  test("phase freeze records acceptance hashes and lint/ci --frozen detect drift", () => {
+    withTempDir((project) => {
+      mkdirSync(join(project, "src"), { recursive: true });
+      mkdirSync(join(project, "test"), { recursive: true });
+      writeFileSync(join(project, "src", "app.js"), "export const x = 1;\n");
+      writeFileSync(join(project, "test", "app.test.js"), 'test("x", () => {});\n');
+      expect(runInit(project, ["--from-code", "--name", "Freeze"]).status).toBe(0);
+      const run = (args: string[]): { status: number; output: string } => {
+        try {
+          const stdout = execFileSync(process.execPath, ["run", CLI, ...args], { encoding: "utf-8", env: { ...process.env }, stdio: ["ignore", "pipe", "pipe"] });
+          return { status: 0, output: stdout };
+        } catch (error) {
+          const details = error as { status?: number; stdout?: string; stderr?: string };
+          return { status: details.status ?? 1, output: `${details.stdout ?? ""}${details.stderr ?? ""}` };
+        }
+      };
+      const frozen = run(["phase", "freeze", "Phase-1", "--path", project]);
+      expect(frozen.status).toBe(0);
+      expect(frozen.output).toContain("Frozen acceptance artifacts for Phase-1");
+      expect(frozen.output).toContain("requirements:");
+      expect(frozen.output).toContain("verification:");
+      const record = JSON.parse(readFileSync(join(project, "docs", "freeze.json"), "utf-8")) as { phase: string; requirementsSha256: string; verificationSha256: string };
+      expect(record.phase).toBe("Phase-1");
+      expect(record.requirementsSha256).toMatch(/^[0-9a-f]{64}$/);
+      expect(record.verificationSha256).toMatch(/^[0-9a-f]{64}$/);
+      // Idempotent while artifacts are unchanged.
+      expect(run(["phase", "freeze", "Phase-1", "--path", project]).status).toBe(0);
+      expect(run(["lint", "--path", project, "--strict", "--frozen"]).status).toBe(0);
+      // Requirements drift fails --frozen under strict lint and ci.
+      const reqPath = join(project, "docs", "requirements.xml");
+      writeFileSync(reqPath, readFileSync(reqPath, "utf-8") + "\n<!-- drift -->\n");
+      const drifted = run(["lint", "--path", project, "--strict", "--frozen"]);
+      expect(drifted.status).toBe(1);
+      expect(drifted.output).toContain("FREEZE_DRIFT");
+      const ciDrift = run(["ci", "--path", project, "--frozen"]);
+      expect(ciDrift.status).toBe(1);
+      expect(ciDrift.output).toContain("FREEZE_DRIFT");
+      // Plain lint/ci (without --frozen) are unchanged.
+      expect(run(["lint", "--path", project, "--strict"]).status).toBe(0);
+      // Refreeze only with --force; then drift is gone.
+      expect(run(["phase", "freeze", "Phase-1", "--path", project]).status).toBe(1);
+      expect(run(["phase", "freeze", "Phase-1", "--path", project, "--force"]).status).toBe(0);
+      expect(run(["lint", "--path", project, "--strict", "--frozen"]).status).toBe(0);
+      // Missing freeze is a --frozen warning (fails strict).
+      rmSync(join(project, "docs", "freeze.json"));
+      const missing = run(["lint", "--path", project, "--strict", "--frozen"]);
+      expect(missing.status).toBe(1);
+      expect(missing.output).toContain("FREEZE_MISSING");
+    });
+  }, 60_000);
+
   test("--from-code fails cleanly when no source files are present", () => {
     withTempDir((project) => {
       const result = runInit(project, ["--from-code", "--name", "Empty"]);

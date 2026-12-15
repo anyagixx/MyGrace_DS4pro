@@ -37,6 +37,10 @@ Bun ≥1.3.8 is primary. Node.js 22.6+ can run the bundled `dist/grace.mjs` (CLI
 
 `mygrace setup guard stats --path .` reads local `.mygrace/audit.log`: M1 edit coverage (mapped/(mapped+warn+deny+edit bypass)), M3 bypasses, gate clears. It is guard-side evidence only, not proof every commit ran a gate. Protocol/rollback: `docs/guard-pilot.md`.
 
+## Freeze and decisions
+
+`mygrace phase freeze <Phase-N> [--force] --path .` writes `docs/freeze.json`; `mygrace lint/ci --frozen` checks drift (`FREEZE_MISSING/FREEZE_DRIFT/FREEZE_DECISIONS_DRIFT`). Decision ledger template: `docs/decisions/README.md`.
+
 ## Contract
 
 - Exit codes: `0` ok · `1` findings/failed tests/drift · `2` usage/config/trust

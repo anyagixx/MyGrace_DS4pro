@@ -45,6 +45,7 @@
   </contract>
 
   <notes>
+    <note-10>v4.12.0: --frozen checks docs/freeze.json (missing/drift/decisions drift/invalid); opt-in.</note-10>
     <note-9>v4.11.0: optional evidence attrs verifierModel/verifierFamily/verdict/head are validated; --require-independent warns VERIFIER_EVIDENCE_MISSING/PROVENANCE_MISSING/NOT_PASS/NOT_INDEPENDENT (opt-in).</note-9>
     <note-8>v4.9.3: --require-counterexamples (opt-in) warns COUNTEREXAMPLE_MISSING for every V-M with scenarios but no &lt;counterexample&gt;; default lint unchanged.</note-8>
     <note-1>Every drift class has a stable code and a negative test in test/grace-lint-strict.test.ts.</note-1>

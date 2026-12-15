@@ -29,6 +29,10 @@ Scenarios may import `../_kit.mjs` for CLI/HTTP isolation (`runCommand`, `freePo
 
 Strict mode: `mygrace lint --strict --require-counterexamples` (or `mygrace ci --require-counterexamples`) warns `COUNTEREXAMPLE_MISSING` when a V-M with scenarios has no `<counterexample>`; default behavior is unchanged. Add a counterexample or do not use the flag.
 
+## Freeze and decision list (v4.12.0)
+
+Before closing a phase, record acceptance decisions in `docs/decisions/<Phase-N>.md` (template: `docs/decisions/README.md`), then run `mygrace phase freeze <Phase-N> --path .`. This writes committed `docs/freeze.json` (sha256 of requirements, all V-M files, and the decisions file when present). `mygrace lint/ci --frozen` warns `FREEZE_MISSING`/`FREEZE_DRIFT`/`FREEZE_DECISIONS_DRIFT`; refreeze only after review with `--force`. The freeze is a discipline check against accidental drift, not an immutable ledger.
+
 ## Independent evidence (v4.11.0)
 
 `<evidence>` accepts optional `verifierModel`, `verifierFamily`, `verdict` (`pass|fail|partial`) and `head` (7-40 hex commit). `mygrace lint/ci --require-independent --implementer-family <family>` (or `MYGRACE_IMPLEMENTER_FAMILY`) warns on missing evidence/provenance, non-pass verdict, or a verifier from the same family. Provenance is metadata you record honestly; it is not cryptographic proof or a substitute for a real independent review.

@@ -43,7 +43,8 @@
 // END_CHANGE_SUMMARY
 
 import { defineCommand } from "citty";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   findProjectRoot,
@@ -913,10 +914,135 @@ export const moduleLifecycleCommand = defineCommand({
   },
 });
 
+// ─── Acceptance freeze (Wave 19, v4.12.0) ──────────────────────────────
+
+const FREEZE_FILE = join("docs", "freeze.json");
+
+function sha256File(path: string): string | null {
+  if (!existsSync(path)) return null;
+  return createHash("sha256").update(readFileSync(path)).digest("hex");
+}
+
+/** Hash requirements + verification entities (sorted) and optional decisions list. */
+export function computeFreezeHashes(root: string): {
+  requirementsSha256: string | null;
+  verificationSha256: string | null;
+  verificationFiles: number;
+  decisionsSha256: string | null;
+} {
+  const requirements = sha256File(join(root, "docs", "requirements.xml"));
+  const verificationDir = join(root, "docs", "verification");
+  const files = existsSync(verificationDir)
+    ? readdirSync(verificationDir).filter((name) => /^V-M-.*\.xml$/u.test(name)).sort()
+    : [];
+  const hash = createHash("sha256");
+  for (const file of files) {
+    hash.update(file);
+    hash.update("\0");
+    hash.update(readFileSync(join(verificationDir, file)));
+    hash.update("\0");
+  }
+  return {
+    requirementsSha256: requirements,
+    verificationSha256: files.length === 0 ? null : hash.digest("hex"),
+    verificationFiles: files.length,
+    decisionsSha256: null,
+  };
+}
+
+export interface FreezeResult {
+  code: number;
+  lines: string[];
+}
+
+/** Write/check the phase acceptance freeze record (docs/freeze.json, committed). */
+export function freezePhase(root: string, phaseId: string, options: { force?: boolean } = {}): FreezeResult {
+  const id = assertEntityId("phase", phaseId);
+  const phasePath = join(root, "docs", "plans", `${id}.xml`);
+  if (!existsSync(phasePath)) {
+    return { code: 2, lines: [`Phase file not found: docs/plans/${id}.xml`] };
+  }
+  const hashes = computeFreezeHashes(root);
+  const decisionsPath = join(root, "docs", "decisions", `${id}.md`);
+  const decisionsSha256 = sha256File(decisionsPath);
+  const record = {
+    version: 1,
+    phase: id,
+    frozenAt: new Date().toISOString(),
+    requirementsSha256: hashes.requirementsSha256,
+    verificationSha256: hashes.verificationSha256,
+    verificationFiles: hashes.verificationFiles,
+    decisionsSha256,
+  };
+  const file = join(root, FREEZE_FILE);
+  if (existsSync(file)) {
+    let existing: { requirementsSha256?: string | null; verificationSha256?: string | null; decisionsSha256?: string | null; phase?: string } | null = null;
+    try {
+      existing = JSON.parse(readFileSync(file, "utf-8")) as {
+        requirementsSha256?: string | null;
+        verificationSha256?: string | null;
+        decisionsSha256?: string | null;
+        phase?: string;
+      };
+    } catch {
+      existing = null;
+    }
+    if (existing !== null) {
+      const same =
+        existing.phase === record.phase &&
+        existing.requirementsSha256 === record.requirementsSha256 &&
+        existing.verificationSha256 === record.verificationSha256 &&
+        existing.decisionsSha256 === record.decisionsSha256;
+      if (same) return { code: 0, lines: [`Acceptance artifacts already frozen for ${id} (docs/freeze.json).`] };
+      if (options.force !== true) {
+        return {
+          code: 1,
+          lines: [
+            `docs/freeze.json already exists for ${existing.phase ?? "another phase"} and acceptance artifacts changed.`,
+            "Review the changes; re-run with --force to refreeze (record the reason in docs/decisions/).",
+          ],
+        };
+      }
+    }
+  }
+  mkdirSync(join(root, "docs"), { recursive: true });
+  writeFileSync(file, JSON.stringify(record, null, 2) + "\n");
+  return {
+    code: 0,
+    lines: [
+      `Frozen acceptance artifacts for ${id}:`,
+      `  requirements: ${record.requirementsSha256 ?? "(missing)"}`,
+      `  verification: ${record.verificationSha256 ?? "(missing)"} (${record.verificationFiles} file(s))`,
+      `  decisions: ${record.decisionsSha256 ?? "not recorded (docs/decisions/" + id + ".md absent)"}`,
+      `  record: docs/freeze.json`,
+    ],
+  };
+}
+
+export const phaseFreezeCommand = defineCommand({
+  meta: {
+    name: "freeze",
+    description:
+      "Freeze acceptance artifacts (requirements + verification files, optional docs/decisions/<Phase>.md) into committed docs/freeze.json; use --force to refreeze after review. Check drift with lint/ci --frozen.",
+  },
+  args: {
+    id: { type: "positional", description: "Phase ID (e.g. Phase-1)" },
+    path: { type: "string", default: ".", description: "Project root" },
+    force: { type: "boolean", default: false, description: "Refreeze even if acceptance artifacts changed" },
+  },
+  run: ({ args }) => {
+    const root = findProjectRoot(String(args.path ?? "."));
+    const result = freezePhase(root, typeof args.id === "string" ? args.id : "", { force: args.force === true });
+    for (const line of result.lines) console.log(line);
+    if (result.code !== 0) process.exit(result.code);
+  },
+});
+
 export const phaseLifecycleCommand = defineCommand({
   meta: { name: "phase", description: "Phase lifecycle: new/open/close across phase + plan index" },
   subCommands: {
     new: phaseNewCommand() as never,
+    freeze: phaseFreezeCommand as never,
     open: defineCommand({
       meta: { name: "open", description: "Set a phase to STATUS=wip" },
       args: {

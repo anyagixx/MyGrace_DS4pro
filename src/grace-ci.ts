@@ -40,7 +40,7 @@ import type { MyGraceConfig } from "./grace-config";
 import { EXIT, MyGraceError, TrustError, UsageError, createEnvelope, exitCodeForFindings, finding, printJson } from "./grace-errors";
 import type { ExitCode, Finding } from "./grace-errors";
 import { listEntityFiles, readFileOrNull, readIndexFileSafe, tryFindProjectRoot } from "./grace-common";
-import { collectLintIssues, lintCounterexampleRequirement, lintIndependentEvidence } from "./grace-lint";
+import { collectLintIssues, lintCounterexampleRequirement, lintFreezeDrift, lintIndependentEvidence } from "./grace-lint";
 import { runLintProviders } from "./grace-lint-providers";
 import { loadGraphIndex } from "./grace-shard";
 import { buildStatusSnapshot, statusFindings } from "./grace-status";
@@ -267,6 +267,8 @@ export interface CiOptions {
   requireIndependent?: boolean;
   /** Implementer model family compared against verifierFamily for --require-independent. */
   implementerFamily?: string;
+  /** Check acceptance artifacts against docs/freeze.json (opt-in). */
+  frozen?: boolean;
 }
 
 export interface CiResult {
@@ -292,6 +294,7 @@ export function runCiGate(root: string, options: CiOptions = {}): CiResult {
   if (options.requireIndependent === true) {
     findings.push(...lintIndependentEvidence(root, { implementerFamily: options.implementerFamily ?? process.env.MYGRACE_IMPLEMENTER_FAMILY ?? "" }));
   }
+  if (options.frozen === true) findings.push(...lintFreezeDrift(root));
 
   if (config.lintProviders.length > 0) {
     const providerReport = runLintProviders(root, config, {
@@ -430,6 +433,11 @@ export const ciCommand = defineCommand({
       type: "string",
       description: "Implementer model family for --require-independent comparison (or MYGRACE_IMPLEMENTER_FAMILY)",
     },
+    frozen: {
+      type: "boolean",
+      default: false,
+      description: "Check acceptance artifacts against committed docs/freeze.json (opt-in)",
+    },
   },
   run: async ({ args }) => {
     const root = tryFindProjectRoot(args.path);
@@ -448,6 +456,7 @@ export const ciCommand = defineCommand({
       requireCounterexamples: args.requireCounterexamples === true,
       requireIndependent: args.requireIndependent === true,
       ...(typeof args.implementerFamily === "string" ? { implementerFamily: args.implementerFamily } : {}),
+      frozen: args.frozen === true,
     });
 
     if (format === "json") {

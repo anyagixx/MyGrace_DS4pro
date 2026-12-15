@@ -9,6 +9,33 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.12.0] — 2026-12-15
+
+Wave 19: acceptance freeze and decisions ledger.
+
+### Added
+
+- **`mygrace phase freeze <Phase-N> [--force] --path .`** writes committed
+  `docs/freeze.json` with sha256 of `docs/requirements.xml`, all sorted
+  `docs/verification/V-M-*.xml`, and optional `docs/decisions/<Phase-N>.md`;
+  idempotent when unchanged; refuses to overwrite a different freeze without
+  `--force` (review + refreeze); missing phase file exits 2.
+- **`mygrace lint/ci --frozen`** (opt-in) checks the record:
+  `FREEZE_MISSING`, `FREEZE_DRIFT` (requirements or verification changed),
+  `FREEZE_DECISIONS_DRIFT`, `FREEZE_INVALID`; default lint/ci unchanged.
+- **Decisions ledger** template and rules in `docs/decisions/README.md`.
+- Test covers freeze, idempotence, drift, `--force`, missing record, and that
+  plain lint stays unchanged; suite **816 tests / 42 files**.
+- README/MATURITY/architecture/skills/M-MODULE/M-LINT/M-CI/V-M-MODULE/V-M-LINT/
+  ROADMAP/CHANGELOG updated.
+
+### Notes
+
+- The freeze is a drift-discipline check, not an immutable ledger: `--force`
+  deliberately refreezes after review. Cross-review ledger and second-family
+  reporting remain in Wave 19; the manual booted-session guard pilot remains
+  queued for Wave 18.
+
 ## [4.11.0] — 2026-12-15
 
 Wave 19 start: independent verifier evidence.

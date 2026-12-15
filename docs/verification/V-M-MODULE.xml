@@ -12,6 +12,7 @@
   </module-checks>
 
   <scenarios>
+    <scenario-9 kind="success">phase freeze records acceptance hashes, is idempotent, requires --force after drift, and lint/ci --frozen report missing freeze and drift while plain lint stays unchanged.</scenario-9>
     <scenario-1 kind="success">Module/phase/verification commands read indexes and return filtered results.</scenario-1>
     <scenario-2 kind="failure">Traversal ids are rejected with USAGE; malformed indexes raise XML_INVALID without a stack.</scenario-2>
     <scenario-3 kind="success">Lifecycle open/close updates STATUS in entity + indexes atomically and is idempotent.</scenario-3>
