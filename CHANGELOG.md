@@ -9,6 +9,35 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.10.0] — 2026-12-15
+
+Wave 18 starts: managed git guardrails for any agent/editor.
+
+### Added
+
+- **`mygrace setup hooks install|remove|status`**:
+  - `install` writes marker-managed `.git/hooks/pre-commit` and `pre-push`
+    (resolved via `git rev-parse --git-path hooks`, works in worktrees):
+    - `pre-commit` runs `mygrace ci` (trust-free lint + coverage);
+    - `pre-push` runs `mygrace ci` then trust-gated `mygrace verify --all`;
+    - refuses existing unmanaged hooks unless `--force`, keeping a
+      `.mygrace-backup` copy;
+    - hooks never record trust; review commands with `mygrace trust`.
+  - `status` reports installed/missing/unmanaged per hook;
+  - `remove` deletes only managed hooks, leaving unmanaged user hooks untouched;
+  - non-git path exits 2.
+- Tests cover install/status/idempotence/remove, unmanaged refusal + forced
+  backup, unmanaged-hook preservation, executable bit and non-git exit 2;
+  suite **811 tests / 42 files**.
+- README/quickstart/MATURITY/architecture/skills/M-INSTALL/V-M-INSTALL/ROADMAP/
+  CHANGELOG document the hook lifecycle and trust limits.
+
+### Notes
+
+- The `packages/mygrace-guard` DSH plugin remains a Phase 0 spike (not shipped
+  in this release); live guard pilot, CI workflow generator and M1–M4 metrics
+  are the next Wave 18 steps.
+
 ## [4.9.3] — 2026-12-15
 
 Wave 17 close-out: strict counterexample mode, click verify-kit evaluation and a

@@ -1,15 +1,15 @@
 # MyGRACE Roadmap — from audit findings to a professional agent engineering harness
 
-> Status: **v4.9.3 shipped 2026-12-15** — onboarding hardened (Python auto-detect, test mapping, adoption report), Node runtime + `--node` install, maturity tiers/doctor, adoption kit/support/maintainer policy, and an author-run evaluation on `pallets/click` plus a third-party tokenizer measurement. CLI 18 commands / 21 MCP tools / 15 skills. Phase-5 stays wip for external adoption; remaining gaps are external evaluators/users, a second security reviewer and a second maintainer. Baseline: v1.0.1 as audited on 2026-11-22
+> Status: **v4.10.0 shipped 2026-12-15** — onboarding hardened (Python auto-detect, test mapping, adoption report), Node runtime + `--node` install, maturity tiers/doctor, adoption kit/support/maintainer policy, and an author-run evaluation on `pallets/click` plus a third-party tokenizer measurement. CLI 18 commands / 21 MCP tools / 15 skills. Phase-5 stays wip for external adoption; remaining gaps are external evaluators/users, a second security reviewer and a second maintainer. Baseline: v1.0.1 as audited on 2026-11-22
 > (see `analysis/00-EXECUTIVE-ASSESSMENT.md` and appendices 01–04).
 > Target: a tool that AI coding agents can use with confidence on software of **any complexity** —
 > from a 3-module script to a 500-module monorepo, on repos you do not fully trust.
-> **v4.9.3 shipped evidence:** `bun run release:check` green (typecheck 0,
+> **v4.10.0 shipped evidence:** `bun run release:check` green (typecheck 0,
 > **803 tests / 42 files**, coverage 94.32% functions / 88.75% lines, demo lint,
 > doc-truth gates, pack-smoke, diagram IR freshness, capsule validation),
 > `mygrace ci --path .` PASS on this repository (**33 modules / 5 phases /
 > 33 verifications / 45 declared test files**), and `bun run publish:dry` proves
-> the publish artifact (80 files, 722 KB, 18 commands, Node bundles included). MCP hardening is covered
+> the publish artifact (80 files, 726 KB, 18 commands, Node bundles included). MCP hardening is covered
 > by security regression tests; `validate:docs --all` passes across README,
 > AGENTS, SECURITY, architecture, skills, templates, rules and extensions.
 > Surface: **18 CLI commands · 21 MCP tools · 15 skills** (v2.0 breaking consolidation; migration guides in `docs/migrations/v2.0.md` and `docs/migrations/v4.0.md`; quickstart keeps the daily path to `next` + `ci`). Committed deterministic diagram IRs for
@@ -353,6 +353,12 @@ not code changes to the core.
 - ✅ v4.9.2: trust-gated `<check-2>` runner wiring proven end-to-end (verify refuses without trust, runs after `writeTrustRecord`, evidence written); `trace` reports readiness counts (blind spots/substitutes/counterexamples); PLAYBOOK documents the review/trust cycle and the command-vs-script hash limit.
 - ✅ v4.9.3: `--require-counterexamples` (opt-in lint/ci); V-M packing ≤20 test-file lines fixes 55-test click draft (56 lines); external verify-kit + CLI scenario evaluated on `pallets/click` (runner PASS, evidence summary, lint 0/0, ci PASS); case study updated.
 - **Wave 17 closed.** Next: Wave 18 — live DSH guard pilot, hooks/CI, M1–M4 metrics, strict-default decision.
+
+### Wave 18 — Adoption guard (in progress)
+
+- ✅ v4.10.0: `mygrace setup hooks install|remove|status` — managed git hooks: pre-commit runs `mygrace ci` (trust-free lint+coverage); pre-push runs `mygrace ci` + trust-gated `mygrace verify --all`; refuses unmanaged hooks unless `--force` (backup kept); unmanaged hooks are left untouched by remove; works in git worktrees; hooks never record trust. Covered by 2 tests in `test/grace-install.test.ts`.
+- ✅ Phase 0 (ADR-17): zero-dep `packages/mygrace-guard` spike + 8 node:test cases; temp-profile install/`--dump-config` composition verified; live hook run still unproven.
+- Next for Wave 18: live DSH guard pilot (edit/commit/push gating in a booted profile), `setup install --guard` or documented bundle install, `setup ci install` workflow generator, local M1–M4 metrics, 2-week pilot + strict-default decision; then Wave 19 (independent evidence/freeze).
 
 ## 6. Release gates checklist (copy into every release PR)
 

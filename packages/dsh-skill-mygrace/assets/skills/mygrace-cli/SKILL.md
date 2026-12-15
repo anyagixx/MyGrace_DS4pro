@@ -21,6 +21,10 @@ but explicit paths are required for correctness across multiple projects.
 
 Bun ≥1.3.8 is primary. Node.js 22.6+ can run the bundled `dist/grace.mjs` (CLI) and `dist/grace-mcp.mjs` (MCP); the release tarball includes both. `bun run node:check` builds and smokes them. `mygrace setup install --node` writes a Node MCP row; `bin` still points at the Bun/TS source.
 
+## Git guardrails (optional)
+
+`mygrace setup hooks install|remove|status --path .`: managed `pre-commit` runs `mygrace ci` (trust-free lint+coverage); `pre-push` runs `mygrace ci` + trust-gated `mygrace verify --all`. Unmanaged hooks are refused unless `--force` (backup kept) and never modified by `remove`; hooks never record trust. Works for any agent/editor in a git worktree.
+
 ## Contract
 
 - Exit codes: `0` ok · `1` findings/failed tests/drift · `2` usage/config/trust

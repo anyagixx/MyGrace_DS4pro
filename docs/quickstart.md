@@ -49,6 +49,7 @@ mygrace verify --module M-CORE --path /tmp/my-project
 
 ```bash
 mygrace setup init --path .          # additive; creates docs/ if missing
+mygrace setup hooks install --path . # optional: pre-commit ci + pre-push trust-gated verify
 # design the module map with the mygrace-plan skill, then:
 mygrace lint --strict --path .
 mygrace next --path .

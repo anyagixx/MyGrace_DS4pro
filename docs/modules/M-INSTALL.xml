@@ -1,6 +1,6 @@
 <!-- Module contract for M-INSTALL. Target 30-80 lines (sizeBudgets.module); keep it a contract, not an implementation log. -->
 <M-INSTALL NAME="DeepSeek Harness installer" TYPE="INTEGRATION" STATUS="done">
-  <purpose>Install/uninstall MyGRACE into DeepSeek Harness with validated, atomic config edits and honest exit codes (ADR-7); since v1.3 the `--panel` component is a LIVE status card, not a placeholder (W4.1).</purpose>
+  <purpose>Install/uninstall MyGRACE into DeepSeek Harness with validated, atomic config edits and honest exit codes (ADR-7); since v1.3 the `--panel` component is a LIVE status card, not a placeholder (W4.1). Since v4.10.0 also installs/removes managed git hooks (`setup hooks`).</purpose>
   <path>src/grace-install.ts</path>
   <depends>M-ERRORS</depends>
   <verification-ref>V-M-INSTALL</verification-ref>

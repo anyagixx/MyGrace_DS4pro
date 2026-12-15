@@ -26,9 +26,13 @@ import {
   launcherPath,
   launcherScript,
   listBackupFiles,
+  gitHooksDir,
+  hooksStatus,
+  installGitHooks,
   mcpPatchRow,
   mcpServerEntryPath,
   nodeMcpServerEntryPath,
+  removeGitHooks,
   panelPatchRow,
   parsePatchContent,
   patchHasRow,
@@ -156,6 +160,58 @@ describe("mcpPatchRow", () => {
     const row = panelPatchRow() as any;
     expect(row.insert[0].id).toBe(PANEL_ENTRY_ID);
     expect(row.insert[0].name).toBe("mygrace-status-panel");
+  });
+});
+
+describe("git hooks (setup hooks)", () => {
+  test("install, status, idempotence and remove in a git worktree", () => {
+    const root = tempDir("mygrace-hooks-");
+    const init = spawnSync("git", ["init", "-q", root], { encoding: "utf-8" });
+    expect(init.status).toBe(0);
+    const dir = gitHooksDir(root);
+    expect(dir).not.toBeNull();
+    const installed = installGitHooks(root);
+    expect(installed.code).toBe(0);
+    const preCommit = join(dir!, "pre-commit");
+    const prePush = join(dir!, "pre-push");
+    expect(existsSync(preCommit)).toBe(true);
+    expect(existsSync(prePush)).toBe(true);
+    expect(readFileSync(preCommit, "utf-8")).toContain("mygrace:hooks");
+    expect(readFileSync(preCommit, "utf-8")).toContain("ci --path");
+    expect(readFileSync(prePush, "utf-8")).toContain("verify --all --path");
+    expect(statSync(preCommit).mode & 0o111).not.toBe(0);
+    const status = hooksStatus(root);
+    expect(status.code).toBe(0);
+    expect(status.lines.join("\n")).toContain("pre-commit: installed (managed)");
+    expect(installGitHooks(root).code).toBe(0); // idempotent refresh
+    const removed = removeGitHooks(root);
+    expect(removed.code).toBe(0);
+    expect(existsSync(preCommit)).toBe(false);
+    expect(existsSync(prePush)).toBe(false);
+  });
+
+  test("refuses unmanaged hooks unless forced; unmanaged hooks survive remove; non-git is exit 2", () => {
+    const root = tempDir("mygrace-hooks-unmanaged-");
+    expect(spawnSync("git", ["init", "-q", root], { encoding: "utf-8" }).status).toBe(0);
+    const dir = gitHooksDir(root)!;
+    mkdirSync(dir, { recursive: true });
+    const preCommit = join(dir, "pre-commit");
+    writeFileSync(preCommit, "#!/bin/sh\necho custom\n");
+    const refused = installGitHooks(root);
+    expect(refused.code).toBe(1);
+    expect(readFileSync(preCommit, "utf-8")).toContain("echo custom");
+    const forced = installGitHooks(root, { force: true });
+    expect(forced.code).toBe(0);
+    expect(existsSync(`${preCommit}.mygrace-backup`)).toBe(true);
+    expect(readFileSync(preCommit, "utf-8")).toContain("mygrace:hooks");
+    // Recreate an unmanaged hook and confirm remove leaves it alone.
+    writeFileSync(preCommit, "#!/bin/sh\necho custom\n");
+    const removed = removeGitHooks(root);
+    expect(removed.code).toBe(0);
+    expect(readFileSync(preCommit, "utf-8")).toContain("echo custom");
+    const nonGit = tempDir("mygrace-hooks-nongit-");
+    expect(installGitHooks(nonGit).code).toBe(2);
+    expect(hooksStatus(nonGit).code).toBe(2);
   });
 });
 

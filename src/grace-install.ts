@@ -80,6 +80,7 @@ import {
   renameSync,
   rmSync,
   statSync,
+  unlinkSync,
   writeFileSync,
   constants as fsConstants,
 } from "node:fs";
@@ -1456,6 +1457,164 @@ export function runInstall(options: InstallOptions): InstallResult {
 }
 
 // ─── Command ────────────────────────────────────────────────────────────
+
+// ─── Git hooks (Wave 18, v4.10.0) ──────────────────────────────────────
+
+const HOOK_BEGIN = "# >>> mygrace:hooks (managed by `mygrace setup hooks`; do not edit) >>>";
+const HOOK_END = "# <<< mygrace:hooks <<<";
+const MANAGED_HOOKS = ["pre-commit", "pre-push"] as const;
+
+/** Absolute command that runs this CLI from a git hook (runtime + entry). */
+export function hookCliCommand(): string {
+  const entry = process.argv[1] === undefined ? "" : resolve(process.argv[1]);
+  const runtime = process.execPath;
+  if (entry === "") return "mygrace";
+  const args = entry.endsWith(".ts") ? [runtime, "run", entry] : [runtime, entry];
+  return args.map(shellQuote).join(" ");
+}
+
+/** Resolve the repository hooks directory; null when root is not a git worktree. */
+export function gitHooksDir(root: string): string | null {
+  const result = spawnSync("git", ["-C", root, "rev-parse", "--git-path", "hooks"], { encoding: "utf-8" });
+  if (result.status !== 0) return null;
+  const value = result.stdout.trim();
+  return value === "" ? null : resolve(root, value);
+}
+
+function hookScript(name: (typeof MANAGED_HOOKS)[number]): string {
+  const cli = hookCliCommand();
+  const commands =
+    name === "pre-commit"
+      ? [`${cli} ci --path "$ROOT"`]
+      : [`${cli} ci --path "$ROOT"`, `${cli} verify --all --path "$ROOT"`];
+  return [
+    "#!/bin/sh",
+    HOOK_BEGIN,
+    "# pre-commit: lint + coverage (trust-free); pre-push: ci + trust-gated verify --all.",
+    "set -e",
+    'ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"',
+    ...commands,
+    HOOK_END,
+    "",
+  ].join("\n");
+}
+
+export interface HooksResult {
+  code: number;
+  lines: string[];
+}
+
+/** Status of managed hooks in the current repository. */
+export function hooksStatus(root: string): HooksResult {
+  const dir = gitHooksDir(root);
+  if (dir === null) {
+    return { code: 2, lines: [`Not a git repository: ${root} — git hooks need a git worktree.`] };
+  }
+  const lines = [`Hooks directory: ${dir}`];
+  for (const name of MANAGED_HOOKS) {
+    const file = join(dir, name);
+    if (!existsSync(file)) lines.push(`  ${name}: missing`);
+    else {
+      const content = readFileSync(file, "utf-8");
+      lines.push(`  ${name}: ${content.includes(HOOK_BEGIN) ? "installed (managed)" : "unmanaged (existing user hook)"}`);
+    }
+  }
+  return { code: 0, lines };
+}
+
+/** Install/refresh the managed pre-commit and pre-push hooks. Refuses unmanaged hooks unless force. */
+export function installGitHooks(root: string, options: { force?: boolean } = {}): HooksResult {
+  const dir = gitHooksDir(root);
+  if (dir === null) {
+    return { code: 2, lines: [`Not a git repository: ${root} — git hooks need a git worktree.`] };
+  }
+  const force = options.force === true;
+  const plans: Array<{ name: string; file: string; existing: string | null; unmanaged: boolean }> = [];
+  for (const name of MANAGED_HOOKS) {
+    const file = join(dir, name);
+    const existing = existsSync(file) ? readFileSync(file, "utf-8") : null;
+    const unmanaged = existing !== null && !existing.includes(HOOK_BEGIN);
+    if (unmanaged && !force) {
+      return {
+        code: 1,
+        lines: [
+          `Refusing to overwrite existing unmanaged hook: ${file}`,
+          "Review it and re-run with --force to replace it (a .mygrace-backup copy is kept).",
+        ],
+      };
+    }
+    plans.push({ name, file, existing, unmanaged });
+  }
+  const lines: string[] = [];
+  for (const plan of plans) {
+    mkdirSync(dir, { recursive: true });
+    if (plan.unmanaged && plan.existing !== null) {
+      const backup = `${plan.file}.mygrace-backup`;
+      copyFileSync(plan.file, backup);
+      lines.push(`backed up existing hook → ${backup}`);
+    }
+    writeFileSync(plan.file, hookScript(plan.name as (typeof MANAGED_HOOKS)[number]));
+    try {
+      chmodSync(plan.file, 0o755);
+    } catch {
+      // executable bit is best-effort; git still runs hooks via sh if executable on POSIX
+    }
+    lines.push(`${plan.existing === null ? "installed" : "updated"} ${plan.name} → ${plan.file}`);
+  }
+  lines.push("Hooks run `mygrace ci` (pre-commit) and `mygrace ci` + trust-gated `mygrace verify --all` (pre-push).");
+  lines.push("Review the commands with `mygrace trust`; hooks never record trust themselves.");
+  return { code: 0, lines };
+}
+
+/** Remove managed hooks; unmanaged user hooks are left untouched. */
+export function removeGitHooks(root: string): HooksResult {
+  const dir = gitHooksDir(root);
+  if (dir === null) {
+    return { code: 2, lines: [`Not a git repository: ${root} — git hooks need a git worktree.`] };
+  }
+  const lines: string[] = [];
+  for (const name of MANAGED_HOOKS) {
+    const file = join(dir, name);
+    if (!existsSync(file)) {
+      lines.push(`${name}: already absent`);
+      continue;
+    }
+    const content = readFileSync(file, "utf-8");
+    if (!content.includes(HOOK_BEGIN)) {
+      lines.push(`${name}: left untouched (unmanaged user hook)`);
+      continue;
+    }
+    unlinkSync(file);
+    lines.push(`removed ${name}`);
+  }
+  return { code: 0, lines };
+}
+
+export const hooksCommand = defineCommand({
+  meta: {
+    name: "hooks",
+    description:
+      "Install/remove/status managed git hooks: pre-commit runs `mygrace ci`; pre-push runs `mygrace ci` + trust-gated `mygrace verify --all`. Never records trust; works in any git worktree.",
+  },
+  args: {
+    action: { type: "positional", default: "status", description: "install | remove | status" },
+    path: { type: "string", default: ".", description: "Git repository / project root" },
+    force: { type: "boolean", default: false, description: "Replace existing unmanaged hooks (keeps a .mygrace-backup copy)" },
+  },
+  run: async ({ args }) => {
+    const action = String(args.action ?? "status");
+    const root = resolve(String(args.path ?? "."));
+    let result: HooksResult;
+    if (action === "install") result = installGitHooks(root, { force: args.force === true });
+    else if (action === "remove") result = removeGitHooks(root);
+    else if (action === "status") result = hooksStatus(root);
+    else {
+      throw new UsageError(`Unknown hooks action "${action}".`, { hint: "Use `mygrace setup hooks install|remove|status`." });
+    }
+    for (const line of result.lines) console.log(line);
+    if (result.code !== 0) process.exit(result.code);
+  },
+});
 
 export const installDshCommand = defineCommand({
   meta: {
