@@ -15,6 +15,7 @@
     <scenario-4 kind="success">The generated config carries the documented defaults and the requested language/testRunner.</scenario-4>
     <scenario-5 kind="success">--from-code drafts modules, matching tests and Phase-1 from a source tree; lint --strict passes, docs/adoption-report.md lists missing-test suggestions, --max-modules merges groups instead of dropping them, and a second run refuses to overwrite. For Python projects it detects pytest + package sourceDirs and maps tests/test_*.py.</scenario-5>
     <scenario-6 kind="failure">--from-code with no source files exits 2 with an actionable usage error.</scenario-6>
+    <scenario-7 kind="success">Test discovery excludes __init__.py/conftest.py, matches nested parent dirs and maps all tests for a single-module draft; 35+ test files are packed so V stays within 60 lines.</scenario-7>
   </scenarios>
 
   <required-log-markers>
@@ -24,6 +25,7 @@
   <notes>
     <note-1>Release-level end-to-end coverage (packaged CLI, setup init, lint) lives in scripts/pack-smoke.ts (gate G1), not in this module verification.</note-1>
     <note-2>The .gitignore step protects the local trust record from ADR-1 (never commit .mygrace/).</note-2>
+    <note-4>v4.8.0 real-repo fixes (test discovery, single-module mapping, packed V test block) are covered by test/grace-init.test.ts; validated on pallets/click (docs/case-studies/pallets-click.md, author-run).</note-4>
     <note-3>v4.1.0 from-code onboarding is covered by test/grace-init.test.ts; it writes docs only and refuses to overwrite existing modules without --force. v4.6.0 Python auto-detection is covered by the PyAdopt fixture (pytest + mypkg sourceDirs).</note-3>
   </notes>
 </V-M-INIT>

@@ -9,6 +9,18 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.8.1] — 2026-12-15
+
+Documentation sync for the v4.8.0 from-code fixes.
+
+### Changed
+
+- `M-INIT` / `V-M-INIT` now document the v4.8.0 behavior found by the
+  `pallets/click` evaluation: `__init__.py`/`conftest.py` exclusion, nested
+  parent-dir and single-module test mapping, and packed `<test-files>` blocks
+  that keep V files within the 20–60 line budget.
+- No code, CLI, trust or MCP changes; suite remains **803 tests / 42 files**.
+
 ## [4.8.0] — 2026-12-15
 
 Real-world onboarding evaluation + real tokenizer measurement.
