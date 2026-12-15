@@ -140,6 +140,37 @@ describe("setup init", () => {
     });
   }, 60_000);
 
+  test("--from-code auto-detects a Python project (pytest + package sourceDirs)", () => {
+    withTempDir((project) => {
+      mkdirSync(join(project, "mypkg"), { recursive: true });
+      mkdirSync(join(project, "tests"), { recursive: true });
+      writeFileSync(join(project, "pyproject.toml"), "[project]\nname = \"mypkg\"\n");
+      writeFileSync(join(project, "mypkg", "__init__.py"), "");
+      writeFileSync(join(project, "mypkg", "calc.py"), "def add(a, b):\n    return a + b\n");
+      writeFileSync(join(project, "tests", "test_calc.py"), "def test_add():\n    assert True\n");
+      const result = runInit(project, ["--from-code", "--name", "PyAdopt"]);
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain("Detected: python / pytest");
+      const config = JSON.parse(readFileSync(join(project, CONFIG_FILENAME), "utf-8")) as typeof DEFAULT_CONFIG;
+      expect(config.language).toBe("python");
+      expect(config.testRunner).toBe("pytest");
+      expect(config.sourceDirs).toEqual(["mypkg"]);
+      const graph = readFileSync(join(project, "docs", "graph-index.xml"), "utf-8");
+      expect(graph).toContain('PATH="mypkg"');
+      const verification = readFileSync(join(project, "docs", "verification", "V-M-001.xml"), "utf-8");
+      expect(verification).toContain("tests/test_calc.py");
+      expect(verification).toContain("pytest tests/test_calc.py");
+      const report = readFileSync(join(project, "docs", "adoption-report.md"), "utf-8");
+      expect(report).toContain("matched test files: **1**");
+      const lint = execFileSync(process.execPath, ["run", CLI, "lint", "--path", project, "--strict"], {
+        encoding: "utf-8",
+        env: { ...process.env },
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      expect(lint).toContain("All checks passed");
+    });
+  }, 60_000);
+
   test("--from-code fails cleanly when no source files are present", () => {
     withTempDir((project) => {
       const result = runInit(project, ["--from-code", "--name", "Empty"]);

@@ -30,7 +30,7 @@
 // END_CHANGE_SUMMARY
 
 import { defineCommand } from "citty";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { CONFIG_FILENAME, cloneDefault, serializeConfig, tryLoadConfig } from "./grace-config";
 import type { MyGraceConfig } from "./grace-config";
@@ -370,6 +370,45 @@ function writeAdoptionReport(root: string, projectName: string, groups: readonly
   writeFileSync(join(root, "docs", "adoption-report.md"), content);
 }
 
+interface DetectedProjectDefaults {
+  language: string;
+  runtime: string;
+  testRunner: string;
+  sourceDirs?: string[];
+}
+
+/**
+ * Infer obvious project defaults for `--from-code` so an existing Python
+ * repository does not get a TypeScript/Bun draft. Conservative by design:
+ * only Python is auto-detected; every value can be overridden by explicit flags.
+ */
+function detectFromCodeDefaults(root: string): DetectedProjectDefaults | null {
+  const pythonMarkers = ["pyproject.toml", "setup.py", "setup.cfg", "requirements.txt", "Pipfile"];
+  const isPython = pythonMarkers.some((marker) => existsSync(join(root, marker)));
+  if (!isPython) return null;
+  const dirs = new Set<string>();
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    if (entry.name.endsWith(".egg-info") || entry.name === "tests" || entry.name === "test") continue;
+    if (existsSync(join(root, entry.name, "__init__.py"))) dirs.add(entry.name);
+  }
+  if (dirs.size === 0) {
+    for (const candidate of ["src", "lib", "app", "apps", "packages"]) {
+      if (existsSync(join(root, candidate))) dirs.add(candidate);
+    }
+  }
+  const rootHasPython = readdirSync(root, { withFileTypes: true }).some(
+    (entry) => entry.isFile() && entry.name.endsWith(".py") && !entry.name.startsWith("test_")
+  );
+  if (dirs.size === 0 && rootHasPython) dirs.add(".");
+  return {
+    language: "python",
+    runtime: "python",
+    testRunner: "pytest",
+    ...(dirs.size === 0 ? {} : { sourceDirs: [...dirs].sort() }),
+  };
+}
+
 function writeFromCode(root: string, projectName: string, maxModules: number, force: boolean): void {
   const configResult = tryLoadConfig(root);
   const config = configResult.ok ? configResult.result.config : cloneDefault();
@@ -434,10 +473,10 @@ export const initDshCommand = defineCommand({
     name: { type: "string", description: "Project name (default: directory name)" },
     keywords: { type: "string", description: "Comma-separated project keywords" },
     annotation: { type: "string", description: "One-line project annotation" },
-    language: { type: "string", default: "typescript", description: "Primary language" },
-    runtime: { type: "string", default: "bun", description: "Runtime" },
+    language: { type: "string", description: "Primary language (default: typescript; --from-code auto-detects Python)" },
+    runtime: { type: "string", description: "Runtime (default: bun; --from-code auto-detects Python)" },
     framework: { type: "string", default: "", description: "Framework (optional)" },
-    testRunner: { type: "string", default: "bun test", description: "Test runner" },
+    testRunner: { type: "string", description: "Test runner (default: bun test; --from-code auto-detects pytest for Python)" },
     force: { type: "boolean", default: false, description: "Overwrite existing files" },
     fromCode: { type: "boolean", default: false, description: "Draft docs modules/verification/phase from the existing source tree (setup init --from-code)" },
     maxModules: { type: "string", default: "40", description: "Maximum drafted modules for --from-code (1-60)" },
@@ -445,8 +484,11 @@ export const initDshCommand = defineCommand({
   run: async ({ args }) => {
     const root = resolve(args.path);
     const name = typeof args.name === "string" && args.name !== "" ? args.name : basename(root);
-    const language = typeof args.language === "string" && args.language !== "" ? args.language : "typescript";
-    const testRunner = typeof args.testRunner === "string" && args.testRunner !== "" ? args.testRunner : "bun test";
+    const detected = args.fromCode === true ? detectFromCodeDefaults(root) : null;
+    const language = typeof args.language === "string" && args.language !== "" ? args.language : detected?.language ?? "typescript";
+    const runtime = typeof args.runtime === "string" && args.runtime !== "" ? args.runtime : detected?.runtime ?? "bun";
+    const testRunner = typeof args.testRunner === "string" && args.testRunner !== "" ? args.testRunner : detected?.testRunner ?? "bun test";
+    const sourceDirs = detected?.sourceDirs;
     const framework = typeof args.framework === "string" ? args.framework : "";
     const vars: Record<string, string> = {
       PROJECT_NAME: name,
@@ -454,7 +496,7 @@ export const initDshCommand = defineCommand({
       ANNOTATION: typeof args.annotation === "string" && args.annotation !== "" ? args.annotation : "MyGRACE project",
       LANGUAGE: language,
       LANGUAGE_VERSION: "latest",
-      RUNTIME: typeof args.runtime === "string" ? args.runtime : "bun",
+      RUNTIME: runtime,
       RUNTIME_VERSION: "latest",
       FRAMEWORK: framework === "" ? "none" : framework,
       FRAMEWORK_VERSION: framework === "" ? "" : "latest",
@@ -466,6 +508,7 @@ export const initDshCommand = defineCommand({
     console.log("MyGRACE init-dsh");
     console.log(`Project: ${name}`);
     console.log(`Root:    ${root}`);
+    if (detected !== null) console.log(`Detected: ${detected.language} / ${detected.testRunner}${sourceDirs === undefined ? "" : ` / sourceDirs=${sourceDirs.join(",")}`}`);
     console.log();
 
     if (!existsSync(templatesDir())) {
@@ -511,6 +554,7 @@ export const initDshCommand = defineCommand({
         configFile,
         serializeConfig({
           ...cloneDefault(),
+          ...(sourceDirs === undefined ? {} : { sourceDirs }),
           language,
           testRunner,
         })

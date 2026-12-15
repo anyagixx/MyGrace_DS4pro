@@ -9,6 +9,38 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.6.0] — 2026-12-15
+
+Python onboarding: `setup init --from-code` now understands a Python repository
+without flags.
+
+### Added
+
+- **Conservative project detection for `--from-code`:** presence of
+  `pyproject.toml`, `setup.py`, `setup.cfg`, `requirements.txt` or `Pipfile`
+  selects `language=python`, `runtime=python`, `testRunner=pytest`, and derives
+  `sourceDirs` from package directories (`*/__init__.py`), `src`/`lib`/`app`/
+  `apps`/`packages`, or root `.py` files (`.`).
+- Generated verification entries use `pytest <matched test files>`; tests under
+  `tests/test_<stem>.py` map to the package module by stem.
+- Explicit `--language`, `--runtime` and `--test-runner` still override
+  detection; non-Python repositories keep the TypeScript/Bun defaults.
+- README, quickstart, `mygrace-init` skill, M-INIT/V-M-INIT, architecture and
+  adoption guide document the Python path and the Go/Rust caveat (their test
+  runners take packages, not files).
+
+### Changed
+
+- Suite: **800 tests / 42 files**; new PyAdopt fixture asserts config
+  (`python`/`pytest`/`sourceDirs=["mypkg"]`), graph path, pytest check command,
+  report mapping and `lint --strict`.
+- No trust/CLI/MCP changes.
+
+### Compatibility
+
+- Additive; `--from-code` remains docs-only and overwrite-safe. Projects that
+  pass flags explicitly are unaffected.
+
 ## [4.5.0] — 2026-12-15
 
 Node-runtime integration for DeepSeek Harness.

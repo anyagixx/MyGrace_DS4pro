@@ -1,11 +1,11 @@
 # MyGRACE Roadmap — from audit findings to a professional agent engineering harness
 
-> Status: **v4.5.0 shipped 2026-12-15** — onboarding: `setup init --from-code` drafts modules/verification/Phase-1 from a source tree (lint-clean, docs only, no overwrite without --force). CLI 18 commands / 21 MCP tools / 15 skills. Phase-5 stays wip for external adoption; remaining P1 follow-ups (Node runtime/standalone binary, surface simplification, external case studies, bus factor) are tracked in Wave 16. Quality/token gains remain unproven. Baseline: v1.0.1 as audited on 2026-11-22
+> Status: **v4.6.0 shipped 2026-12-15** — onboarding: `setup init --from-code` drafts modules/verification/Phase-1 from a source tree (lint-clean, docs only, no overwrite without --force). CLI 18 commands / 21 MCP tools / 15 skills. Phase-5 stays wip for external adoption; remaining P1 follow-ups (Node runtime/standalone binary, surface simplification, external case studies, bus factor) are tracked in Wave 16. Quality/token gains remain unproven. Baseline: v1.0.1 as audited on 2026-11-22
 > (see `analysis/00-EXECUTIVE-ASSESSMENT.md` and appendices 01–04).
 > Target: a tool that AI coding agents can use with confidence on software of **any complexity** —
 > from a 3-module script to a 500-module monorepo, on repos you do not fully trust.
-> **v4.5.0 shipped evidence:** `bun run release:check` green (typecheck 0,
-> **799 tests / 42 files**, coverage 94.32% functions / 88.75% lines, demo lint,
+> **v4.6.0 shipped evidence:** `bun run release:check` green (typecheck 0,
+> **800 tests / 42 files**, coverage 94.32% functions / 88.75% lines, demo lint,
 > doc-truth gates, pack-smoke, diagram IR freshness, capsule validation),
 > `mygrace ci --path .` PASS on this repository (**33 modules / 5 phases /
 > 33 verifications / 45 declared test files**), and `bun run publish:dry` proves
@@ -333,7 +333,7 @@ not code changes to the core.
 
 ### Wave 16 — Adoption and product follow-ups (in progress)
 
-- ✅ v4.1.0–v4.3.0: `setup init --from-code` — draft modules/tests/Phase-1 plus `docs/adoption-report.md`; adjacent directories are merged when `--max-modules` is reached (no source dropped); lint-clean, refuses overwrite without `--force`.
+- ✅ v4.1.0–v4.6.0: `setup init --from-code` — draft modules/tests/Phase-1 plus `docs/adoption-report.md`; adjacent directories are merged when `--max-modules` is reached (no source dropped); Python auto-detects pytest + package sourceDirs; lint-clean, refuses overwrite without `--force`.
 - ✅ v4.4.0: Node 22.6+ single-file bundles (`dist/grace.mjs`, `dist/grace-mcp.mjs`) built in CI/release and smoked under Node 26; release tarball includes them. v4.5.0: `setup install --node` writes a Node MCP row (`node dist/grace-mcp.mjs`). Bun remains the primary runtime.
 - Standalone compiled binaries (Bun `--compile`) remain a later option.
 - Remaining onboarding: richer heuristics for large repos and missing-test suggestions.

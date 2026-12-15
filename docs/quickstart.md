@@ -24,7 +24,8 @@ mygrace setup init --path /tmp/my-project --name MyProject
 # existing codebase: draft modules, matching tests and Phase-1
 mygrace setup init --from-code --path /tmp/my-project --name MyProject
 # writes docs/adoption-report.md with matched tests and missing-test suggestions;
-# --max-modules merges adjacent directories instead of dropping source groups
+# --max-modules merges adjacent directories instead of dropping source groups;
+# Python projects auto-detect pytest + package sourceDirs (flags override)
 
 # 2. describe requirements + technology, then use the mygrace-plan and
 #    mygrace-verification skills to design modules/phases/verification
