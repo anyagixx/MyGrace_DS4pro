@@ -38,6 +38,7 @@
   </contract>
 
   <notes>
+    <note-2>v4.10.2: setup ci writes marker-managed .github/workflows/mygrace.yml that downloads the pinned release tarball and runs `dist/grace.mjs ci` (Node 26, trust-free); refuses unmanaged workflow without --force (backup kept); remove only touches managed workflow.</note-2>
     <note-1>v4.10.1: setup guard install/remove/status drives `dsh plugin add/remove` with the shipped packages/mygrace-guard (now in files); no hand-written profile edits, guard mode is advisory by default; install pilot in a temp DSH_HOME composed the mygrace-guard row.</note-1>
     <note-1>Writes only under $DSH_HOME; no network access.</note-1>
     <note-2>Backups are timestamped and never overwritten; uninstall restores the managed block byte-for-byte.</note-2>

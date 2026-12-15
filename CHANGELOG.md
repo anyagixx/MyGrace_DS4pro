@@ -9,6 +9,34 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.10.2] — 2026-12-15
+
+Wave 18: GitHub Actions gate generator.
+
+### Added
+
+- **`mygrace setup ci install|remove|status --path .`**:
+  - writes a marker-managed `.github/workflows/mygrace.yml` that pins
+    `MYGRACE_VERSION` to the CLI version, downloads the release tarball, and
+    runs `node /tmp/mygrace/package/dist/grace.mjs ci --path "$GITHUB_WORKSPACE"`
+    on Node 26 — trust-free lint/status/coverage, no `ci --tests` auto-enable;
+  - refuses an existing unmanaged workflow unless `--force` (keeps a
+    `.mygrace-backup` copy);
+  - `remove` deletes only the managed workflow; unmanaged files are untouched;
+  - `status` reports missing/installed/unmanaged.
+- Test covers install/status/unmanaged refusal/forced backup/preserve on remove;
+  suite **813 tests / 42 files**.
+- README/quickstart/MATURITY/architecture/skills/M-INSTALL/V-M-INSTALL/ROADMAP/
+  CHANGELOG updated.
+
+### Notes
+
+- CI runs only the trust-free gate; project tests remain in the repository's
+  existing CI. Enabling `ci --tests` in CI is a deliberate security decision
+  (trust/allowCommands), not automatic.
+- Remaining Wave 18: live DSH hook verification, M1–M4 metrics, 2-week pilot and
+  strict-default decision.
+
 ## [4.10.1] — 2026-12-15
 
 Guard bundle delivery (Wave 18).

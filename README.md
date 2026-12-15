@@ -13,7 +13,7 @@ It is a CLI (`mygrace`, 18 commands) plus an agent methodology (15 skills) and
 an MCP server (21 tools). It does not generate code, call a model, or send telemetry — it
 enforces traceability and context discipline for the agent you already use.
 
-Current version: `4.10.1` (trust hardening + docs truth; see [`docs/migrations/v4.0.md`](docs/migrations/v4.0.md))
+Current version: `4.10.2` (trust hardening + docs truth; see [`docs/migrations/v4.0.md`](docs/migrations/v4.0.md))
 
 > Distribution is **GitHub Releases + source**: there is no npm publication
 > (decision 2026-11-25). `@osovv` is a third-party scope (the project's starting
@@ -171,6 +171,11 @@ bun run src/grace.ts setup hooks remove --path .
 bun run src/grace.ts setup guard install --profile web
 bun run src/grace.ts setup guard status --profile web
 bun run src/grace.ts setup guard remove --profile web
+
+# optional GitHub Actions gate: trust-free `mygrace ci` from the release Node bundle
+bun run src/grace.ts setup ci install --path .
+bun run src/grace.ts setup ci status --path .
+bun run src/grace.ts setup ci remove --path .
 ```
 
 The installer writes a launcher at `$DSH_HOME/mygrace/bin/mygrace`, records
@@ -652,7 +657,7 @@ index entry.
 
 ```bash
 bun run typecheck               # tsc --noEmit (strict)
-bun test                        # unit/integration tests (812 tests / 42 files); use test:scoped for test/ only
+bun test                        # unit/integration tests (813 tests / 42 files); use test:scoped for test/ only
 bun run test:demo               # demo-store integration tests
 bun run lint:demo               # lint the checked-in demo (must be 0/0)
 bun run validate:marketplace    # packaging/skills/version truth gate

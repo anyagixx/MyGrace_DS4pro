@@ -69,6 +69,7 @@
 // END_CHANGE_SUMMARY
 
 import { defineCommand } from "citty";
+import pkg from "../package.json" with { type: "json" };
 import {
   chmodSync,
   copyFileSync,
@@ -1736,6 +1737,129 @@ export const guardCommand = defineCommand({
     else if (action === "status") result = guardStatus({ profile });
     else {
       throw new UsageError(`Unknown guard action "${action}".`, { hint: "Use `mygrace setup guard install|remove|status`." });
+    }
+    for (const line of result.lines) console.log(line);
+    if (result.code !== 0) process.exit(result.code);
+  },
+});
+
+// ─── GitHub Actions gate generator (Wave 18, v4.10.2) ──────────────────
+
+const CI_WORKFLOW_PATH = ".github/workflows/mygrace.yml";
+const CI_BEGIN = "# >>> mygrace:ci (managed by `mygrace setup ci`; do not edit) >>>";
+const CI_END = "# <<< mygrace:ci <<<";
+
+function ciWorkflowContent(version: string): string {
+  return [
+    CI_BEGIN,
+    "# Runs the trust-free MyGRACE gate (strict lint + status + coverage) from the",
+    "# node bundle in the release tarball. Tests remain the project's own CI job;",
+    "# `ci --tests` needs an explicit trust/allowCommands decision (SECURITY.md).",
+    "name: mygrace",
+    "on:",
+    "  pull_request:",
+    "  push:",
+    "    branches: [main]",
+    "permissions:",
+    "  contents: read",
+    "jobs:",
+    "  mygrace:",
+    "    name: mygrace ci",
+    "    runs-on: ubuntu-latest",
+    "    steps:",
+    "      - uses: actions/checkout@v4",
+    "      - uses: actions/setup-node@v4",
+    "        with:",
+    '          node-version: "26"',
+    "      - name: Install MyGRACE release and run ci",
+    "        env:",
+    `          MYGRACE_VERSION: "${version}"`,
+    "        run: |",
+    "          set -euo pipefail",
+    '          curl -fsSL -o /tmp/mygrace.tgz "https://github.com/anyagixx/MyGrace_DS4pro/releases/download/v${MYGRACE_VERSION}/mygrace-cli-${MYGRACE_VERSION}.tgz"',
+    "          mkdir -p /tmp/mygrace",
+    "          tar -xzf /tmp/mygrace.tgz -C /tmp/mygrace",
+    '          node /tmp/mygrace/package/dist/grace.mjs ci --path "$GITHUB_WORKSPACE"',
+    CI_END,
+    "",
+  ].join("\n");
+}
+
+export interface CiInstallResult {
+  code: number;
+  lines: string[];
+}
+
+/** Status of the managed GitHub Actions MyGRACE workflow. */
+export function ciWorkflowStatus(root: string): CiInstallResult {
+  const file = join(root, CI_WORKFLOW_PATH);
+  if (!existsSync(file)) return { code: 0, lines: [`${CI_WORKFLOW_PATH}: missing`] };
+  const content = readFileSync(file, "utf-8");
+  return {
+    code: 0,
+    lines: [`${CI_WORKFLOW_PATH}: ${content.includes(CI_BEGIN) ? "installed (managed)" : "unmanaged (existing workflow)"}`],
+  };
+}
+
+/** Install/refresh `.github/workflows/mygrace.yml`; never overwrites an unmanaged file without force. */
+export function installCiWorkflow(root: string, options: { force?: boolean } = {}): CiInstallResult {
+  const file = join(root, CI_WORKFLOW_PATH);
+  const existing = existsSync(file) ? readFileSync(file, "utf-8") : null;
+  const unmanaged = existing !== null && !existing.includes(CI_BEGIN);
+  if (unmanaged && options.force !== true) {
+    return {
+      code: 1,
+      lines: [
+        `Refusing to overwrite existing unmanaged workflow: ${file}`,
+        "Review it and re-run with --force to replace it (a .mygrace-backup copy is kept).",
+      ],
+    };
+  }
+  mkdirSync(dirname(file), { recursive: true });
+  if (unmanaged && existing !== null) {
+    copyFileSync(file, `${file}.mygrace-backup`);
+  }
+  writeFileSync(file, ciWorkflowContent(pkg.version));
+  return {
+    code: 0,
+    lines: [
+      `${existing === null ? "installed" : "updated"} ${CI_WORKFLOW_PATH} (MyGRACE v${pkg.version})`,
+      "The workflow runs only the trust-free `mygrace ci` gate from the release Node bundle.",
+      "Project tests stay in your existing CI; enable branch protection for the `mygrace ci` check.",
+    ],
+  };
+}
+
+/** Remove the managed workflow; unmanaged workflows are left untouched. */
+export function removeCiWorkflow(root: string): CiInstallResult {
+  const file = join(root, CI_WORKFLOW_PATH);
+  if (!existsSync(file)) return { code: 0, lines: [`${CI_WORKFLOW_PATH}: already absent`] };
+  const content = readFileSync(file, "utf-8");
+  if (!content.includes(CI_BEGIN)) return { code: 0, lines: [`${CI_WORKFLOW_PATH}: left untouched (unmanaged workflow)`] };
+  unlinkSync(file);
+  return { code: 0, lines: [`removed ${CI_WORKFLOW_PATH}`] };
+}
+
+export const ciInstallCommand = defineCommand({
+  meta: {
+    name: "ci",
+    description:
+      "Install/remove/status the managed GitHub Actions MyGRACE gate (.github/workflows/mygrace.yml): trust-free `ci` from the release Node bundle; never overwrites unmanaged workflows without --force; never records trust.",
+  },
+  args: {
+    action: { type: "positional", default: "status", description: "install | remove | status" },
+    path: { type: "string", default: ".", description: "Project root" },
+    force: { type: "boolean", default: false, description: "Replace an existing unmanaged workflow (keeps a .mygrace-backup copy)" },
+  },
+  run: async ({ args }) => {
+    const action = String(args.action ?? "status");
+    const root = resolve(String(args.path ?? "."));
+    let result: CiInstallResult;
+    if (action === "install") result = installCiWorkflow(root, { force: args.force === true });
+    else if (action === "remove") result = removeCiWorkflow(root);
+    else if (action === "status") result = ciWorkflowStatus(root);
+    else {
+      throw new UsageError(`Unknown ci action "${action}".`, { hint: "Use `mygrace setup ci install|remove|status`." });
     }
     for (const line of result.lines) console.log(line);
     if (result.code !== 0) process.exit(result.code);

@@ -29,6 +29,10 @@ Bun ≥1.3.8 is primary. Node.js 22.6+ can run the bundled `dist/grace.mjs` (CLI
 
 `mygrace setup guard install|status|remove --profile web` links/removes the shipped `packages/mygrace-guard` bundle via `dsh plugin add/remove` (no hand-edited profile). Guard is workflow enforcement, not a sandbox: advisory by default; strict is opt-in in the profile row; it never records trust. Confirm the row with `dsh --profile web --dump-config`.
 
+## CI gate generator (optional, Wave 18)
+
+`mygrace setup ci install|remove|status --path .` writes/removes a marker-managed `.github/workflows/mygrace.yml` that downloads the pinned release tarball and runs trust-free `mygrace ci` from the Node bundle on Node 26. It never enables `ci --tests`; project tests stay in your own CI. Unmanaged workflows are refused unless `--force` (backup kept).
+
 ## Contract
 
 - Exit codes: `0` ok · `1` findings/failed tests/drift · `2` usage/config/trust

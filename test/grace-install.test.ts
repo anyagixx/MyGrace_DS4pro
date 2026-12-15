@@ -26,6 +26,7 @@ import {
   launcherPath,
   launcherScript,
   listBackupFiles,
+  ciWorkflowStatus,
   gitHooksDir,
   guardInstall,
   guardPackageDir,
@@ -33,9 +34,11 @@ import {
   guardStatus,
   hooksStatus,
   installGitHooks,
+  installCiWorkflow,
   mcpPatchRow,
   mcpServerEntryPath,
   nodeMcpServerEntryPath,
+  removeCiWorkflow,
   removeGitHooks,
   panelPatchRow,
   parsePatchContent,
@@ -200,6 +203,37 @@ describe("guard bundle delivery (setup guard)", () => {
     const removed = guardRemove({ home, profile, dshBin: fakeBin });
     expect(removed.code).toBe(0);
     expect(readFileSync(join(home, "args.txt"), "utf-8")).toContain("remove");
+  });
+});
+
+describe("CI workflow generator (setup ci)", () => {
+  test("installs a managed workflow, reports status, refuses unmanaged unless forced, and removes only managed", () => {
+    const root = tempDir("mygrace-ci-");
+    expect(ciWorkflowStatus(root).lines.join("\n")).toContain("missing");
+    const installed = installCiWorkflow(root);
+    expect(installed.code).toBe(0);
+    const file = join(root, ".github", "workflows", "mygrace.yml");
+    const content = readFileSync(file, "utf-8");
+    expect(content).toContain("mygrace:ci");
+    expect(content).toContain("dist/grace.mjs ci --path");
+    expect(content).toContain("MYGRACE_VERSION:");
+    expect(readFileSync(join("package.json"), "utf-8")).toBeDefined();
+    expect(ciWorkflowStatus(root).lines.join("\n")).toContain("installed (managed)");
+    // Unmanaged workflow: refuse, keep content, force creates backup.
+    writeFileSync(file, "name: custom\non: push\n");
+    const refused = installCiWorkflow(root);
+    expect(refused.code).toBe(1);
+    expect(readFileSync(file, "utf-8")).toContain("name: custom");
+    const forced = installCiWorkflow(root, { force: true });
+    expect(forced.code).toBe(0);
+    expect(existsSync(`${file}.mygrace-backup`)).toBe(true);
+    // Unmanaged workflow survives remove.
+    writeFileSync(file, "name: custom\non: push\n");
+    expect(removeCiWorkflow(root).code).toBe(0);
+    expect(readFileSync(file, "utf-8")).toContain("name: custom");
+    expect(installCiWorkflow(root, { force: true }).code).toBe(0);
+    expect(removeCiWorkflow(root).code).toBe(0);
+    expect(existsSync(file)).toBe(false);
   });
 });
 
