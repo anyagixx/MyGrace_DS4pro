@@ -49,7 +49,7 @@ import {
   authorizeCommands,
   hasCheckCommand,
   parseOutputFormat,
-  parseTestFiles,
+  parseTestFileEntries,
   resolveModuleIds,
   runModuleTests,
   validateTestFileEntry,
@@ -65,7 +65,9 @@ export interface CoverageReport {
   verificationFiles: number;
   testFilesDeclared: number;
   testFilesMissing: string[];
+  testFilesPlanned: string[];
   modulesWithoutTestFiles: string[];
+  modulesWithPlannedTests: string[];
   modulesWithoutDeclaredCommand: string[];
 }
 
@@ -87,7 +89,9 @@ export function collectCoverage(root: string, config: MyGraceConfig): { report: 
     verificationFiles: 0,
     testFilesDeclared: 0,
     testFilesMissing: [],
+    testFilesPlanned: [],
     modulesWithoutTestFiles: [],
+    modulesWithPlannedTests: [],
     modulesWithoutDeclaredCommand: [],
   };
 
@@ -142,19 +146,32 @@ export function collectCoverage(root: string, config: MyGraceConfig): { report: 
       );
     }
 
-    const testFiles = parseTestFiles(verificationContent);
-    if (testFiles.length === 0) {
+    const testFileEntries = parseTestFileEntries(verificationContent);
+    const verificationStatus = (/STATUS="([^"]*)"/u.exec(verificationContent)?.[1] ?? "").trim().toLowerCase();
+    const isPending = verificationStatus === "pending" || verificationStatus === "wip";
+    if (testFileEntries.length === 0) {
       report.modulesWithoutTestFiles.push(entry.tag);
-      findings.push(
-        finding("error", "VERIFICATION_WITHOUT_TEST_FILES", `${reference} declares no <test-files> entries.`, {
-          file: `docs/verification/${reference}.xml`,
-          hint: "List the test files that prove this module, then run `mygrace trust` again.",
-        })
-      );
+      if (isPending) {
+        findings.push(
+          finding("info", "TEST_FILES_PLANNED", `${reference} declares no <test-files> yet (STATUS=${verificationStatus}).`, {
+            file: `docs/verification/${reference}.xml`,
+            hint: "Add <test-files><file>…</file></test-files> before marking this verification done.",
+          })
+        );
+      } else {
+        findings.push(
+          finding("error", "VERIFICATION_WITHOUT_TEST_FILES", `${reference} declares no <test-files> entries.`, {
+            file: `docs/verification/${reference}.xml`,
+            hint: "List the test files that prove this module, then run `mygrace trust` again.",
+          })
+        );
+      }
       continue;
     }
 
-    for (const testFile of testFiles) {
+    const seenMissing = new Set<string>();
+    for (const testFileEntry of testFileEntries) {
+      const testFile = testFileEntry.path;
       let safeEntry: string;
       try {
         safeEntry = validateTestFileEntry(testFile);
@@ -169,7 +186,22 @@ export function collectCoverage(root: string, config: MyGraceConfig): { report: 
         continue;
       }
       report.testFilesDeclared += 1;
+      if (testFileEntry.planned) {
+        if (!report.testFilesPlanned.includes(safeEntry)) report.testFilesPlanned.push(safeEntry);
+        if (!report.modulesWithPlannedTests.includes(entry.tag)) report.modulesWithPlannedTests.push(entry.tag);
+        if (!existsSync(join(root, safeEntry))) {
+          findings.push(
+            finding("info", "TEST_FILE_PLANNED", `${entry.tag} plans test file "${safeEntry}" (planned="true"); it does not exist yet.`, {
+              file: `docs/verification/${reference}.xml`,
+              hint: "Implement it and remove planned=\"true\" before verification.",
+            })
+          );
+        }
+        continue;
+      }
       if (!existsSync(join(root, safeEntry))) {
+        if (seenMissing.has(safeEntry)) continue;
+        seenMissing.add(safeEntry);
         report.testFilesMissing.push(safeEntry);
         findings.push(
           finding("error", "TEST_FILE_MISSING", `${entry.tag} declares test file "${safeEntry}" but it does not exist.`, {
@@ -376,8 +408,9 @@ function formatTextReport(result: CiResult): string {
 
   const coverage = result.coverage;
   lines.push(
-    `Coverage:         ${coverage.withVerification}/${coverage.modules} modules verified, ` +
-      `${coverage.testFilesDeclared} test files declared, ${coverage.testFilesMissing.length} missing`
+    `Coverage:         ${coverage.withVerification}/${coverage.modules} modules covered ` +
+      `(verification declared${result.tests === undefined ? "; checks not executed" : ""}), ` +
+      `${coverage.testFilesDeclared} test files declared, ${coverage.testFilesPlanned.length} planned, ${coverage.testFilesMissing.length} missing`
   );
 
   if (result.tests !== undefined) {
@@ -388,13 +421,25 @@ function formatTextReport(result: CiResult): string {
       lines.push(`Tests:            ${tests.modules} module(s), ${tests.passed} passed, ${tests.failed.length} failed`);
       if (tests.failureReport !== undefined) lines.push(`Failure report:   ${tests.failureReport}`);
     }
+  } else {
+    lines.push("Tests:            not run (pass --tests to execute trust-gated checks)");
   }
   lines.push("");
 
   const details = formatFindings(result.findings);
   if (details.length > 0) lines.push(...details);
 
-  lines.push(result.exitCode === EXIT.OK ? "✓ CI PASS — the project is consistent and verified." : "✗ CI FAIL — see findings above.");
+  if (result.exitCode === EXIT.OK) {
+    const testsExecuted = result.tests !== undefined && result.tests.authorized;
+    const suffix = coverage.modules === 0
+      ? "no modules or verification checks yet."
+      : testsExecuted
+        ? "verification checks executed."
+        : "verification checks not executed.";
+    lines.push(`✓ CI PASS — the project is consistent; ${suffix}`);
+  } else {
+    lines.push("✗ CI FAIL — see findings above.");
+  }
   return `${lines.join("\n")}\n`;
 }
 

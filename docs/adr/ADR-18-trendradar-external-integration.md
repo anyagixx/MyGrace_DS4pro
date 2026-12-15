@@ -99,8 +99,9 @@ unsupported stdio versions are never spawned.
 
 ## Tests and real-install smoke
 
-- CI: `test/grace-radar.test.ts` (13 tests) uses fake stdio and Streamable HTTP
-  MCP servers; policy/detection tests run cross-platform. No real TrendRadar in
+- CI: `test/grace-radar.test.ts` (14 tests) uses fake stdio and Streamable HTTP
+  MCP servers plus CLI E2E; `test/grace-mcp-runtime.test.ts` covers `mygrace_radar`
+  schema/argv. Policy/detection tests run cross-platform. No real TrendRadar in
   CI, no network.
 - **Real smoke (2026-12-16, `/tmp/trendradar`, GPL-3.0 checkout, `uv sync`,
   TrendRadar 6.12.0 / MCP 4.2.0, stdio via `.venv/bin/python`):**
@@ -113,6 +114,10 @@ unsupported stdio versions are never spawned.
   - `... radar latest --limit 2 --format json` → exit 1 with
     `RADAR_TOOL_ERROR`: the checkout has only 2025-12-21..27 demo data, so there
     is no current batch; recorded honestly, not a hidden failure.
+  - Re-runnable script: `MYGRACE_TRENDRADAR_ROOT=/tmp/trendradar bun run
+    test:integrations:trendradar` (status + range required; news/latest reported
+    honestly). Passed on 2026-12-16: `connected=true app=6.12.0 mcp=4.2.0
+    supported=true`, `range: success=true`, `news-by-date: success=true items=2`.
 - Not exercised in Phase 1: live network reads (`live_web_search`,
   `read_article`), notifications, crawling, sync, remote storage, config
   inspection, HTTP against a real Docker TrendRadar (fake HTTP server covers the

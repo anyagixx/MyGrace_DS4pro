@@ -97,6 +97,8 @@ interface DraftGroup {
   path: string;
   files: string[];
   tests: string[];
+  /** Simple inferred dependencies (module ids) from relative imports; empty when unknown. */
+  depends: string;
 }
 
 function escapeXml(value: string): string {
@@ -114,6 +116,16 @@ function isTestFile(relativePath: string): boolean {
     || /_test\.(?:go|py|rs|rb|php|java)$/u.test(base)
     || /^test_.*\.py$/u.test(base)
     || /(?:^|\/)(?:tests?|__tests__)\//u.test(relativePath);
+}
+
+/** Human-friendly draft name: strips route brackets/group parens ([[...slugs]] → slugs). */
+function cleanDraftName(entryPath: string, root: string): string {
+  if (entryPath === ".") return basename(root);
+  let base = basename(entryPath).trim();
+  base = base.replace(/^\((.+)\)$/u, "$1").replace(/^\[(.+)\]$/u, "$1").replace(/^\[\[(.+)\]\]$/u, "$1");
+  base = base.replace(/^\[|\.\.\.|\]$/gu, "").replace(/^\[|\]/gu, "").trim();
+  if (base === "") base = basename(dirname(entryPath)) || "module";
+  return base;
 }
 
 function sourceFileStem(relativePath: string): string {
@@ -195,10 +207,11 @@ function buildDraftGroups(root: string, config: MyGraceConfig, maxModules: numbe
   const testFiles = scanTestFiles(root, config);
   const groups: DraftGroup[] = entries.map((entry, index) => ({
     id: `M-${String(index + 1).padStart(3, "0")}`,
-    name: entry.path === "." ? basename(root) : basename(entry.path),
+    name: cleanDraftName(entry.path, root),
     path: entry.path,
     files: entry.files,
     tests: [],
+    depends: "",
   }));
   const assignedTests = new Map<string, string[]>();
   for (const test of testFiles) {
@@ -225,7 +238,45 @@ function buildDraftGroups(root: string, config: MyGraceConfig, maxModules: numbe
     }
   }
   for (const group of groups) group.tests = assignedTests.get(group.id) ?? [];
+  inferDraftDependencies(root, groups);
   return { groups, skipped, skippedPaths };
+}
+
+/** Conservative dependency heuristic: relative JS/TS imports whose target belongs to another draft group. */
+function inferDraftDependencies(root: string, groups: DraftGroup[]): void {
+  const byFile = new Map<string, string>();
+  for (const group of groups) for (const file of group.files) byFile.set(file, group.id);
+  const targetOf = (fromFile: string, spec: string): string | undefined => {
+    const absolute = resolve(root, dirname(join(root, fromFile)), spec);
+    const rel = toPosix(relative(root, absolute)).replace(/^\.\//u, "");
+    for (const group of groups) {
+      for (const file of group.files) {
+        if (file === rel || file.startsWith(`${rel}/`) || file.replace(/\.[^./]+$/u, "") === rel) return group.id;
+      }
+    }
+    return undefined;
+  };
+  for (const group of groups) {
+    const deps = new Set<string>();
+    for (const file of group.files) {
+      if (!/\.(?:[cm]?[jt]sx?)$/u.test(file)) continue;
+      let content: string;
+      try {
+        content = readFileSync(join(root, file), "utf-8");
+      } catch {
+        continue;
+      }
+      const specs = new Set<string>();
+      for (const match of content.matchAll(/(?:from\s+|import\s*\(\s*|require\s*\(\s*)["'](\.[^"']+)["']/gu)) {
+        if (match[1] !== undefined) specs.add(match[1]);
+      }
+      for (const spec of specs) {
+        const target = targetOf(file, spec);
+        if (target !== undefined && target !== group.id) deps.add(target);
+      }
+    }
+    group.depends = [...deps].sort().join(",");
+  }
 }
 
 function draftCheckCommand(config: MyGraceConfig, tests: readonly string[]): string {
@@ -243,7 +294,7 @@ function draftModuleXml(group: DraftGroup): string {
     .replace(/\$MODULE_TYPE/g, "CORE_LOGIC")
     .replace(/\$MODULE_PURPOSE/g, purpose)
     .replace(/\$MODULE_PATH/g, escapeXml(group.path))
-    .replace(/\$MODULE_DEPENDS/g, "")
+    .replace(/\$MODULE_DEPENDS/g, escapeXml(group.depends))
     .replace(/\$VERIFICATION_REF/g, `V-${group.id}`)
     .replace(/M-XXX/g, group.id);
 }
@@ -253,7 +304,14 @@ function draftVerificationXml(group: DraftGroup, config: MyGraceConfig): string 
   // Keep the generated V-file within the default 20-60 line verification budget:
   // large test sets are packed a few <file> entries per line (valid XML, same
   // parsed list) so a real package with dozens of tests still lints clean.
-  const entries = group.tests.map((test) => `    <file>${escapeXml(test)}</file>`);
+  const plannedTest = group.tests.length === 0 ? (() => {
+    const suggestion = suggestionFor(group.files[0] ?? "");
+    return suggestion.includes("/") ? suggestion : null;
+  })() : null;
+  const entries = group.tests.length > 0
+    ? group.tests.map((test) => `    <file>${escapeXml(test)}</file>`)
+    : plannedTest === null ? [] : [`    <file planned="true">${escapeXml(plannedTest)}</file>`];
+  const effectiveTests = group.tests.length > 0 ? group.tests : plannedTest === null ? [] : [plannedTest];
   const maxFileLines = 20;
   const perLine = entries.length <= maxFileLines ? 1 : Math.ceil(entries.length / maxFileLines);
   const fileLines: string[] = [];
@@ -266,8 +324,8 @@ function draftVerificationXml(group: DraftGroup, config: MyGraceConfig): string 
     .replace(/<test-files>[\s\S]*?<\/test-files>/u, testsBlock)
     .replace(/\$MODULE_ID/g, group.id)
     .replace(/\$PRIORITY/g, "medium")
-    .replace(/\$TEST_FILE_PATH/g, escapeXml(group.tests[0] ?? ""))
-    .replace(/\$VERIFICATION_COMMAND/g, escapeXml(draftCheckCommand(config, group.tests)))
+    .replace(/\$TEST_FILE_PATH/g, escapeXml(effectiveTests[0] ?? ""))
+    .replace(/\$VERIFICATION_COMMAND/g, escapeXml(draftCheckCommand(config, effectiveTests)))
     .replace(/\$SUCCESS_SCENARIO_DESCRIPTION/g, escapeXml(`${group.name} satisfies its contract on the success path.`))
     .replace(/\$FAILURE_SCENARIO_DESCRIPTION/g, escapeXml(`${group.name} reports invalid input with a coded error.`))
     .replace(/\$MODULE_NAME/g, escapeXml(group.name))
@@ -316,7 +374,7 @@ function draftPhaseXml(groups: readonly DraftGroup[]): string {
     `    <note-4>Run mygrace next to see the first required action.</note-4>`,
     `    <note-5>Generated modules use directory-level boundaries; split or merge them as the design becomes clear.</note-5>`,
     `    <note-6>Test files are matched by stem; verify that each mapping is semantically correct.</note-6>`,
-    `    <note-7>Modules without matched tests will make mygrace ci report VERIFICATION_WITHOUT_TEST_FILES.</note-7>`,
+    `    <note-7>Modules without matched tests get a planned test placeholder (planned="true"); implement it and remove the attribute before verification.</note-7>`,
     `    <note-8>Keep phase status and plan-index status in sync with phase open/close.</note-8>`,
     `    <note-9>Review SECURITY.md before recording trust in a cloned repository.</note-9>`,
     `    <note-10>Re-run setup init --from-code --force only if you intend to discard the drafted map.</note-10>`,
@@ -411,10 +469,64 @@ interface DetectedProjectDefaults {
  * repository does not get a TypeScript/Bun draft. Conservative by design:
  * only Python is auto-detected; every value can be overridden by explicit flags.
  */
+function detectJsProjectDefaults(root: string): DetectedProjectDefaults | null {
+  const pkgPath = join(root, "package.json");
+  if (!existsSync(pkgPath)) return null;
+  let pkg: Record<string, unknown> = {};
+  try {
+    const parsed = JSON.parse(readFileSync(pkgPath, "utf-8")) as unknown;
+    if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) pkg = parsed as Record<string, unknown>;
+  } catch {
+    pkg = {};
+  }
+  const packageManagerField = typeof pkg.packageManager === "string" ? pkg.packageManager.trim().toLowerCase() : "";
+  let pm: "bun" | "pnpm" | "yarn" | "npm" = "npm";
+  if (packageManagerField.startsWith("pnpm@")) pm = "pnpm";
+  else if (packageManagerField.startsWith("yarn@")) pm = "yarn";
+  else if (packageManagerField.startsWith("bun@")) pm = "bun";
+  else if (packageManagerField.startsWith("npm@")) pm = "npm";
+  else if (existsSync(join(root, "bun.lockb")) || existsSync(join(root, "bun.lock"))) pm = "bun";
+  else if (existsSync(join(root, "pnpm-lock.yaml"))) pm = "pnpm";
+  else if (existsSync(join(root, "yarn.lock"))) pm = "yarn";
+  else if (existsSync(join(root, "package-lock.json")) || existsSync(join(root, "npm-shrinkwrap.json"))) pm = "npm";
+  const scripts = pkg.scripts !== null && typeof pkg.scripts === "object" && !Array.isArray(pkg.scripts) ? pkg.scripts as Record<string, unknown> : {};
+  const deps = {
+    ...(pkg.dependencies !== null && typeof pkg.dependencies === "object" ? pkg.dependencies as Record<string, unknown> : {}),
+    ...(pkg.devDependencies !== null && typeof pkg.devDependencies === "object" ? pkg.devDependencies as Record<string, unknown> : {}),
+  };
+  const run = (name: string): string => {
+    if (pm === "bun") return `bun run ${name}`;
+    return `${pm} ${name === "test" ? "test" : `run ${name}`}`;
+  };
+  const exec = (name: string, args: string): string => {
+    if (pm === "bun") return `bunx ${name} ${args}`;
+    if (pm === "pnpm") return `pnpm exec ${name} ${args}`;
+    if (pm === "yarn") return `yarn ${name} ${args}`;
+    return `npx ${name} ${args}`;
+  };
+  let testRunner: string;
+  if (typeof scripts.test === "string" && scripts.test.trim() !== "") testRunner = run("test");
+  else if (deps.vitest !== undefined) testRunner = exec("vitest", "run");
+  else if (deps.jest !== undefined) testRunner = exec("jest", "");
+  else if (deps.mocha !== undefined) testRunner = exec("mocha", "");
+  else if (pm === "bun") testRunner = "bun test";
+  else testRunner = run("test");
+  const dirs = ["src", "lib", "app", "apps", "packages"].filter((dir) => existsSync(join(root, dir)));
+  const hasTs = dirs.some((dir) => {
+    try { return walkFiles(join(root, dir), { exts: [".ts", ".tsx"], ignoreDirs: ["node_modules", "dist", "build"] }).length > 0; } catch { return false; }
+  }) || existsSync(join(root, "tsconfig.json"));
+  return {
+    language: hasTs ? "typescript" : "javascript",
+    runtime: "node",
+    testRunner,
+    ...(dirs.length === 0 ? {} : { sourceDirs: dirs.sort() }),
+  };
+}
+
 function detectFromCodeDefaults(root: string): DetectedProjectDefaults | null {
   const pythonMarkers = ["pyproject.toml", "setup.py", "setup.cfg", "requirements.txt", "Pipfile"];
   const isPython = pythonMarkers.some((marker) => existsSync(join(root, marker)));
-  if (!isPython) return null;
+  if (!isPython) return detectJsProjectDefaults(root);
   const dirs = new Set<string>();
   for (const entry of readdirSync(root, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
@@ -457,7 +569,7 @@ function writeFromCode(root: string, projectName: string, maxModules: number, fo
   }
   writeFileSync(join(root, "docs", "plans", "Phase-1.xml"), draftPhaseXml(groups));
   const moduleLines = groups.map((group) =>
-    `  <${group.id} NAME="${escapeXml(group.name)}" TYPE="CORE_LOGIC" STATUS="pending" PATH="${escapeXml(group.path)}" DEPENDS="" VERIFICATION_REF="V-${group.id}" />`
+    `  <${group.id} NAME="${escapeXml(group.name)}" TYPE="CORE_LOGIC" STATUS="pending" PATH="${escapeXml(group.path)}" DEPENDS="${escapeXml(group.depends)}" VERIFICATION_REF="V-${group.id}" />`
   ).join("\n");
   writeFileSync(
     graphPath,

@@ -284,7 +284,7 @@ describe("setup init", () => {
       writeFileSync(join(project, "docs", "verification", "scenarios", "checkout", "submit-ok.mjs"), "process.exit(0);\n");
       const vPath = join(project, "docs", "verification", "V-M-001.xml");
       const v = readFileSync(vPath, "utf-8")
-        .replace("</V-M-001>", '  <blind-spots>\n    <blind-spot scenario="S02" substitute="test/index.test.js">native dialog cannot be driven</blind-spot>\n  </blind-spots>\n  <counterexamples>\n    <counterexample scenario="S01" baseline="fail" evidence="counterexample-run" />\n  </counterexamples>\n</V-M-001>');
+        .replace("</V-M-001>", '  <blind-spots>\n    <blind-spot scenario="scenario-2" substitute="test/index.test.js">native dialog cannot be driven</blind-spot>\n  </blind-spots>\n  <counterexamples>\n    <counterexample scenario="scenario-1" baseline="fail" evidence="counterexample-run" />\n  </counterexamples>\n</V-M-001>');
       writeFileSync(vPath, v);
       const traceOut = execFileSync(process.execPath, ["run", CLI, "trace", "M-001", "--path", project, "--format", "json"], { encoding: "utf-8", env: { ...process.env }, stdio: ["ignore", "pipe", "pipe"] });
       const traceEnvelope = JSON.parse(traceOut) as { data: { verification: { readiness?: { blindSpots: number; blindSpotSubstitutes: number; counterexamples: number } } } };
@@ -307,7 +307,7 @@ describe("setup init", () => {
         "# Map: checkout\n\n## Sub-features\n\n### cli\n- `checkout.submit#1` — works; scenario: `docs/verification/scenarios/checkout/missing.mjs`\n\n## Not covered\n- none\n"
       );
       const vPath = join(project, "docs", "verification", "V-M-001.xml");
-      writeFileSync(vPath, readFileSync(vPath, "utf-8").replace("</V-M-001>", '  <counterexamples>\n    <counterexample scenario="S01" baseline="sometimes" evidence="run" />\n  </counterexamples>\n</V-M-001>'));
+      writeFileSync(vPath, readFileSync(vPath, "utf-8").replace("</V-M-001>", '  <counterexamples>\n    <counterexample scenario="scenario-1" baseline="sometimes" evidence="run" />\n  </counterexamples>\n</V-M-001>'));
       let status = 0;
       let output = "";
       try {
@@ -616,4 +616,46 @@ describe("setup init", () => {
       expect(result.stdout).not.toContain("add `.mygrace/`");
     });
   }, 30_000);
+
+  test("--from-code handles npm/route-bracket/planned-test/dependency heuristics without bogus bun commands", () => {
+    withTempDir((project) => {
+      mkdirSync(join(project, "src", "auth"), { recursive: true });
+      mkdirSync(join(project, "src", "cart"), { recursive: true });
+      mkdirSync(join(project, "src", "app", "[[...slugs]]"), { recursive: true });
+      mkdirSync(join(project, "src", "app", "[roomId]"), { recursive: true });
+      writeFileSync(join(project, "package.json"), JSON.stringify({
+        name: "next-fixture",
+        packageManager: "npm@10.0.0",
+        scripts: { build: "next build" },
+      }, null, 2));
+      writeFileSync(join(project, "package-lock.json"), "{}\n");
+      writeFileSync(join(project, "src", "auth", "auth.ts"), 'import { cart } from "../cart/cart";\nexport const auth = cart;\n');
+      writeFileSync(join(project, "src", "cart", "cart.ts"), "export const cart = 1;\n");
+      writeFileSync(join(project, "src", "app", "[[...slugs]]", "page.tsx"), "export default function Page() { return null; }\n");
+      writeFileSync(join(project, "src", "app", "[roomId]", "page.tsx"), "export default function Room() { return null; }\n");
+      const result = runInit(project, ["--from-code", "--name", "NextAdopt"]);
+      expect(result.status).toBe(0);
+      const config = JSON.parse(readFileSync(join(project, CONFIG_FILENAME), "utf-8")) as { testRunner: string; sourceDirs?: string[] };
+      expect(config.testRunner).toBe("npm test");
+      expect(config.testRunner).not.toBe("bun test");
+      const graph = readFileSync(join(project, "docs", "graph-index.xml"), "utf-8");
+      // Route-bracket names are cleaned; no raw brackets remain in NAME attributes.
+      expect(graph).toContain('NAME="slugs"');
+      expect(graph).toContain('NAME="roomId"');
+      expect(graph).not.toContain('NAME="[[...slugs]]"');
+      // Simple relative-import dependency between auth and cart is inferred.
+      const authLine = graph.split("\n").find((line) => line.includes('PATH="src/auth"')) ?? "";
+      const cartMatch = /<(M-[A-Za-z0-9_-]+) [^>]*PATH="src\/cart"/u.exec(graph);
+      expect(cartMatch).not.toBeNull();
+      expect(authLine).toContain(`DEPENDS="${cartMatch?.[1] ?? ""}"`);
+      // Modules without matched tests get explicit planned placeholders, not a bare bun test command.
+      const vAuth = readFileSync(join(project, "docs", "verification", "V-M-001.xml"), "utf-8");
+      expect(vAuth).toContain('planned="true"');
+      expect(vAuth).not.toContain("bun test");
+      const lint = execFileSync(process.execPath, ["run", CLI, "lint", "--path", project, "--strict"], { encoding: "utf-8", env: { ...process.env }, stdio: ["ignore", "pipe", "pipe"] });
+      expect(lint).toContain("All checks passed");
+      const next = execFileSync(process.execPath, ["run", CLI, "next", "--path", project], { encoding: "utf-8", env: { ...process.env }, stdio: ["ignore", "pipe", "pipe"] });
+      expect(next).toContain("CODE: ADD_VERIFICATION_COVERAGE");
+    });
+  }, 60_000);
 });

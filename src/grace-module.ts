@@ -506,6 +506,17 @@ function existingRelativeFile(root: string, value: string, label: string): strin
   return safe;
 }
 
+/** Suggested planned test path when --test is omitted (planning workflow; marked planned="true"). */
+function plannedTestPathForSource(sourcePath: string): string {
+  const base = sourcePath.split("/").pop() ?? "module";
+  const stem = base.replace(/\.[^.]+$/u, "") || "module";
+  return assertSafeRelativePath(`test/${stem}.test.ts`, "test file path").split("\\").join("/");
+}
+
+function plannedTestPathForModule(moduleId: string): string {
+  return assertSafeRelativePath(`test/${moduleId.toLowerCase()}.test.ts`, "test file path").split("\\").join("/");
+}
+
 function moduleNewCommand(): unknown {
   return defineCommand({
     meta: { name: "new", description: "Create a module contract + verification entry and both index rows (docs only)" },
@@ -517,7 +528,7 @@ function moduleNewCommand(): unknown {
       depends: { type: "string", default: "", description: "Comma-separated module dependencies" },
       phase: { type: "string", default: "", description: "Optional Phase-N to append a step to" },
       priority: { type: "string", default: "medium", description: "Verification priority" },
-      test: { type: "string", description: "Existing test file (project-relative)", required: true },
+      test: { type: "string", description: "Test file (project-relative); omit to create a planned placeholder (planned=\"true\")" },
       command: { type: "string", description: "Check command (default: bun test <test>)" },
       root: { type: "string", default: ".", description: "Project root" },
       format: { type: "string", default: "text", description: "Output format: text or json" },
@@ -526,7 +537,9 @@ function moduleNewCommand(): unknown {
       const root = findProjectRoot(args.root);
       const id = assertEntityId("module", typeof args.id === "string" ? args.id : "");
       const path = existingRelativeFile(root, typeof args.path === "string" ? args.path : "", "source path");
-      const test = existingRelativeFile(root, typeof args.test === "string" ? args.test : "", "test file");
+      const explicitTest = typeof args.test === "string" && args.test.trim() !== "" ? args.test : null;
+      const plannedTest = explicitTest === null;
+      const test = plannedTest ? plannedTestPathForSource(path) : existingRelativeFile(root, explicitTest ?? "", "test file");
       const phase = typeof args.phase === "string" && args.phase.trim() !== "" ? assertEntityId("phase", args.phase.trim()) : null;
       const graphPath = join(root, "docs", "graph-index.xml");
       const graph = readFileOrNull(graphPath);
@@ -560,7 +573,9 @@ function moduleNewCommand(): unknown {
         MODULE_NAME: String(args.name),
         FUNCTION_NAME: "run",
         BLOCK_NAME: "VALIDATE",
-      }).replace(/V-M-XXX/g, `V-${id}`);
+      })
+        .replace(/V-M-XXX/g, `V-${id}`)
+        .replace(`<file>${test}</file>`, `<file${plannedTest ? ' planned="true"' : ""}>${test}</file>`);
 
       const nextGraph = insertBeforeClosing(
         graph,
@@ -724,7 +739,7 @@ function verificationScaffoldCommand(): unknown {
     meta: { name: "scaffold", description: "Create docs/verification/V-M-XXX.xml and its index row for an existing module" },
     args: {
       id: { type: "positional", description: "Module ID (e.g. M-AUTH)" },
-      test: { type: "string", description: "Existing test file (project-relative)", required: true },
+      test: { type: "string", description: "Test file (project-relative); omit to create a planned placeholder (planned=\"true\")" },
       command: { type: "string", description: "Check command (default: bun test <test>)" },
       priority: { type: "string", default: "medium", description: "Verification priority" },
       root: { type: "string", default: ".", description: "Project root" },
@@ -738,7 +753,9 @@ function verificationScaffoldCommand(): unknown {
       if (graph === null || !new RegExp(`<${id}\\b`, "u").test(graph)) throw new UsageError(`${id} is not in docs/graph-index.xml.`);
       const verificationPath = join(root, "docs", "verification", `V-${id}.xml`);
       if (existsSync(verificationPath)) throw new UsageError(`docs/verification/V-${id}.xml already exists.`);
-      const test = existingRelativeFile(root, typeof args.test === "string" ? args.test : "", "test file");
+      const explicitTest = typeof args.test === "string" && args.test.trim() !== "" ? args.test : null;
+      const plannedTest = explicitTest === null;
+      const test = plannedTest ? plannedTestPathForModule(id) : existingRelativeFile(root, explicitTest ?? "", "test file");
       const command = typeof args.command === "string" && args.command.trim() !== "" ? args.command : `bun test ${test}`;
       const content = renderTemplate("verification/V-M-XXX.xml.template", {
         MODULE_ID: id,
@@ -750,7 +767,9 @@ function verificationScaffoldCommand(): unknown {
         MODULE_NAME: id,
         FUNCTION_NAME: "run",
         BLOCK_NAME: "VALIDATE",
-      }).replace(/V-M-XXX/g, `V-${id}`);
+      })
+        .replace(/V-M-XXX/g, `V-${id}`)
+        .replace(`<file>${test}</file>`, `<file${plannedTest ? ' planned="true"' : ""}>${test}</file>`);
       const verificationIndexPath = join(root, "docs", "verification-index.xml");
       const verificationIndex = readFileOrNull(verificationIndexPath);
       if (verificationIndex === null) throw new UsageError("docs/verification-index.xml not found.");

@@ -1,6 +1,6 @@
 {
   "name": "mygrace-cli",
-  "version": "4.18.0",
+  "version": "4.19.0",
   "description": "MyGRACE — index-first engineering harness for AI coding agents: enforced contracts, lazy-loading knowledge graph, verification traceability, MCP/skills integration.",
   "license": "MIT",
   "homepage": "https://github.com/anyagixx/MyGrace_DS4pro#readme",
@@ -77,6 +77,7 @@
     "diagram": "bun run ./src/grace.ts diagram",
     "diagram:check": "bun run ./src/grace.ts diagram --check",
     "test:integrations:archify": "bun run ./scripts/integration-archify-smoke.ts",
+    "test:integrations:trendradar": "bun run ./scripts/integration-trendradar-smoke.ts",
     "capsule:validate": "bun run ./src/grace.ts capsule validate",
     "build:node": "bun run scripts/build-node.ts",
     "node:smoke": "bun run scripts/node-smoke.ts",

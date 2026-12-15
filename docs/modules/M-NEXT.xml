@@ -6,7 +6,7 @@
   <verification-ref>V-M-NEXT</verification-ref>
 
   <annotations>
-    <export-NextActionCode PURPOSE="Nine fixed codes, highest priority first: INIT_PROJECT, FIX_INDEX, FIX_LINT_ERRORS, ADD_VERIFICATION_COVERAGE, TRUST_COMMANDS, VERIFY_MODULE, REFRESH_WARNINGS, NEXT_PHASE, NOTHING_TO_DO." />
+    <export-NextActionCode PURPOSE="Ten fixed codes, highest priority first: INIT_PROJECT, FIX_INDEX, FIX_LINT_ERRORS, ADD_VERIFICATION_COVERAGE, TRUST_COMMANDS, VERIFY_MODULE, REFRESH_WARNINGS, PLAN_PROJECT, NEXT_PHASE, NOTHING_TO_DO." />
     <fn-recommendNext PURPOSE="Run the fixed ladder over config, shard-aware indexes, lint, coverage, trust state and plan index; throws only usage/config errors." />
     <export-nextCommand PURPOSE="mygrace next [--path] [--format text|json]; text = NEXT / WHY / RUN / IDS / CODE lines; exit 0 for any advice." />
     <type-NextResult PURPOSE="JSON data: action {code, summary, why, command?, ids?} plus root and info findings." />
@@ -32,6 +32,6 @@
   <notes>
     <note-1>Deterministic: ids/findings are sorted, no heuristics, no model calls; the same tree always yields the same advice.</note-1>
     <note-2>Read-only: it reports the trust verdict but never executes project commands and never writes.</note-2>
-    <note-3>NEXT_PHASE follows docs/plan-index.xml order and only recommends phases still pending/wip; NOTHING_TO_DO means indexes clean, coverage complete and every phase done.</note-3>
+    <note-3>NEXT_PHASE follows docs/plan-index.xml order and only recommends phases still pending/wip; PLAN_PROJECT fires when modules or phases are missing (requirements are not a plan); NOTHING_TO_DO means indexes clean, coverage complete and at least one module/phase exists with every phase done.</note-3>
   </notes>
 </M-NEXT>

@@ -150,18 +150,32 @@ function elementsWithTag(document: XmlDocument, tag: string): XmlElement[] {
   return findElements(document, (element) => element.tag === tag);
 }
 
-function testFilesOfDocument(document: XmlDocument): string[] {
+/** One `<file>` entry in `<test-files>`; planned entries are design-time placeholders. */
+export interface TestFileEntry {
+  path: string;
+  planned: boolean;
+}
+
+function testFileEntriesOfDocument(document: XmlDocument): TestFileEntry[] {
   const blocks = elementsWithTag(document, "test-files");
   const nodes =
     blocks.length > 0
       ? blocks.flatMap((block) => childElements(block, "file"))
       : elementsWithTag(document, "file"); // v1 compatibility: bare <file> entries
-  const files: string[] = [];
+  const entries: TestFileEntry[] = [];
   for (const node of nodes) {
-    const value = textOf(node);
-    if (value !== "") files.push(value);
+    const value = textOf(node).trim();
+    if (value === "") continue;
+    const plannedAttr = (node.attrs.planned ?? node.attrs.PLANNED ?? "").trim().toLowerCase();
+    const statusAttr = (node.attrs.status ?? node.attrs.STATUS ?? "").trim().toLowerCase();
+    const planned = plannedAttr === "true" || plannedAttr === "yes" || plannedAttr === "1" || statusAttr === "planned";
+    entries.push({ path: value, planned });
   }
-  return files;
+  return entries;
+}
+
+function testFilesOfDocument(document: XmlDocument): string[] {
+  return testFileEntriesOfDocument(document).map((entry) => entry.path);
 }
 
 function checkCommandsOfDocument(document: XmlDocument): string[] {
@@ -180,6 +194,12 @@ function checkCommandsOfDocument(document: XmlDocument): string[] {
 export function parseTestFiles(content: string | null): string[] {
   if (content === null) return [];
   return testFilesOfDocument(parseXml(content, "verification XML"));
+}
+
+/** Parsed <file> entries with their planned flag (planned entries are not executable yet). */
+export function parseTestFileEntries(content: string | null): TestFileEntry[] {
+  if (content === null) return [];
+  return testFileEntriesOfDocument(parseXml(content, "verification XML"));
 }
 
 /**
@@ -687,12 +707,16 @@ export function planModuleTest(root: string, moduleId: string, config: MyGraceCo
     return invalidPlan(plan, planErrorFromXml(error, plan.verificationFile ?? "verification XML"));
   }
 
-  const files = testFilesOfDocument(verificationDocument);
+  const entries = testFileEntriesOfDocument(verificationDocument);
+  const files = entries.filter((entry) => !entry.planned).map((entry) => entry.path);
   if (files.length === 0) {
+    const plannedOnly = entries.some((entry) => entry.planned);
     return invalidPlan(plan, {
-      code: "NO_TEST_FILES",
-      message: `no <test-files> in docs/verification/V-${module}.xml — run the mygrace-verification skill to define tests.`,
-      hint: "Add <test-files><file>path/to/test.ts</file></test-files> to the verification file.",
+      code: plannedOnly ? "TEST_FILE_PLANNED" : "NO_TEST_FILES",
+      message: plannedOnly
+        ? `all <test-files> in docs/verification/V-${module}.xml are marked planned="true" — implement them before verification.`
+        : `no <test-files> in docs/verification/V-${module}.xml — run the mygrace-verification skill to define tests.`,
+      hint: "Create the planned test file, remove planned=\"true\", and run `mygrace trust` again before verify.",
       file: plan.verificationFile ?? undefined,
     });
   }

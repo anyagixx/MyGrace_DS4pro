@@ -320,6 +320,19 @@ describe("MCP argument validation", () => {
     expect(schema.revoke).toBeUndefined();
   });
 
+  test("mygrace_radar validates actions and maps curated flags", () => {
+    const invalid = validateToolArgs("mygrace_radar", { action: "not-a-mode", path: P });
+    expect(invalid.ok).toBe(false);
+    const validated = validateToolArgs("mygrace_radar", { action: "latest", path: P, limit: 7, includeUrls: true });
+    expect(validated.ok).toBe(true);
+    if (!validated.ok) return;
+    expect(buildToolCommand("mygrace_radar", validated.args)).toEqual([
+      "radar", "latest", "--path", P, "--limit", "7", "--include-urls", "--format", "json",
+    ]);
+    expect(getToolDefinition("mygrace_radar")!.inputSchema.properties.action.enum).toContain("call");
+    expect(getToolDefinition("mygrace_radar")!.inputSchema.properties.allowUnsafeCommands).toBeUndefined();
+  });
+
   test("neither mygrace_verify nor mygrace_ci exposes the unsafe-command override over MCP", () => {
     const verifyTool = getToolDefinition("mygrace_verify")!;
     expect(verifyTool.inputSchema.properties.allowUnsafeCommands).toBeUndefined();

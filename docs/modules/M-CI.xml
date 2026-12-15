@@ -41,7 +41,7 @@
     <note-0>v4.9.3: optional --require-counterexamples forwards the opt-in counterexample check to the CI gate; default behavior unchanged.</note-0>
     <note-2>v4.12.0: --frozen forwards the docs/freeze.json drift check to the CI gate.</note-2>
     <note-1>Default mode is read-only: lint strict + status + verification coverage. Project commands run only with --tests and a valid trust record or opt-in.</note-1>
-    <note-2>Coverage closes the question lint cannot answer: does each module's verification declare existing test files?</note-2>
+    <note-2>Coverage closes the question lint cannot answer: does each module's verification declare test files? v4.19.0 wording distinguishes covered/declared checks (not executed unless --tests) from executed checks, counts planned placeholders, and never says 'verified' without execution.</note-2>
     <note-3>Exit codes follow ADR-3 and are identical in text and JSON modes.</note-3>
   </notes>
 </M-CI>

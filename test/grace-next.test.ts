@@ -12,6 +12,7 @@
 
 import { describe, expect, test } from "bun:test";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { ConfigError, UsageError } from "../src/grace-errors";
@@ -20,6 +21,7 @@ import { nextCommand, recommendNext, type NextActionCode } from "../src/grace-ne
 
 const ROOT = resolve(import.meta.dirname, "..");
 const DEMO = join(ROOT, "examples", "demo-store");
+const CLI = join(ROOT, "src", "grace.ts");
 
 // ─── Disposable demo copies ────────────────────────────────────────────
 
@@ -127,6 +129,25 @@ describe("recommendNext — priority ladder", () => {
     }
   });
 
+  test("1b. PLAN_PROJECT: a scaffold with requirements but 0 modules/phases is not 'nothing to do'", () => {
+    const root = mkdtempSync(join(tmpdir(), "mygrace-next-plan-"));
+    try {
+      execFileSync(process.execPath, ["run", CLI, "setup", "init", "--path", root, "--name", "EmptyPlan"], {
+        cwd: ROOT,
+        encoding: "utf-8",
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      // Requirements exist (the scaffold ships a UC template), indexes have no modules/phases.
+      const result = recommendNext(root);
+      expect(result.action.code).toBe("PLAN_PROJECT");
+      expect(result.action.why).toMatch(/requirements are not a plan|inputs, not an executable plan/);
+      expect(result.action.why).not.toContain("every plan phase is done");
+      expect(result.action.summary).toMatch(/Plan the project/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   test("2. FIX_INDEX: a malformed index outranks every other problem", () => {
     const copy = copyDemo();
     try {
@@ -164,7 +185,7 @@ describe("recommendNext — priority ladder", () => {
     const copy = copyDemo();
     try {
       edit(join(copy.root, "docs", "verification", "V-M-CART.xml"), (content) =>
-        content.replace(/<test-files>[\s\S]*?<\/test-files>/u, "")
+        content.replace(/<test-files>[\s\S]*?<\/test-files>/u, "").replace('STATUS="done"', 'STATUS="pending"')
       );
       const result = recommendNext(copy.root);
       expect(result.action.code).toBe("ADD_VERIFICATION_COVERAGE");

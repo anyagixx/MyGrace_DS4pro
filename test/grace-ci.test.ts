@@ -18,6 +18,8 @@ interface FixtureOptions {
   testFileExists?: boolean;
   verificationFile?: boolean;
   command?: string;
+  verificationStatus?: "pending" | "done";
+  plannedTestFiles?: string[];
 }
 
 /** Build a minimal, budget-relaxed MyGRACE project for gate tests. */
@@ -35,23 +37,26 @@ function makeProject(options: FixtureOptions = {}): string {
   );
 
   const ref = options.verificationRef === undefined ? "V-M-A" : options.verificationRef;
+  const status = options.verificationStatus ?? "done";
   const refAttr = ref === null ? "" : ` VERIFICATION_REF="${ref}"`;
   writeFileSync(
     join(root, "docs", "graph-index.xml"),
     `<GraphIndex project="Fixture" version="1.0.0">\n` +
-      `  <M-A NAME="A" TYPE="UTILITY" STATUS="done" PATH="src/a.ts" DEPENDS=""${refAttr} />\n` +
+      `  <M-A NAME="A" TYPE="UTILITY" STATUS="${status}" PATH="src/a.ts" DEPENDS=""${refAttr} />\n` +
       `</GraphIndex>\n`
   );
   writeFileSync(join(root, "docs", "plan-index.xml"), `<PlanIndex project="Fixture" version="1.0.0">\n</PlanIndex>\n`);
-  writeFileSync(join(root, "docs", "modules", "M-A.xml"), `<M-A NAME="A" TYPE="UTILITY" STATUS="done" PATH="src/a.ts">\n  <contract><purpose>fixture</purpose><path>src/a.ts</path><depends></depends><verification-ref>${ref ?? ""}</verification-ref></contract>\n</M-A>\n`);
+  writeFileSync(join(root, "docs", "modules", "M-A.xml"), `<M-A NAME="A" TYPE="UTILITY" STATUS="${status}" PATH="src/a.ts">\n  <contract><purpose>fixture</purpose><path>src/a.ts</path><depends></depends><verification-ref>${ref ?? ""}</verification-ref></contract>\n</M-A>\n`);
 
   const testFiles = options.testFiles ?? ["src/a.test.ts"];
   if (options.verificationFile !== false && ref !== null) {
-    const files = testFiles.map((file) => `    <file>${file}</file>`).join("\n");
+    const planned = new Set(options.plannedTestFiles ?? []);
+    const allFiles = [...new Set([...testFiles, ...(options.plannedTestFiles ?? [])])];
+    const files = allFiles.map((file) => `    <file${planned.has(file) ? ' planned="true"' : ""}>${file}</file>`).join("\n");
     const checks = options.command === undefined ? "" : `  <module-checks><check-1>${options.command}</check-1></module-checks>\n`;
     writeFileSync(
       join(root, "docs", "verification", `${ref}.xml`),
-      `<${ref} MODULE="M-A" PRIORITY="medium" STATUS="done">\n` +
+      `<${ref} MODULE="M-A" PRIORITY="medium" STATUS="${status}">\n` +
         `  <test-files>\n${files}\n  </test-files>\n` +
         checks +
         `  <scenarios><scenario-1 kind="success">a works</scenario-1></scenarios>\n` +
@@ -59,7 +64,7 @@ function makeProject(options: FixtureOptions = {}): string {
     );
     writeFileSync(
       join(root, "docs", "verification-index.xml"),
-      `<VerificationIndex project="Fixture" version="1.0.0">\n  <${ref} MODULE="M-A" PRIORITY="medium" STATUS="done" />\n</VerificationIndex>\n`
+      `<VerificationIndex project="Fixture" version="1.0.0">\n  <${ref} MODULE="M-A" PRIORITY="medium" STATUS="${status}" />\n</VerificationIndex>\n`
     );
   } else {
     writeFileSync(join(root, "docs", "verification-index.xml"), `<VerificationIndex project="Fixture" version="1.0.0">\n</VerificationIndex>\n`);
@@ -116,6 +121,29 @@ describe("collectCoverage", () => {
       const { report, findings } = collectCoverage(root, loadConfig(root).config);
       expect(report.testFilesMissing).toEqual(["src/ghost.test.ts"]);
       expect(findings.some((f) => f.code === "TEST_FILE_MISSING")).toBe(true);
+    });
+  });
+
+  test("planned test files are reported separately, not as missing errors (pending V-M)", () => {
+    withProject({ verificationStatus: "pending", testFiles: ["src/a.test.ts"], plannedTestFiles: ["src/planned.test.ts"] }, (root) => {
+      const { report, findings } = collectCoverage(root, loadConfig(root).config);
+      expect(report.testFilesMissing).toEqual([]);
+      expect(report.testFilesPlanned).toContain("src/planned.test.ts");
+      expect(report.modulesWithPlannedTests).toContain("M-A");
+      expect(findings.some((f) => f.code === "TEST_FILE_PLANNED" && f.severity === "info")).toBe(true);
+      expect(findings.some((f) => f.code === "TEST_FILE_MISSING" && f.severity === "error")).toBe(false);
+    });
+  });
+
+  test("pending verification with no <test-files> is planned info; done verification is an error", () => {
+    withProject({ verificationStatus: "pending", testFiles: [] }, (root) => {
+      const pending = collectCoverage(root, loadConfig(root).config);
+      expect(pending.findings.some((f) => f.code === "TEST_FILES_PLANNED" && f.severity === "info")).toBe(true);
+      expect(pending.findings.some((f) => f.code === "VERIFICATION_WITHOUT_TEST_FILES" && f.severity === "error")).toBe(false);
+    });
+    withProject({ testFiles: [] }, (root) => {
+      const done = collectCoverage(root, loadConfig(root).config);
+      expect(done.findings.some((f) => f.code === "VERIFICATION_WITHOUT_TEST_FILES" && f.severity === "error")).toBe(true);
     });
   });
 
@@ -202,4 +230,46 @@ describe("ciCommand", () => {
     expect(envelope.findings).toEqual([]);
     expect(envelope.data.coverage.modules).toBeGreaterThan(0);
   }, 30_000);
+});
+
+describe("honest CI wording (review feedback)", () => {
+  test("pending untrusted modules are 'covered', checks not executed, no 'verified' claim", () => {
+    withProject({ verificationStatus: "pending", command: "true" }, (root) => {
+      const result = runCiGate(root);
+      expect(result.exitCode).toBe(0);
+      const text = execFileSync(process.execPath, ["run", CLI, "ci", "--path", root], { encoding: "utf-8", env: { ...process.env }, stdio: ["ignore", "pipe", "pipe"] });
+      expect(text).toContain("modules covered");
+      expect(text).toContain("checks not executed");
+      expect(text).toContain("Tests:            not run");
+      expect(text).toContain("CI PASS — the project is consistent; verification checks not executed.");
+      expect(text).not.toContain("modules verified");
+      expect(text).not.toContain("consistent and verified");
+    });
+  });
+
+  test("an empty scaffold does not claim verification or 'every phase done'", () => {
+    const root = mkdtempSync(join(tmpdir(), "mygrace-ci-empty-"));
+    try {
+      execFileSync(process.execPath, ["run", CLI, "setup", "init", "--path", root, "--name", "EmptyCI"], { encoding: "utf-8", cwd: REPO_ROOT, stdio: ["ignore", "pipe", "pipe"] });
+      const text = execFileSync(process.execPath, ["run", CLI, "ci", "--path", root], { encoding: "utf-8", env: { ...process.env }, stdio: ["ignore", "pipe", "pipe"] });
+      expect(text).toContain("0/0 modules covered");
+      expect(text).toContain("no modules or verification checks yet");
+      expect(text).not.toContain("verified");
+      const next = execFileSync(process.execPath, ["run", CLI, "next", "--path", root], { encoding: "utf-8", env: { ...process.env }, stdio: ["ignore", "pipe", "pipe"] });
+      expect(next).toContain("CODE: PLAN_PROJECT");
+      expect(next).not.toContain("NOTHING_TO_DO");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("trusted ci --tests reports executed checks", () => {
+    withProject({ command: "true" }, (root) => {
+      // write a trust record for the single declared check
+      execFileSync(process.execPath, ["run", CLI, "trust", "--path", root], { encoding: "utf-8", env: { ...process.env }, input: "y\n", stdio: ["pipe", "pipe", "pipe"] });
+      const text = execFileSync(process.execPath, ["run", CLI, "ci", "--tests", "--path", root], { encoding: "utf-8", env: { ...process.env }, stdio: ["ignore", "pipe", "pipe"] });
+      expect(text).toContain("verification checks executed");
+      expect(text).toContain("Tests:");
+    });
+  });
 });

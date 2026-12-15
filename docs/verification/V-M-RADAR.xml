@@ -21,7 +21,7 @@
   </required-log-markers>
 
   <notes>
-    <note-1>Covered by test/grace-radar.test.ts (13 tests): policy, detection, stdio sessions, failure modes and HTTP loopback; fake fixtures are never shipped.</note-1>
+    <note-1>Covered by test/grace-radar.test.ts (14 tests incl. CLI E2E; MCP mapping in test/grace-mcp-runtime.test.ts): policy, detection, stdio sessions, failure modes and HTTP loopback; fake fixtures are never shipped.</note-1>
     <note-2>Real-install smoke against TrendRadar 6.12.0 / MCP 4.2.0 is recorded in ADR-18; GPL-3.0 code never enters the repository.</note-2>
   </notes>
 </V-M-RADAR>

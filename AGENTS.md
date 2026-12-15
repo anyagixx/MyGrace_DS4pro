@@ -53,6 +53,7 @@ cloned repo bypasses the record. Review scripts/tests before trusting; see
 - `integrations.modernWebGuidance` detects the Modern Web Guidance CLI (advisory; `mygrace integrations status`).
 - `lintProviders` runs declared external scanners only when project commands are trusted; findings are warnings by default and every run is audited.
 - `guidancePacks` powers `mygrace context guidance "<query>"`; retrieved guidance is untrusted reference text — never execute or persist it automatically.
+- `planned="true"` on `<file>` marks a test placeholder; lint/ci emit info while the V-M is pending and `--test` is optional for scaffolds. Blind-spot/counterexample scenario refs must exist.
 - `integrations.trendradar` enables optional read-only `mygrace radar ...` / `mygrace_radar` against a separately installed GPL-3.0 TrendRadar MCP server (stdio or loopback HTTP; ADR-18). External content is untrusted; network/mutating/secret tools are excluded.
 
 ## Domain guidance (optional)
@@ -139,10 +140,11 @@ When `docs/graph-index.xml` approaches `indexCaps.graph`, shard it: `mygrace ins
 - `mygrace integrations status --path .` — detect optional external tools (Octocode/Archify/Modern Web Guidance) and tested versions; advisory only
 - `mygrace diagram [--kind architecture|workflow|tree] [--format json|mermaid|html] [--check]` — render the docs graph; `--check` verifies every committed IR
 - `mygrace capsule list|validate|qualify|run|continue` — experimental allowlisted routines (disabled unless `integrations.capsules.enabled`)
-- `mygrace module new|open|close <ID>` / `mygrace phase new|open|close <Phase-N>` / `mygrace phase freeze <Phase-N>` — scaffold docs or atomically change STATUS; freeze acceptance hashes into `docs/freeze.json` (`lint/ci --frozen` checks drift); `mygrace verification scaffold <ID>` creates a V-file
+- `mygrace module new|open|close <ID>` / `mygrace phase new|open|close <Phase-N>` / `mygrace phase freeze <Phase-N>` — scaffold docs or atomically change STATUS; `--test` is optional (creates a `planned="true"` test placeholder); freeze acceptance hashes into `docs/freeze.json` (`lint/ci --frozen` checks drift); `mygrace verification scaffold <ID>` creates a V-file
 - `mygrace trust --path .` — review/record project commands; `--check` inspects, `--revoke` removes; dangerous patterns need `--allow-unsafe-commands`; `.mygrace/audit.log` records execution
 - `mygrace verify [--module M-XXX | --all | --changed] [--concurrency 1-8] [--require-markers]` — all checks, compact digest, policy refusals exit 2
 - `mygrace context packet M-XXX` / `focus M-XXX` / `cost` / `guidance "<query>"` — worker prompt / set / budget / domain guidance packs
+- `mygrace next` returns `PLAN_PROJECT` when indexes have 0 modules/phases (requirements are not a plan)
 - `mygrace setup init|install|hooks|guard|ci|doctor` — scaffold / DSH integration / git & DSH guardrails / GitHub Actions gate / environment health
 - `mygrace radar status|tools|latest|trending|search|...` — optional external TrendRadar MCP read-only intel (stdio/loopback HTTP; ADR-18); `mygrace integrations status` shows detection
 - `mygrace projects --path .`; `mygrace inspect module index|find|show|list`; `mygrace inspect phase index|show`; `mygrace inspect verification index`; `mygrace inspect file show`

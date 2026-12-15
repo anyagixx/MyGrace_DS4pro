@@ -746,7 +746,29 @@ function lintVerificationEntry(
   );
 
   const verificationFile = `docs/verification/${tag}.xml`;
-  const checkPath = (value: string, source: string): void => {
+  const verificationStatus = (attrFromElement(document.root, "status", "STATUS") ?? attrFromRecord(entry.attrs, "status", "STATUS") ?? "").trim().toLowerCase();
+  const isPending = verificationStatus === "pending" || verificationStatus === "wip";
+  const isPlannedNode = (node: XmlElement): boolean => {
+    const planned = (node.attrs.planned ?? node.attrs.PLANNED ?? "").trim().toLowerCase();
+    const status = (node.attrs.status ?? node.attrs.STATUS ?? "").trim().toLowerCase();
+    return planned === "true" || planned === "yes" || planned === "1" || status === "planned";
+  };
+  const testFileElements = findElements(document, (element) => element.tag === "file");
+  const plannedPaths = new Set<string>();
+  for (const element of testFileElements) {
+    if (isPlannedNode(element)) {
+      const value = textOf(element).trim();
+      if (value !== "") {
+        try {
+          plannedPaths.add(assertSafeRelativePath(value, "<test-files> path"));
+        } catch {
+          // reported by checkPath below
+        }
+      }
+    }
+  }
+  const missingReported = new Set<string>();
+  const checkPath = (value: string, source: string, planned = false): void => {
     let safe: string;
     try {
       safe = assertSafeRelativePath(value, source);
@@ -754,18 +776,45 @@ function lintVerificationEntry(
       issues.push(finding("error", "TEST_PATH_UNSAFE", `${tag}: ${source} "${value}" is not a safe project-relative path`, { file: verificationFile }));
       return;
     }
-    if (!existsSync(join(root, safe))) {
-      issues.push(finding("error", "TEST_FILE_NOT_FOUND", `${tag}: ${source} "${safe}" does not exist`, {
-        file: verificationFile,
-        hint: "Create the file or fix the path in <test-files>/<module-checks>.",
-      }));
+    if (plannedPaths.has(safe)) planned = true;
+    if (existsSync(join(root, safe))) return;
+    if (planned) {
+      if (!missingReported.has(`planned:${safe}`)) {
+        missingReported.add(`planned:${safe}`);
+        issues.push(finding("info", "TEST_FILE_PLANNED", `${tag}: planned test file "${safe}" does not exist yet (planned="true").`, {
+          file: verificationFile,
+          hint: "Implement the test and remove planned=\"true\" before verification.",
+        }));
+      }
+      return;
     }
+    // One finding per unique missing path per V-M file: a path referenced by both
+    // <test-files> and <check-N> must not be reported twice.
+    if (missingReported.has(safe)) return;
+    missingReported.add(safe);
+    issues.push(finding("error", "TEST_FILE_NOT_FOUND", `${tag}: ${source} "${safe}" does not exist`, {
+      file: verificationFile,
+      hint: "Create the file or fix the path in <test-files>/<module-checks>.",
+    }));
   };
 
-  const testFileElements = findElements(document, (element) => element.tag === "file");
+  const declaredFileCount = testFileElements.filter((element) => textOf(element).trim() !== "").length;
+  if (declaredFileCount === 0) {
+    if (isPending) {
+      issues.push(finding("info", "TEST_FILES_PLANNED", `${tag}: no test files declared yet (STATUS=${verificationStatus}).`, {
+        file: verificationFile,
+        hint: "Add <test-files><file>…</file></test-files> (planned=\"true\" for placeholders) before verification.",
+      }));
+    } else {
+      issues.push(finding("error", "VERIFICATION_WITHOUT_TEST_FILES", `${tag}: declares no <test-files> entries.`, {
+        file: verificationFile,
+        hint: "List the test files that prove this module (or use STATUS=\"pending\" while planning), then run `mygrace trust` again.",
+      }));
+    }
+  }
   for (const element of testFileElements) {
     const value = textOf(element).trim();
-    if (value !== "") checkPath(value, "<test-files> path");
+    if (value !== "") checkPath(value, "<test-files> path", isPlannedNode(element));
   }
 
   const checkElements = findElements(document, (element) => /^check-[0-9]+$/u.test(element.tag));
@@ -829,6 +878,11 @@ function lintVerificationEntry(
 
   // v4.9.0 verification readiness: blind spots must name a substitute check;
   // counterexamples must state a baseline and evidence. Optional and additive.
+  // v4.19.0: scenario references must exist in this V-M file, and notes must be
+  // substantive (a one-character description is not a blind spot).
+  const scenarioIds = new Set(
+    findElements(document, (element) => /^scenario-[0-9]+$/u.test(element.tag)).map((element) => element.tag)
+  );
   const blindBlocks = findElements(document, (element) => element.tag === "blind-spots");
   if (blindBlocks.length > 1) {
     issues.push(finding("error", "BLIND_SPOTS_DUPLICATE", `${tag}: more than one <blind-spots> block`, { file: verificationFile }));
@@ -844,11 +898,25 @@ function lintVerificationEntry(
       const text = textOf(spot).trim();
       if (scenario === "" || text === "") {
         issues.push(finding("error", "BLIND_SPOT_INVALID", `${tag}: <blind-spot> needs scenario="..." and a description`, { file: verificationFile }));
-      } else if (substitute === "") {
-        issues.push(finding("warning", "BLIND_SPOT_NO_SUBSTITUTE", `${tag}: blind spot ${scenario} names no substitute check`, {
-          file: verificationFile,
-          hint: "Add substitute=\"<test or check>\" so the gap is judged rather than ignored.",
-        }));
+      } else {
+        if (!scenarioIds.has(scenario)) {
+          issues.push(finding("error", "BLIND_SPOT_UNKNOWN_SCENARIO", `${tag}: blind spot references unknown scenario "${scenario}".`, {
+            file: verificationFile,
+            hint: `Use one of: ${[...scenarioIds].sort().join(", ") || "(no <scenario-N> declared)"}.`,
+          }));
+        }
+        if (text.length < 10) {
+          issues.push(finding("warning", "BLIND_SPOT_DESCRIPTION_SHORT", `${tag}: blind spot ${scenario} description is too short to judge the gap.`, {
+            file: verificationFile,
+            hint: "Describe what cannot be tested and why.",
+          }));
+        }
+        if (substitute === "") {
+          issues.push(finding("warning", "BLIND_SPOT_NO_SUBSTITUTE", `${tag}: blind spot ${scenario} names no substitute check`, {
+            file: verificationFile,
+            hint: "Add substitute=\"<test or check>\" so the gap is judged rather than ignored.",
+          }));
+        }
       }
     }
   }
@@ -869,6 +937,11 @@ function lintVerificationEntry(
         issues.push(finding("error", "COUNTEREXAMPLE_INVALID", `${tag}: <counterexample> needs scenario, baseline and evidence attributes`, { file: verificationFile }));
       } else if (!["fail", "pass", "absent"].includes(baseline)) {
         issues.push(finding("error", "COUNTEREXAMPLE_INVALID", `${tag}: <counterexample baseline="${baseline}"> must be fail, pass or absent`, { file: verificationFile }));
+      } else if (!scenarioIds.has(scenario)) {
+        issues.push(finding("error", "COUNTEREXAMPLE_UNKNOWN_SCENARIO", `${tag}: counterexample references unknown scenario "${scenario}".`, {
+          file: verificationFile,
+          hint: `Use one of: ${[...scenarioIds].sort().join(", ") || "(no <scenario-N> declared)"}.`,
+        }));
       }
     }
   }
@@ -2070,7 +2143,7 @@ export const lintCommand = defineCommand({
       for (const issue of warnings) console.log(formatFinding(issue));
       console.log();
     }
-    if (issues.length === 0) {
+    if (errors.length === 0 && warnings.length === 0) {
       console.log("✓ All checks passed. MyGRACE artifacts are consistent.");
     } else if (warnings.length > 0 && errors.length === 0 && !strict) {
       console.log("Warnings do not fail the run; re-run with --strict to enforce them in CI.");

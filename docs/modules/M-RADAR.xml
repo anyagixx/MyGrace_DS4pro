@@ -46,6 +46,6 @@
     <note-1>External optional integration (ADR-18): TrendRadar is GPL-3.0 and is not bundled or copied; MyGRACE communicates only over MCP. Queries use local TrendRadar data; network tools are excluded in Phase 1.</note-1>
     <note-2>Session policy: argv-only stdio with shell:false, scrubbed env, cwd=root; loopback-only HTTP (127.0.0.1/localhost/::1); one short-lived session, always closed; timeouts and 256 KB output cap; no trust/unsafe flags.</note-2>
     <note-3>Pinned tested ranges: TrendRadar >=6.12 &lt;6.13, MCP >=4.2 &lt;4.3; version files version/version_mcp; both must match or queries are refused.</note-3>
-    <note-4>Tests use fake stdio + HTTP MCP servers (no real TrendRadar in CI); real-install smoke is recorded in ADR-18/README.</note-4>
+    <note-4>Tests use fake stdio/HTTP MCP servers + CLI E2E (no real TrendRadar in CI); re-runnable real smoke: `MYGRACE_TRENDRADAR_ROOT=... bun run test:integrations:trendradar` (recorded in ADR-18/README).</note-4>
   </notes>
 </M-RADAR>

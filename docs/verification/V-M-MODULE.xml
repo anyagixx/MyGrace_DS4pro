@@ -18,6 +18,7 @@
     <scenario-2 kind="failure">Traversal ids are rejected with USAGE; malformed indexes raise XML_INVALID without a stack.</scenario-2>
     <scenario-3 kind="success">Lifecycle open/close updates STATUS in entity + indexes atomically and is idempotent.</scenario-3>
     <scenario-4 kind="success">Scaffold commands create module/V/phase docs and index rows without writing source code.</scenario-4>
+    <scenario-6 kind="success">Omitted --test on module new/verification scaffold creates a pending V-M with a planned="true" test placeholder; lint/ci treat it as planned info until implemented.</scenario-6>
   </scenarios>
 
   <required-log-markers>

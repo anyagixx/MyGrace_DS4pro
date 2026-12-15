@@ -12,7 +12,8 @@
  *   5. TRUST_COMMANDS      untrusted/stale commands and work to verify → `mygrace trust`
  *   6. VERIFY_MODULE       pending/wip module with ready verification → `mygrace verify --module`
  *   7. REFRESH_WARNINGS    only strict-lint warnings left → mygrace-refresh skill
- *   8. NEXT_PHASE / NOTHING_TO_DO  next pending plan phase, or the project is done
+ *   8. PLAN_PROJECT        no modules or no phases indexed → plan first (requirements are not a plan)
+ *   9. NEXT_PHASE / NOTHING_TO_DO  next pending plan phase, or the project is done
  *
  * Advice never fails the build: a successful run exits 0 even when the advice
  * is "fix a lint error". Only usage/config errors exit non-zero (ADR-3/ADR-8).
@@ -26,7 +27,7 @@
 // END_MODULE_CONTRACT
 
 // START_MODULE_MAP
-//   NextActionCode          — the nine deterministic action codes (priority ladder above)
+//   NextActionCode          — the ten deterministic action codes (priority ladder above)
 //   NextAction              — {code, summary, why, command?, ids?}
 //   NextResult              — {root, action}; root is null for a non-project directory
 //   recommendNext()         — run the ladder for a path; throws only usage/config errors
@@ -35,11 +36,12 @@
 
 // START_CHANGE_SUMMARY
 //   2026-11-22 — v1.3: fixed 8-step priority ladder, action codes, JSON envelope, text "NEXT/WHY/RUN" digest.
+//   v4.19.0 — PLAN_PROJECT for empty/incomplete plans; "every phase is done" is no longer claimed for 0-phase projects.
 // END_CHANGE_SUMMARY
 
 import { defineCommand } from "citty";
 import { join, resolve } from "node:path";
-import { readIndexFileSafe, tryFindProjectRoot } from "./grace-common";
+import { readFileOrNull, readIndexFileSafe, tryFindProjectRoot } from "./grace-common";
 import type { IndexEntry } from "./grace-common";
 import { tryLoadConfig } from "./grace-config";
 import type { MyGraceConfig } from "./grace-config";
@@ -65,6 +67,7 @@ export type NextActionCode =
   | "TRUST_COMMANDS"
   | "VERIFY_MODULE"
   | "REFRESH_WARNINGS"
+  | "PLAN_PROJECT"
   | "NEXT_PHASE"
   | "NOTHING_TO_DO";
 
@@ -156,9 +159,11 @@ interface CoverageGap {
 function collectCoverageGap(root: string, config: MyGraceConfig): CoverageGap | null {
   const { report, findings } = collectCoverage(root, config);
   const errorCodes = new Set(findings.filter((item) => item.severity === "error").map((item) => item.code));
-  const modules = [...new Set([...report.withoutVerification, ...report.modulesWithoutTestFiles])].sort();
+  const modules = [...new Set([...report.withoutVerification, ...report.modulesWithoutTestFiles, ...report.modulesWithPlannedTests])].sort();
   const missingTestFiles = [...report.testFilesMissing].sort();
-  if (modules.length === 0 && missingTestFiles.length === 0 && errorCodes.size === 0) return null;
+  const plannedTestFiles = [...report.testFilesPlanned].sort();
+  const plannedModules = [...report.modulesWithPlannedTests].sort();
+  if (modules.length === 0 && missingTestFiles.length === 0 && plannedTestFiles.length === 0 && errorCodes.size === 0) return null;
 
   const parts: string[] = [];
   if (report.withoutVerification.length > 0) {
@@ -169,6 +174,9 @@ function collectCoverageGap(root: string, config: MyGraceConfig): CoverageGap | 
   }
   if (missingTestFiles.length > 0) {
     parts.push(`${missingTestFiles.length} declared test file(s) do not exist`);
+  }
+  if (plannedTestFiles.length > 0 || plannedModules.length > 0) {
+    parts.push(`${plannedTestFiles.length} planned test file(s) are not implemented yet`);
   }
   if (parts.length === 0) parts.push(`coverage findings: ${[...errorCodes].sort().join(", ")}`);
   return { modules, missingTestFiles, detail: parts.join("; ") };
@@ -261,7 +269,7 @@ export function recommendNext(projectPath = "."): NextResult {
       action: action(
         "ADD_VERIFICATION_COVERAGE",
         "Close the verification coverage gaps",
-        `${coverageGap.detail}. Use the mygrace-verification skill to add the verification files and <test-files> entries.`,
+        `${coverageGap.detail}. Use the mygrace-verification skill to add or implement the verification files and <test-files> entries.`,
         {
           command: cliCommand(root, "ci", "--format", "json"),
           ids: [...coverageGap.modules, ...coverageGap.missingTestFiles].sort(),
@@ -338,9 +346,32 @@ export function recommendNext(projectPath = "."): NextResult {
     };
   }
 
-  // 8) Clean: recommend the next planned phase, or say there is nothing to do.
+  // 8) Clean but not planned: an empty module/phase map is not a finished project.
+  // Requirements/technology are inputs to planning, not an executable plan; saying
+  // "every phase is done" with 0 modules and 0 phases misled an external agent.
   const planRead = readIndexFileSafe(join(root, "docs", "plan-index.xml"));
-  const nextPhase = planRead.entries.find((entry) => PHASE_TAG_RE.test(entry.tag) && isWorkStatus(entry));
+  const moduleCount = graph.entries.filter((entry) => MODULE_TAG_RE.test(entry.tag)).length;
+  const phaseEntries = planRead.entries.filter((entry) => PHASE_TAG_RE.test(entry.tag));
+  if (moduleCount === 0 || phaseEntries.length === 0) {
+    const requirements = readFileOrNull(join(root, "docs", "requirements.xml")) ?? "";
+    const useCaseCount = (requirements.match(/<UC-[A-Za-z0-9_-]+\b/g) ?? []).length;
+    const verificationRead = readIndexFileSafe(join(root, "docs", "verification-index.xml"));
+    const verificationCount = verificationRead.entries.filter((entry) => /^V-M-/u.test(entry.tag)).length;
+    const reqNote = useCaseCount > 0
+      ? `${useCaseCount} use case(s) exist in docs/requirements.xml, but requirements are not a plan`
+      : "requirements/technology are inputs, not an executable plan";
+    return {
+      root,
+      findings: [],
+      action: action(
+        "PLAN_PROJECT",
+        "Plan the project: create modules, phases and verification entries",
+        `${moduleCount} module(s), ${phaseEntries.length} phase(s) and ${verificationCount} verification(s) are indexed — ${reqNote}. Use the mygrace-plan skill to define modules/phases and the mygrace-verification skill for V-M files.`,
+        { ids: [] }
+      ),
+    };
+  }
+  const nextPhase = phaseEntries.find((entry) => isWorkStatus(entry));
   if (nextPhase !== undefined) {
     return {
       root,

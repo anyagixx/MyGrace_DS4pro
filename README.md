@@ -13,7 +13,7 @@ It is a CLI (`mygrace`, 19 commands) plus an agent methodology (15 skills) and
 an MCP server (22 tools). It does not generate code, call a model, or send telemetry — it
 enforces traceability and context discipline for the agent you already use.
 
-Current version: `4.18.0` (optional external TrendRadar MCP integration — see [Optional TrendRadar integration](#optional-trendradar-integration-external-gpl-30))
+Current version: `4.19.0` (review-feedback fixes: honest `next`/`ci` wording, planned test files, blind-spot validation, safer `--from-code`; optional external TrendRadar MCP integration — see [Optional TrendRadar integration](#optional-trendradar-integration-external-gpl-30))
 
 > Distribution is **GitHub Releases + source**: there is no npm publication
 > (decision 2026-11-25). `@osovv` is a third-party scope (the project's starting
@@ -68,7 +68,7 @@ agent skills are in [Skills](#skills-15-shared-from-skillsmygrace).
 | Area | Functions and tools | Where to read / run |
 |---|---|---|
 | **Index-first navigation** | `status`, `next`, `inspect` (module/phase/verification/file), `trace`, `impact`, `projects`, `context packet\|focus\|cost`, MCP read tools | [CLI](#cli-commands-19), [Traceability](#traceability-impact-and-next-step-advice) |
-| **Authoring and lifecycle** | `setup init` (scaffold, `--from-code`, `--verify-kit`), `module new\|open\|close`, `verification scaffold`, `phase new\|open\|close\|freeze`, AGENTS/config/templates | [Setup](#setup-guardrails-and-adoption-tooling), [Traceability](#traceability-impact-and-next-step-advice) |
+| **Authoring and lifecycle** | `setup init` (scaffold, `--from-code` with Python/JS runner detection + simple dependency inference, `--verify-kit`), `module new\|open\|close` (`--test` optional → planned placeholder), `verification scaffold` (`--test` optional), `phase new\|open\|close\|freeze`, AGENTS/config/templates | [Setup](#setup-guardrails-and-adoption-tooling), [Traceability](#traceability-impact-and-next-step-advice) |
 | **Quality gates and trust** | `lint` (strict, changed scope, providers, counterexamples, independent, frozen), `ci`, `verify`, `trust` (`--check`, `--diff`, `--revoke`), dangerous-command policy, local audit log, trust-gated tests | [What the tool enforces](#what-the-tool-enforces), [Trust model](#trust-model-security) |
 | **Verification readiness** | `setup init --from-code --verify-kit`, PLAYBOOK, feature maps, scenario scripts, zero-dependency `_kit.mjs` + runner + evidence, blind spots, counterexamples, trace readiness | [Verification readiness](#verification-readiness-provenance-and-freeze) |
 | **Independent evidence and acceptance freeze** | evidence provenance attrs, `--require-independent`, `phase freeze`/`--frozen`, `docs/freeze.json`, decision and cross-review ledgers, review rules | [Verification readiness](#verification-readiness-provenance-and-freeze), [`docs/review-rules.md`](docs/review-rules.md) |
@@ -76,11 +76,11 @@ agent skills are in [Skills](#skills-15-shared-from-skillsmygrace).
 | **Context and token control** | `context packet/focus/cost`, measured context model, 15 skills, 22 MCP tools, evidence/report digests | [Skills](#skills-15-shared-from-skillsmygrace), [Measured context](#measured-context-tokenizer--linebyte-model) |
 | **Optional external extensions** | Octocode code graph, Archify diagrams, Modern Web Guidance, **TrendRadar read-only news/trend intel** (external GPL-3.0 MCP, stdio/loopback HTTP), trust-gated lint providers, guidance packs (lock/sign/registry), capsules, sharded indexes, monorepo projects, Node bundles, status panel, DSH skill bundle | [Optional integrations](#optional-integrations-adr-9) and [TrendRadar](#optional-trendradar-integration-external-gpl-30) |
 | **Distribution and release** | Bun/Node runtime, packed tarball, SHA-256 + build-provenance attestation, GitHub Releases, MCP stdio server, DSH skills, plugin manifests, README/docs/scorecard/visuals/case studies | [Install](#install), [Release engineering](#release-engineering-and-distribution), [`docs/scorecard.md`](docs/scorecard.md) |
-| **Project truth and release gates** | 831-test suite + OS matrix CI, `validate:docs`, `validate:skills`, `check:generated`, `diagram:check`, `capsule:validate`, `pack:smoke`, `node:check`, `audit:prod`, `release:check`, `publish:dry` | [Development](#development), [Release engineering](#release-engineering-and-distribution) |
+| **Project truth and release gates** | 845-test suite + OS matrix CI, `validate:docs`, `validate:skills`, `check:generated`, `diagram:check`, `capsule:validate`, `pack:smoke`, `node:check`, `audit:prod`, `release:check`, `publish:dry` | [Development](#development), [Release engineering](#release-engineering-and-distribution) |
 
 **At a glance:** 19 CLI commands, 22 MCP tools, 15 skills, 34 modules / 5 phases /
-34 verifications in this repository, 831 tests / 44 files, 89-file release
-tarball (859 KB). Limits and honest evidence status are in
+34 verifications in this repository, 845 tests / 44 files, 89-file release
+tarball (869 KB). Limits and honest evidence status are in
 [`docs/MATURITY.md`](docs/MATURITY.md) and [`docs/scorecard.md`](docs/scorecard.md).
 
 ## Trust model (security)
@@ -282,8 +282,9 @@ With the CLI installed the same commands are `mygrace <command> ...`. In the
 DeepSeek Harness the agent loads `AGENTS.md` automatically and invokes the
 matching skill; see [`AGENTS.md`](AGENTS.md). Step 5 assumes the project has at
 least one planned module: before that `verify` reports `0 ok` and `ci` reports
-`0/0 modules verified` (both exit 0), while `step-5`'s `test --module <id>` on an
-unplanned module reports a finding and exits 1.
+`0/0 modules covered` with `no modules or verification checks yet` (both exit
+0), while `step-5`'s `test --module <id>` on an unplanned module reports a
+finding and exits 1. `next` now returns `PLAN_PROJECT` for an empty plan.
 
 The commands that do not require a planned module were executed in a scratch copy
 of this repository (Bun 1.4.5): `setup init`, `ci`, `trust`, `verify`,
@@ -305,14 +306,14 @@ Every command supports `--help`; JSON commands return the envelope
 | `mygrace verify` | Run declared `<check-N>` commands with a compact digest; writes `.mygrace/last-failures.md` on failure. Flags: `--module`, `--all`, `--changed`, `--base`, `--files`, `--require-markers`, `--concurrency 1-8`, `--allow-commands`, `--allow-unsafe-commands`, `--format`, `--path`; policy refusals exit 2. |
 | `mygrace trust` | Review declared commands and write `.mygrace/trust.json`. Flags: `--check` (read-only), `--diff`, `--revoke`, `--allow-commands`, `--format`, `--path`. Human CLI checkpoint only; MCP `mygrace_trust` is read-only. |
 | `mygrace module` | `new M-X --name ... --path ... --test ... [--type --depends --phase --priority --command --root --format]` · `open`/`close` (`--path`, `--format`) — atomic STATUS across module, verification and both indexes. |
-| `mygrace verification` | `scaffold M-X --test <existing test> [--command --priority --root --format]` — create `V-M-XXX.xml` + index row. |
+| `mygrace verification` | `scaffold M-X [--test <test>] [--command --priority --root --format]` (omit `--test` → planned placeholder) — create `V-M-XXX.xml` + index row. |
 | `mygrace phase` | `new Phase-N --name ... [--description --root --format]` · `open`/`close` (`--path`, `--format`) · `freeze Phase-N [--force]` (writes `docs/freeze.json`). |
 | `mygrace inspect` | Readers: `module index\|find\|show\|list\|shard` (find/list: `--status`, `--type`; show: `--with-verification`; shard: `--group-by`, `--apply`, `--dry-run`), `phase index\|show`, `verification index [--priority]`, `file show <path> [--root --contracts --blocks]`. |
 | `mygrace context` | Worker context: `packet M-X`, `focus M-X`, `cost` (budget), `guidance <query>` (`--id`, `--pack`, `--lock`, `--check-lock`, `--sign`, `--keygen`, `--registry`, `--check-registry`, `--allow-commands`, `--allow-unsafe-commands`). |
 | `mygrace setup` | `init` (scaffold), `install` (DSH skills + MCP row), `hooks` (git guardrails), `guard` (DSH guard bundle), `ci` (GitHub Actions gate), `doctor` (diagnostics). See [Setup, guardrails and adoption tooling](#setup-guardrails-and-adoption-tooling). |
 | `mygrace trace` | Trace one module end-to-end: requirements → module → verification → tests → command → phases → dependents. Flags: `--module`, `--code`, `--strict-contracts`, `--format`, `--path`. |
 | `mygrace impact` | Map changed files (`--files`, `--staged`, `--since`) to modules, dependents, verification, phases. Flags: `--code-graph`, `--format`, `--path`. |
-| `mygrace next` | Deterministic advice ladder: init → index → lint → coverage → trust → verify → warnings → next phase. Flags: `--format`, `--path`. |
+| `mygrace next` | Deterministic advice ladder: init → index → lint → coverage → trust → verify → warnings → **plan** → next phase. Flags: `--format`, `--path`. |
 | `mygrace projects` | Monorepo discovery with per-project counts, lint and coverage. Flags: `--depth`, `--strict`, `--format`, `--path`. |
 | `mygrace integrations` | Detect optional tools (Octocode, Archify, Modern Web Guidance), versions and ranges. Flags: `--format`, `--path`. |
 | `mygrace diagram` | Deterministic Archify IR: `--kind architecture\|workflow\|tree`, `--format text\|json\|html\|mermaid`, `--out`, `--quality standard\|showcase`, `--check`, `--path`. |
@@ -425,9 +426,13 @@ Non-interactive scaffolding of `docs/`, indexes, `AGENTS.md`, and
 `--force`, `--from-code`, `--max-modules` (1–60), `--verify-kit` (with
 `--from-code`).
 
-- `--from-code` detects source/test layouts (Python auto-detects `pytest` and
-  `sourceDirs`), drafts modules, verification entries and Phase-1, and writes
-  `docs/adoption-report.md`; it changes docs only, never source or tests.
+- `--from-code` detects source/test layouts and drafts modules, verification
+  entries and Phase-1, writing `docs/adoption-report.md`; docs only, never source
+  or tests. Python auto-detects `pytest`/`sourceDirs`; JS/TS detects
+  npm/pnpm/yarn/bun from `packageManager`/lockfiles, uses `scripts.test` or
+  vitest/jest/mocha, cleans route-bracket names (`[[...slugs]]` → `slugs`), and
+  infers simple relative-import dependencies. Modules without matched tests get
+  explicit `planned="true"` test placeholders instead of a bare test command.
 - `--verify-kit` additionally writes `docs/verification/PLAYBOOK.md`,
   `features/README.md`, `scenarios/README.md`, `scenarios/_kit.mjs` (helpers:
   `runCommand`, `freePort`, `tmpDir`, `cleanup`, `startService`,
@@ -570,10 +575,11 @@ mygrace radar call --tool search_news --args '{"query":"AI","limit":5}'
   (`INTEGRATION_*`); timeout/invalid output exit 1; TrendRadar `success:false`
   exits 1 with `RADAR_TOOL_ERROR`; status is advisory exit 0. External content
   is untrusted data — never executed or auto-persisted.
-- **Tested against:** TrendRadar 6.12.0 / MCP 4.2.0 (stdio real smoke:
-  `status`, `range`, `news-by-date` with stored 2025-12-27 demo data; `latest`
-  correctly reported no current data as `RADAR_TOOL_ERROR`). CI uses fake
-  stdio and loopback HTTP MCP servers; no real TrendRadar or network in CI.
+- **Tested against:** TrendRadar 6.12.0 / MCP 4.2.0 — `bun run test:integrations:trendradar`
+  with `MYGRACE_TRENDRADAR_ROOT=/path/to/TrendRadar` runs the real stdio smoke
+  (`status`, `range`, `news-by-date` with stored 2025-12-27 demo data; `latest`
+  reported no current data as `RADAR_TOOL_ERROR`). CI uses 14 fake stdio/HTTP/CLI
+  E2E tests; no real TrendRadar or network in CI.
 - **Not included in Phase 1:** live web search/read-article, notifications,
   crawling/sync, remote storage, config inspection, non-loopback HTTP, HTTP
   authentication, or a bundled TrendRadar install. Those need a new ADR and
@@ -597,9 +603,18 @@ mygrace radar call --tool search_news --args '{"query":"AI","limit":5}'
   [--map <name>] [--evidence-dir <dir>]` spawns each scenario, records
   commit/dirty/exit/duration/stdout/stderr/summary under
   `.mygrace/evidence/<run-id>/`, and exits nonzero on failure.
+- **Planned test files:** `<file planned="true">` inside `<test-files>` marks a
+  design-time placeholder. Lint/CI report info findings (`TEST_FILE_PLANNED`,
+  `TEST_FILES_PLANNED`) instead of errors while the V-M is `STATUS="pending"`/`wip`;
+  `next` keeps `ADD_VERIFICATION_COVERAGE` until they are implemented. `--test`
+  is optional for `module new`/`verification scaffold`; a done V-M with no
+  `<test-files>` is an error in both lint and CI.
 - **Blind spots and counterexamples:** optional `<blind-spots>` (scenario +
   substitute) and `<counterexamples>` (scenario + `baseline="fail|pass|absent"` +
-  `evidence`) in V-M files; `lint/ci --require-counterexamples` warns
+  `evidence`) in V-M files; blind-spot and counterexample scenario references
+  must match an existing `<scenario-N>` (`*_UNKNOWN_SCENARIO`), blind-spot notes
+  shorter than 10 chars warn (`BLIND_SPOT_DESCRIPTION_SHORT`);
+  `lint/ci --require-counterexamples` warns
   `COUNTEREXAMPLE_MISSING` for V-M with scenarios but no counterexample. Trace
   reports readiness counts when present.
 - **Honest limits:** the trust record hashes the declared command string, not
@@ -666,11 +681,12 @@ that prove the change. Scope precedence: `--files` → `--staged` → `--since <
 → `git diff HEAD`; `--files` works without git, and no source at all is a usage
 error (exit 2).
 
-**`mygrace next`** returns exactly one recommendation from a fixed nine-code
+**`mygrace next`** returns exactly one recommendation from a fixed ten-code
 ladder: `INIT_PROJECT`, `FIX_INDEX`, `FIX_LINT_ERRORS`,
 `ADD_VERIFICATION_COVERAGE`, `TRUST_COMMANDS`, `VERIFY_MODULE`,
-`REFRESH_WARNINGS`, `NEXT_PHASE`, `NOTHING_TO_DO` — with `NEXT` / `WHY` / `RUN` /
-`IDS` / `CODE` text lines or a JSON action. Advice never fails the build (exit
+`REFRESH_WARNINGS`, `PLAN_PROJECT`, `NEXT_PHASE`, `NOTHING_TO_DO` — with `NEXT` /
+`WHY` / `RUN` / `IDS` / `CODE` text lines or a JSON action. `PLAN_PROJECT` fires
+when modules or phases are missing (requirements alone are not a plan). Advice never fails the build (exit
 `0`; usage/config errors exit `2`), and the same tree always yields the same
 advice.
 
@@ -927,7 +943,8 @@ index entry.
 
 ```bash
 bun run typecheck               # tsc --noEmit (strict)
-bun test                        # unit/integration tests (831 tests / 44 files); use test:scoped for test/ only
+bun test                        # unit/integration tests (845 tests / 44 files); use test:scoped for test/ only
+bun run test:integrations:trendradar  # optional real TrendRadar smoke (needs MYGRACE_TRENDRADAR_ROOT)
 bun run test:demo               # demo-store integration tests
 bun run lint:demo               # lint the checked-in demo (must be 0/0)
 bun run validate:marketplace    # packaging/skills/version truth gate

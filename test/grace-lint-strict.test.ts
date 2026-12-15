@@ -344,7 +344,7 @@ describe("path and dependency integrity", () => {
     expect(codes(findingsFor(root, relaxedConfig()))).toContain("MODULE_PATH_MISSING");
   });
 
-  test("missing <file> and <check-N> paths are TEST_FILE_NOT_FOUND (regression v3.9.0)", () => {
+  test("missing <file> and <check-N> paths are TEST_FILE_NOT_FOUND once per unique path", () => {
     const root = project({
       graph: `<GraphIndex>\n  <M-A NAME="A" TYPE="CORE" STATUS="done" PATH="src/a.ts" VERIFICATION_REF="V-M-A" />\n</GraphIndex>\n`,
       verification: `<VerificationIndex>\n  <V-M-A MODULE="M-A" PRIORITY="high" STATUS="done" />\n</VerificationIndex>\n`,
@@ -355,7 +355,52 @@ describe("path and dependency integrity", () => {
       files: { "src/a.ts": "export const a = 1;\n" },
     });
     const found = findingsFor(root, relaxedConfig()).filter((item) => item.code === "TEST_FILE_NOT_FOUND");
-    expect(found.length).toBeGreaterThanOrEqual(2);
+    expect(found.length).toBe(1);
+  });
+
+  test("planned test files are info/planned, not errors, while the V-M is pending", () => {
+    const root = project({
+      graph: `<GraphIndex>\n  <M-A NAME="A" TYPE="CORE" STATUS="pending" PATH="src/a.ts" VERIFICATION_REF="V-M-A" />\n</GraphIndex>\n`,
+      verification: `<VerificationIndex>\n  <V-M-A MODULE="M-A" PRIORITY="high" STATUS="pending" />\n</VerificationIndex>\n`,
+      modules: { "M-A.xml": `<M-A NAME="A" TYPE="CORE" STATUS="pending"><path>src/a.ts</path><verification-ref>V-M-A</verification-ref></M-A>` },
+      verifications: {
+        "V-M-A.xml": `<V-M-A MODULE="M-A" PRIORITY="high" STATUS="pending"><test-files><file planned="true">src/a.test.ts</file></test-files><module-checks><check-1>bun test src/a.test.ts</check-1></module-checks></V-M-A>`,
+      },
+      files: { "src/a.ts": "export const a = 1;\n" },
+    });
+    const codesFound = findingsFor(root, relaxedConfig());
+    expect(codesFound.some((item) => item.code === "TEST_FILE_NOT_FOUND")).toBe(false);
+    expect(codesFound.some((item) => item.code === "TEST_FILE_PLANNED" && item.severity === "info")).toBe(true);
+  });
+
+  test("done verification without <test-files> is an error, matching ci coverage", () => {
+    const root = project({
+      graph: `<GraphIndex>\n  <M-A NAME="A" TYPE="CORE" STATUS="done" PATH="src/a.ts" VERIFICATION_REF="V-M-A" />\n</GraphIndex>\n`,
+      verification: `<VerificationIndex>\n  <V-M-A MODULE="M-A" PRIORITY="high" STATUS="done" />\n</VerificationIndex>\n`,
+      modules: { "M-A.xml": `<M-A NAME="A" TYPE="CORE" STATUS="done"><path>src/a.ts</path><verification-ref>V-M-A</verification-ref></M-A>` },
+      verifications: {
+        "V-M-A.xml": `<V-M-A MODULE="M-A" PRIORITY="high" STATUS="done"><test-files></test-files><module-checks><check-1>true</check-1></module-checks></V-M-A>`,
+      },
+      files: { "src/a.ts": "export const a = 1;\n" },
+    });
+    const found = findingsFor(root, relaxedConfig());
+    expect(found.some((item) => item.code === "VERIFICATION_WITHOUT_TEST_FILES" && item.severity === "error")).toBe(true);
+  });
+
+  test("blind spots/counterexamples validate scenario references and short descriptions", () => {
+    const root = project({
+      graph: `<GraphIndex>\n  <M-A NAME="A" TYPE="CORE" STATUS="done" PATH="src/a.ts" VERIFICATION_REF="V-M-A" />\n</GraphIndex>\n`,
+      verification: `<VerificationIndex>\n  <V-M-A MODULE="M-A" PRIORITY="high" STATUS="done" />\n</VerificationIndex>\n`,
+      modules: { "M-A.xml": `<M-A NAME="A" TYPE="CORE" STATUS="done"><path>src/a.ts</path><verification-ref>V-M-A</verification-ref></M-A>` },
+      verifications: {
+        "V-M-A.xml": `<V-M-A MODULE="M-A" PRIORITY="high" STATUS="done"><test-files><file>src/a.test.ts</file></test-files><module-checks><check-1>true</check-1></module-checks><scenarios><scenario-1 kind="success">works</scenario-1></scenarios><blind-spots><blind-spot scenario="s" substitute="x">c</blind-spot></blind-spots><counterexamples><counterexample scenario="N" baseline="fail" evidence="run" /></counterexamples></V-M-A>`,
+      },
+      files: { "src/a.ts": "export const a = 1;\n", "src/a.test.ts": "// test\n" },
+    });
+    const codesFound = codes(findingsFor(root, relaxedConfig()));
+    expect(codesFound).toContain("BLIND_SPOT_UNKNOWN_SCENARIO");
+    expect(codesFound).toContain("BLIND_SPOT_DESCRIPTION_SHORT");
+    expect(codesFound).toContain("COUNTEREXAMPLE_UNKNOWN_SCENARIO");
   });
 
   test("structured evidence is validated (missing attrs/duplicate/stale)", () => {

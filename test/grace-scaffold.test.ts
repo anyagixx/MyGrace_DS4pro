@@ -86,6 +86,22 @@ describe("scaffold commands", () => {
     }
   });
 
+  test("module new without --test creates a pending verification with a planned test placeholder", async () => {
+    const root = baseProject();
+    try {
+      writeFileSync(join(root, "src", "b.ts"), "export const b = 2;\n");
+      await run(commandOf(moduleLifecycleCommand, "new"), {
+        id: "M-B", name: "Beta", type: "CORE_LOGIC", path: "src/b.ts", depends: "", root,
+      });
+      const v = readFileSync(join(root, "docs/verification/V-M-B.xml"), "utf-8");
+      expect(v).toContain('STATUS="pending"');
+      expect(v).toContain('<file planned="true">test/b.test.ts</file>');
+      expect(v).toContain("bun test test/b.test.ts");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   test("phase new creates a phase file and plan-index row", async () => {
     const root = baseProject();
     try {
@@ -107,6 +123,21 @@ describe("scaffold commands", () => {
       });
       expect(existsSync(join(root, "docs/verification/V-M-B.xml"))).toBe(true);
       expect(readFileSync(join(root, "docs/verification-index.xml"), "utf-8")).toContain("V-M-B");
+      expect(readFileSync(join(root, "docs/verification/V-M-B.xml"), "utf-8")).not.toContain('planned="true"');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("verification scaffold without --test creates a planned placeholder and stays lint-info", async () => {
+    const root = baseProject();
+    try {
+      writeFileSync(join(root, "docs/graph-index.xml"), `<GraphIndex project="T" version="1.0.0">\n  <M-B NAME="B" TYPE="UTILITY" STATUS="pending" PATH="src/a.ts" VERIFICATION_REF="V-M-B" />\n</GraphIndex>\n`);
+      writeFileSync(join(root, "docs/modules/M-B.xml"), `<M-B NAME="B" TYPE="UTILITY" STATUS="pending"><path>src/a.ts</path></M-B>`);
+      await run(commandOf(verificationScaffoldGroup, "scaffold"), { id: "M-B", root });
+      const v = readFileSync(join(root, "docs/verification/V-M-B.xml"), "utf-8");
+      expect(v).toContain('<file planned="true">test/m-b.test.ts</file>');
+      expect(v).toContain("bun test test/m-b.test.ts");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

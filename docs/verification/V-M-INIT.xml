@@ -17,6 +17,7 @@
     <scenario-8 kind="success">--from-code --verify-kit writes playbook, guides and a runner that passes/fails scenarios and records evidence; _kit.mjs isolates a localhost service, runs CLI, writes evidence and stops only its own process group; --verify-kit without --from-code exits 2.</scenario-8>
     <scenario-6 kind="failure">--from-code with no source files exits 2 with an actionable usage error.</scenario-6>
     <scenario-7 kind="success">Test discovery excludes __init__.py/conftest.py, matches nested parent dirs and maps all tests for a single-module draft; 35+ test files are packed so V stays within 60 lines.</scenario-7>
+    <scenario-6 kind="success">JS/TS --from-code detects package manager/test runner, cleans route-bracket names, infers relative-import dependencies, and writes planned test placeholders for unmatched modules without bare bun commands.</scenario-6>
   </scenarios>
 
   <required-log-markers>

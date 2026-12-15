@@ -9,6 +9,53 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.19.0] — 2026-12-16
+
+Review-feedback fixes with regression tests + stronger TrendRadar tests.
+
+### Fixed (external agent review of 4.17.0)
+
+- **`next` on an empty plan:** modules/phases at 0 now returns **`PLAN_PROJECT`**
+  ("requirements are not a plan") instead of `NOTHING_TO_DO`; the misleading
+  "every plan phase is done" claim is gone. Ladder is now ten codes.
+- **Honest `ci` output:** text says `N/N modules covered (verification declared;
+  checks not executed)`, lists planned test files, adds `Tests: not run (pass
+  --tests …)`, and never claims "verified"/"consistent and verified" without
+  executed checks. Empty scaffolds say `0/0 modules covered` / `no modules or
+  verification checks yet`. `--tests` with trusted checks reports executed
+  checks.
+- **Blind spots/counterexamples:** scenario references are validated
+  (`BLIND_SPOT_UNKNOWN_SCENARIO`, `COUNTEREXAMPLE_UNKNOWN_SCENARIO`); blind-spot
+  notes under 10 characters warn (`BLIND_SPOT_DESCRIPTION_SHORT`); duplicate
+  missing test paths are reported once.
+- **Lint/CI alignment + planned tests:** `planned="true"` on `<file>` marks a
+  test placeholder; a pending/wip V-M may declare planned or empty test-files
+  as info (`TEST_FILE_PLANNED` / `TEST_FILES_PLANNED`), while a done V-M without
+  test-files is `VERIFICATION_WITHOUT_TEST_FILES` in both lint and CI. Missing
+  paths are deduped; `--test` is optional for `module new` and `verification
+  scaffold` (creates a planned placeholder); `planModuleTest` refuses
+  planned-only tests; `next` keeps `ADD_VERIFICATION_COVERAGE` until planned
+  files are implemented.
+- **`setup init --from-code`:** JS/TS package manager and test runner detection
+  (`packageManager`/lockfiles → npm/pnpm/yarn/bun; `scripts.test` or
+  vitest/jest/mocha), route-bracket name cleanup (`[[...slugs]]` → `slugs`),
+  simple relative-import `DEPENDS` inference, and planned test placeholders for
+  unmatched modules instead of a bare `bun test` command. Grouping remains
+  directory-based (nested boundaries still need review).
+
+### Added / tests
+
+- Radar CLI E2E through the real CLI in `test/grace-radar.test.ts` (status/latest/tools/exit 2),
+  `mygrace_radar` MCP schema/argv test, and re-runnable real smoke
+  `bun run test:integrations:trendradar` (requires
+  `MYGRACE_TRENDRADAR_ROOT`; status/range required, news/latest reported
+  honestly). Test count: **845 tests / 44 files**.
+- Regression tests for PLAN_PROJECT, honest CI wording/empty scaffold, planned
+  test files, blind-spot/counterexample refs, dedupe, optional `--test`, and
+  from-code JS/TS heuristics.
+- Docs: README/AGENTS/architecture/MATURITY/ADR-18/module/verification updates;
+  review notes recorded in CHANGELOG/ROADMAP/scorecard.
+
 ## [4.18.0] — 2026-12-16
 
 Optional external TrendRadar MCP integration (ADR-18) — GPL-3.0 tool stays external.

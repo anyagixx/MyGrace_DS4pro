@@ -7,7 +7,8 @@ import { describe, expect, test } from "bun:test";
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { cloneDefault } from "../src/grace-config";
 import { buildIntegrationsStatus, resolveTrendRadarIntegration } from "../src/grace-integrations";
@@ -22,6 +23,7 @@ import {
 const POSIX_ONLY = process.platform !== "win32";
 const FIXTURE = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "trendradar", "fake-trendradar-mcp.mjs");
 const FIXTURE_HTTP = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "trendradar", "fake-trendradar-http.mjs");
+const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 function makeRoot(appVersion = "6.12.0", mcpVersion = "4.2.0"): string {
   const root = mkdtempSync(join(tmpdir(), "mygrace-trendradar-"));
@@ -269,4 +271,52 @@ describe("radar HTTP loopback", () => {
       rmSync(root, { recursive: true, force: true });
     }
   }, 20000);
+});
+
+describe("radar CLI end-to-end", () => {
+  posixTest("cli status/latest/tools and unavailable exit codes", () => {
+    const fake = makeFake("ok");
+    try {
+      const env = { ...process.env, MYGRACE_TRENDRADAR_ROOT: fake.root, MYGRACE_TRENDRADAR_BIN: fake.bin };
+      const latest = spawnSync(process.execPath, ["run", "src/grace.ts", "radar", "latest", "--limit", "2", "--format", "json", "--path", REPO], {
+        cwd: REPO,
+        env,
+        encoding: "utf-8",
+      });
+      expect(latest.status).toBe(0);
+      const parsed = JSON.parse(latest.stdout) as { data: { tool: string; result: { arguments: { limit: number } } } };
+      expect(parsed.data.tool).toBe("get_latest_news");
+      expect(parsed.data.result.arguments.limit).toBe(2);
+
+      const status = spawnSync(process.execPath, ["run", "src/grace.ts", "radar", "status", "--format", "text", "--path", REPO], {
+        cwd: REPO,
+        env,
+        encoding: "utf-8",
+      });
+      expect(status.status).toBe(0);
+      expect(status.stdout).toContain("MyGRACE TrendRadar");
+      expect(status.stdout).toContain("Connected:  yes");
+
+      const tools = spawnSync(process.execPath, ["run", "src/grace.ts", "radar", "tools", "--format", "json", "--path", REPO], {
+        cwd: REPO,
+        env,
+        encoding: "utf-8",
+      });
+      expect(tools.status).toBe(0);
+      const toolsParsed = JSON.parse(tools.stdout) as { data: { allowedTools: string[]; excludedTools: string[] } };
+      expect(toolsParsed.data.allowedTools.length).toBe(21);
+      expect(toolsParsed.data.excludedTools.length).toBe(10);
+
+      const unavailable = spawnSync(process.execPath, ["run", "src/grace.ts", "radar", "latest", "--format", "json", "--path", REPO], {
+        cwd: REPO,
+        env: { ...process.env, MYGRACE_TRENDRADAR_ROOT: "", MYGRACE_TRENDRADAR_BIN: "" },
+        encoding: "utf-8",
+      });
+      expect(unavailable.status).toBe(2);
+      const unavailableParsed = JSON.parse(unavailable.stdout) as { error: { code: string } };
+      expect(unavailableParsed.error.code).toBe("INTEGRATION_UNAVAILABLE");
+    } finally {
+      fake.cleanup();
+    }
+  });
 });

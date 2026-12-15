@@ -10,6 +10,7 @@
 
   <scenarios>
     <scenario-1 kind="success">A conforming project passes the gate with exit 0 and a clean digest.</scenario-1>
+    <scenario-6 kind="success">v4.19.0: text output says modules "covered" and checks "not executed" without --tests; empty scaffolds say "no modules or verification checks yet"; planned test files are counted; no "verified" claim without execution.</scenario-6>
     <scenario-2 kind="failure">Coverage gaps, lint findings, unreadable indexes and untrusted test requests produce coded findings and the documented exit code.</scenario-2>
   </scenarios>
 
