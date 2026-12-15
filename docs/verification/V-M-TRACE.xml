@@ -9,6 +9,7 @@
   </module-checks>
 
   <scenarios>
+    <scenario-0 kind="success">Trace reports readiness counts (blind spots/substitutes/counterexamples) in text and JSON when V-M declares them; existing projects without blocks are unchanged.</scenario-0>
     <scenario-1 kind="success">A module with verification, test files and a declared command traces end to end: module line, verification (priority/status), test files with existence and line counts, command provenance [verification], phases and dependents; exit 0.</scenario-1>
     <scenario-2 kind="failure">Missing verification ref, missing verification file, missing test file and missing module PATH are errors (exit 1) with stable codes; a browsable partial chain still renders.</scenario-2>
     <scenario-3 kind="success">A verification id (V-M-XXX) resolves to its module; JSON mode returns the ADR-8 envelope with the documented data shape.</scenario-3>

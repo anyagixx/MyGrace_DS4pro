@@ -146,6 +146,12 @@ export interface TraceVerification {
   status: string | null;
   testFiles: TraceTestFile[];
   command: TraceCommand;
+  /** v4.9.2: explicit verification-readiness gaps, present only when declared. */
+  readiness?: {
+    blindSpots: number;
+    blindSpotSubstitutes: number;
+    counterexamples: number;
+  };
 }
 
 export interface TraceRequirement {
@@ -628,6 +634,17 @@ function buildVerification(
     );
   }
 
+  const blindSpotElements = findElements(verificationDocument, (element) => element.tag === "blind-spot");
+  const counterexampleElements = findElements(verificationDocument, (element) => element.tag === "counterexample");
+  const readiness =
+    blindSpotElements.length + counterexampleElements.length === 0
+      ? undefined
+      : {
+          blindSpots: blindSpotElements.length,
+          blindSpotSubstitutes: blindSpotElements.filter((element) => (element.attrs.substitute ?? "").trim() !== "").length,
+          counterexamples: counterexampleElements.length,
+        };
+
   return {
     verification: {
       id: verificationId,
@@ -637,6 +654,7 @@ function buildVerification(
       status,
       testFiles,
       command,
+      ...(readiness === undefined ? {} : { readiness }),
     },
     findings,
   };
@@ -984,7 +1002,11 @@ function formatVerification(verification: TraceVerification): string {
       : verification.testFiles
           .map((testFile) => `${testFile.file} ${testFile.exists ? "✔" : "✗"}${testFile.lines === undefined ? "" : ` (${testFile.lines} lines)`}`)
           .join(", ");
-  return `  → verification ${verification.id} (${meta}): ${files}`;
+  const readiness =
+    verification.readiness === undefined
+      ? ""
+      : `; readiness: ${verification.readiness.blindSpots} blind spot(s) (${verification.readiness.blindSpotSubstitutes} with substitute), ${verification.readiness.counterexamples} counterexample(s)`;
+  return `  → verification ${verification.id} (${meta}): ${files}${readiness}`;
 }
 
 /** Compact human tree for `--format text`. */

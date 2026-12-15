@@ -47,6 +47,20 @@ and the `Not covered` section.
   run `mygrace trust` (human checkpoint). MyGRACE and its guard never record
   trust automatically.
 
+## Wiring the runner into a module check (trust cycle)
+
+1. Review `scripts/mygrace-verify/` and the scenario scripts as code.
+2. Keep `<check-1>` for unit tests; append a second check to the module's
+   `docs/verification/V-M-XXX.xml`:
+   ```xml
+   <check-2>node scripts/mygrace-verify/verify.mjs run --evidence-dir .mygrace/evidence/verify-run</check-2>
+   ```
+3. Record human trust after reviewing commands: `mygrace trust --path .`, then
+   run `mygrace verify --module M-XXX --path .`.
+4. The runner's evidence lands in `.mygrace/evidence/verify-run/`. The declared
+   command string is hashed by trust; the runner and scenario scripts are
+   **not** hashed — review them like code (see `SECURITY.md`).
+
 ## Blind spots and counterexamples
 
 In `docs/verification/V-M-XXX.xml`, optional blocks keep gaps honest:

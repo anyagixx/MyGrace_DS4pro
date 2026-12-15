@@ -9,6 +9,30 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.9.2] — 2026-12-15
+
+Trust-gated runner wiring and trace readiness (Wave 17).
+
+### Added
+
+- **PLAYBOOK trust cycle:** exact example of wiring the scenario runner as a
+  second check (`<check-2>node scripts/mygrace-verify/verify.mjs run …</check-2>`),
+  reviewing, `mygrace trust`, then `mygrace verify`; explicitly states that trust
+  hashes the command string, not the runner/scenario scripts.
+- **`mygrace trace` readiness:** when a V-M file declares `<blind-spot>` /
+  `<counterexample>` blocks, text and JSON report `readiness
+  { blindSpots, blindSpotSubstitutes, counterexamples }`; existing outputs
+  without those blocks are unchanged.
+- New integration test proves the full trust cycle: `verify` refuses untrusted
+  runner checks with exit 2, then after trust runs both checks, executes the
+  scenario runner, and writes `.mygrace/evidence/.../summary.json` + stdout.
+- Verify-kit test now asserts trace readiness counts on a map/block fixture.
+
+### Changed
+
+- Suite: **808 tests / 42 files**; docs/M-TRACE/V-M-TRACE/M-INIT/ROADMAP/
+  CHANGELOG v4.9.2; no CLI flag/MCP/trust semantics change.
+
 ## [4.9.1] — 2026-12-15
 
 Verification-kit adapters and isolation helpers (Wave 17).

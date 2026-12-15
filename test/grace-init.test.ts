@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { CONFIG_FILENAME, DEFAULT_CONFIG } from "../src/grace-config";
+import { writeTrustRecord } from "../src/grace-test";
 
 const REPO_ROOT = join(import.meta.dirname, "..");
 const CLI = join(REPO_ROOT, "src", "grace.ts");
@@ -285,6 +286,9 @@ describe("setup init", () => {
       const v = readFileSync(vPath, "utf-8")
         .replace("</V-M-001>", '  <blind-spots>\n    <blind-spot scenario="S02" substitute="test/index.test.js">native dialog cannot be driven</blind-spot>\n  </blind-spots>\n  <counterexamples>\n    <counterexample scenario="S01" baseline="fail" evidence="counterexample-run" />\n  </counterexamples>\n</V-M-001>');
       writeFileSync(vPath, v);
+      const traceOut = execFileSync(process.execPath, ["run", CLI, "trace", "M-001", "--path", project, "--format", "json"], { encoding: "utf-8", env: { ...process.env }, stdio: ["ignore", "pipe", "pipe"] });
+      const traceEnvelope = JSON.parse(traceOut) as { data: { verification: { readiness?: { blindSpots: number; blindSpotSubstitutes: number; counterexamples: number } } } };
+      expect(traceEnvelope.data.verification.readiness).toEqual({ blindSpots: 1, blindSpotSubstitutes: 1, counterexamples: 1 });
       const lint = execFileSync(process.execPath, ["run", CLI, "lint", "--path", project, "--strict"], { encoding: "utf-8", env: { ...process.env }, stdio: ["ignore", "pipe", "pipe"] });
       expect(lint).toContain("All checks passed");
     });
@@ -369,6 +373,39 @@ describe("setup init", () => {
       expect(probe.response.marker).toBe("isolated");
       const summary = JSON.parse(readFileSync(join(project, ".mygrace", "evidence", "adapter-run", "summary.json"), "utf-8")) as { passed: number };
       expect(summary.passed).toBe(1);
+    });
+  }, 60_000);
+
+  test("a scenario runner check is trust-gated and runs through mygrace verify", () => {
+    withTempDir((project) => {
+      mkdirSync(join(project, "src"), { recursive: true });
+      mkdirSync(join(project, "test"), { recursive: true });
+      writeFileSync(join(project, "src", "app.js"), "export const x = 1;\n");
+      writeFileSync(join(project, "test", "app.test.js"), 'test("x", () => {});\n');
+      expect(runInit(project, ["--from-code", "--verify-kit", "--name", "TrustedKit"]).status).toBe(0);
+      mkdirSync(join(project, "docs", "verification", "scenarios", "checkout"), { recursive: true });
+      writeFileSync(join(project, "docs", "verification", "scenarios", "checkout", "smoke.mjs"), 'console.log("smoke PASS");\n');
+      const vPath = join(project, "docs", "verification", "V-M-001.xml");
+      writeFileSync(vPath, readFileSync(vPath, "utf-8").replace("</module-checks>", '  <check-2>node scripts/mygrace-verify/verify.mjs run --evidence-dir .mygrace/evidence/trusted-run</check-2>\n  </module-checks>'));
+      // Without trust, verify must refuse rather than execute the runner.
+      let refused = 0;
+      let refusalOutput = "";
+      try {
+        execFileSync(process.execPath, ["run", CLI, "verify", "--module", "M-001", "--path", project], { encoding: "utf-8", env: { ...process.env }, stdio: ["ignore", "pipe", "pipe"] });
+      } catch (error) {
+        const details = error as { status?: number; stdout?: string; stderr?: string };
+        refused = details.status ?? 1;
+        refusalOutput = `${details.stdout ?? ""}${details.stderr ?? ""}`;
+      }
+      expect(refused).toBe(2);
+      expect(refusalOutput.toLowerCase()).toContain("trust");
+      // After human trust is recorded, both checks run and the runner writes evidence.
+      writeTrustRecord(project);
+      const verified = execFileSync(process.execPath, ["run", CLI, "verify", "--module", "M-001", "--path", project], { encoding: "utf-8", env: { ...process.env }, stdio: ["ignore", "pipe", "pipe"] });
+      expect(verified).toContain("2 ok");
+      const summary = JSON.parse(readFileSync(join(project, ".mygrace", "evidence", "trusted-run", "summary.json"), "utf-8")) as { passed: number };
+      expect(summary.passed).toBe(1);
+      expect(readFileSync(join(project, ".mygrace", "evidence", "trusted-run", "checkout", "smoke", "stdout.log"), "utf-8")).toContain("smoke PASS");
     });
   }, 60_000);
 
