@@ -1,10 +1,10 @@
 # MyGRACE Roadmap — from audit findings to a professional agent engineering harness
 
-> Status: **v4.14.0 shipped 2026-12-15** — onboarding hardened (Python auto-detect, test mapping, adoption report), Node runtime + `--node` install, maturity tiers/doctor, adoption kit/support/maintainer policy, and an author-run evaluation on `pallets/click` plus a third-party tokenizer measurement. CLI 18 commands / 21 MCP tools / 15 skills. Phase-5 stays wip for external adoption; remaining gaps are external evaluators/users, a second security reviewer and a second maintainer. Baseline: v1.0.1 as audited on 2026-11-22
+> Status: **v4.15.0 shipped 2026-12-15** — onboarding hardened (Python auto-detect, test mapping, adoption report), Node runtime + `--node` install, maturity tiers/doctor, adoption kit/support/maintainer policy, and an author-run evaluation on `pallets/click` plus a third-party tokenizer measurement. CLI 18 commands / 21 MCP tools / 15 skills. Phase-5 stays wip for external adoption; remaining gaps are external evaluators/users, a second security reviewer and a second maintainer. Baseline: v1.0.1 as audited on 2026-11-22
 > (see `analysis/00-EXECUTIVE-ASSESSMENT.md` and appendices 01–04).
 > Target: a tool that AI coding agents can use with confidence on software of **any complexity** —
 > from a 3-module script to a 500-module monorepo, on repos you do not fully trust.
-> **v4.14.0 shipped evidence:** `bun run release:check` green (typecheck 0,
+> **v4.15.0 shipped evidence:** `bun run release:check` green (typecheck 0,
 > **818 tests / 43 files**, coverage 94.32% functions / 88.75% lines, demo lint,
 > doc-truth gates, pack-smoke, diagram IR freshness, capsule validation),
 > `mygrace ci --path .` PASS on this repository (**33 modules / 5 phases /
@@ -371,7 +371,17 @@ not code changes to the core.
 
 - ✅ v4.14.0: `bun run validate:skills` validates 15 skill frontmatters, catalog counts/names in AGENTS/README, CLI command/flag references and generated DSH bundle; wired into `ci`/`release:check` and CI; 2 tests (818 tests / 43 files).
 - ✅ `docs/review-rules.md` checklist + `grace-reviewer` link; `grace-multiagent-execute` safety rules (one writer per file/module, controller-owned indexes, serialized global writes, explicit stop/steer, post-integration review).
-- Remaining: optional visual work; Wave 18 manual booted-session pilot/strict-default decision.
+- ✅ v4.15.0: conceptual Mermaid flows (`docs/visuals/review-and-guard.md`) for guard/gates, review and multi-agent ownership; final Wave 19–20 integrity/truth review recorded below.
+- Remaining: Wave 18 manual booted-session pilot/strict-default decision (deferred by request); external adoption remains 0.
+
+### Wave 19–20 final integrity/truth review (v4.15.0)
+
+Performed on `da2163c` + this docs commit (self-review; independent review not available — recorded honestly, not faked):
+
+- `bun run release:check` — PASS (typecheck, audit:prod, coverage check, 818 tests / 43 files, demo lint, self `ci`, `check:generated`, `diagram:check`, `capsule:validate`, `validate:marketplace`, `validate:docs`, `validate:skills`, `node:check`, `pack:smoke`).
+- `bun run publish:dry` — PASS (88 files, release tarball; packaged CLI 18 commands).
+- Manual doc truth: 15 skills, 21 MCP tools, 18 CLI commands, 33 modules, 5 phases (4 done, 1 wip), 33 verifications, 818 tests / 43 files, external users 0; guard live hook pilot marked pending/manual; independent review marked not performed.
+- Known limits unchanged: provenance is metadata (not cryptographic), freeze is drift discipline (`--force` refreezes), guard/hooks are workflow enforcement (not sandbox), `ci --tests` requires explicit trust decision, `validate:skills`/review rules are process checks.
 
 ## 6. Release gates checklist (copy into every release PR)
 

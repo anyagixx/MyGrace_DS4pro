@@ -9,6 +9,25 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.15.0] — 2026-12-15
+
+Wave 20 close-out: conceptual visuals + final integrity/truth review.
+
+### Added
+
+- **`docs/visuals/review-and-guard.md`** — conceptual Mermaid flows for the
+  guard/gates lifecycle, review flow and multi-agent write ownership; clearly
+  labelled conceptual (machine graph remains `mygrace diagram`), with links to
+  guard-pilot/review rules and explicit limits.
+- README/MATURITY/architecture links; ROADMAP final Wave 19–20 integrity/truth
+  review recorded with commands and honest limits (self-review; independent
+  review not performed; external users 0; guard live pilot pending).
+
+### Notes
+
+- Docs-only visually; no runtime or test-count changes (818 tests / 43 files).
+- Remaining: Wave 18 manual booted-session pilot and strict-default decision.
+
 ## [4.14.0] — 2026-12-15
 
 Wave 20: skills truth check + review and multi-agent safety rules.

@@ -13,7 +13,7 @@ It is a CLI (`mygrace`, 18 commands) plus an agent methodology (15 skills) and
 an MCP server (21 tools). It does not generate code, call a model, or send telemetry — it
 enforces traceability and context discipline for the agent you already use.
 
-Current version: `4.14.0` (trust hardening + docs truth; see [`docs/migrations/v4.0.md`](docs/migrations/v4.0.md))
+Current version: `4.15.0` (trust hardening + docs truth; see [`docs/migrations/v4.0.md`](docs/migrations/v4.0.md))
 
 > Distribution is **GitHub Releases + source**: there is no npm publication
 > (decision 2026-11-25). `@osovv` is a third-party scope (the project's starting
@@ -459,6 +459,8 @@ mygrace diagram --kind tree --format html    # capability hierarchy: project →
 mygrace diagram --kind workflow --format html # delivery plan: one lane per phase, sequential columns
 mygrace diagram --check                      # fails when any committed IR is stale
 ```
+
+Conceptual process flows (review, guard, multi-agent ownership; Mermaid): [`docs/visuals/review-and-guard.md`](docs/visuals/review-and-guard.md).
 
 Mapping rules: **architecture** shows modules with a legible primary-dependency
 backbone (Archify clean-flow requires it; the full declared graph stays in

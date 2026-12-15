@@ -4,7 +4,7 @@ MyGRACE is a young project. This page states plainly which surfaces are core,
 which are optional, and which are experimental, so users can decide what to
 depend on. It is the canonical tier list; `mygrace doctor` prints a summary row.
 
-Last reviewed: **v4.14.0** (2026-12-15).
+Last reviewed: **v4.15.0** (2026-12-15).
 
 ## Tiers
 
@@ -31,6 +31,7 @@ Last reviewed: **v4.14.0** (2026-12-15).
 | Surface | How it is enabled | Limits |
 |---|---|---|
 | **Node 22.6+ runtime** (`dist/grace.mjs`, `dist/grace-mcp.mjs`) | Release tarball includes `dist/`; source checkouts run `bun run build:node`; `setup install --node` writes the Node MCP row | Tested in CI on Node 26; package `bin` still runs the TS source under Bun. MCP over `dist/grace-mcp.mjs` launches `dist/grace.mjs` through `process.execPath`. |
+| **Conceptual visuals** | `docs/visuals/review-and-guard.md` (Mermaid) | Explains guard/review/multi-agent flows; machine graph remains `mygrace diagram`. conceptual, not live evidence. |
 | **`validate:skills`** | Repo script (CI + release gate) | Validates skill frontmatter/catalog counts/CLI references and generated DSH bundle sync; `docs/review-rules.md` and `grace-multiagent-execute` safety rules are process guidance, not runtime enforcement. |
 | **Cross-review ledger** | `docs/reviews/README.md` + local `docs/reviews/<Phase>.md` | Records independent/cross-model review or honestly records `NOT PERFORMED` when no second family/human is available; hashed by `phase freeze`; `--frozen` flags `FREEZE_REVIEWS_DRIFT`. Not proof of who reviewed. |
 | **`phase freeze` / `--frozen`** | Explicit command / opt-in flag | Writes committed `docs/freeze.json` hashing requirements, all V-M files and optional `docs/decisions/<Phase>.md`; `lint/ci --frozen` warns on missing freeze or drift. `--force` refreezes after review; drift is a discipline check, not an immutable ledger. |
