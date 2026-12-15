@@ -1039,7 +1039,7 @@ export const phaseFreezeCommand = defineCommand({
 });
 
 export const phaseLifecycleCommand = defineCommand({
-  meta: { name: "phase", description: "Phase lifecycle: new/open/close across phase + plan index" },
+  meta: { name: "phase", description: "Phase lifecycle: new/open/close/freeze across phase + plan index" },
   subCommands: {
     new: phaseNewCommand() as never,
     freeze: phaseFreezeCommand as never,

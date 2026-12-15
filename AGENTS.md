@@ -138,7 +138,7 @@ When `docs/graph-index.xml` approaches `indexCaps.graph`, shard it: `mygrace ins
 - `mygrace integrations status --path .` — detect optional external tools (Octocode/Archify/Modern Web Guidance) and tested versions; advisory only
 - `mygrace diagram [--kind architecture|workflow|tree] [--format json|mermaid|html] [--check]` — render the docs graph; `--check` verifies every committed IR
 - `mygrace capsule list|validate|qualify|run|continue` — experimental allowlisted routines (disabled unless `integrations.capsules.enabled`)
-- `mygrace module new|open|close <ID>` / `mygrace phase new|open|close <Phase-N>` — scaffold docs or atomically change STATUS; `mygrace verification scaffold <ID>` creates a V-file
+- `mygrace module new|open|close <ID>` / `mygrace phase new|open|close <Phase-N>` / `mygrace phase freeze <Phase-N>` — scaffold docs or atomically change STATUS; freeze acceptance hashes into `docs/freeze.json` (`lint/ci --frozen` checks drift); `mygrace verification scaffold <ID>` creates a V-file
 - `mygrace trust --path .` — review/record project commands; `--check` inspects, `--revoke` removes; dangerous patterns need `--allow-unsafe-commands`; `.mygrace/audit.log` records execution
 - `mygrace verify [--module M-XXX | --all | --changed] [--concurrency 1-8] [--require-markers]` — all checks, compact digest, policy refusals exit 2
 - `mygrace context packet M-XXX` / `focus M-XXX` / `cost` / `guidance "<query>"` — worker prompt / set / budget / domain guidance packs
