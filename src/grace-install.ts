@@ -159,6 +159,11 @@ export function mcpServerEntryPath(): string {
   return join(import.meta.dirname, "grace-mcp.ts");
 }
 
+/** Absolute path of the Node MCP bundle (`dist/grace-mcp.mjs`), built by `bun run build:node`. */
+export function nodeMcpServerEntryPath(): string {
+  return join(dirname(import.meta.dirname), "dist", "grace-mcp.mjs");
+}
+
 /** PATH-free CLI launcher written by `setup install` (POSIX only). */
 export function launcherPath(home: string): string {
   return join(home, "mygrace", "bin", process.platform === "win32" ? "mygrace.cmd" : "mygrace");
@@ -176,6 +181,8 @@ export interface McpPatchRowOptions {
   bunBinary?: string;
   /** MCP server script (defaults to this package's `src/grace-mcp.ts`). */
   serverEntry?: string;
+  /** Use the Node 22.6+ MCP bundle (`command: node`, no Bun run wrapper). */
+  node?: boolean;
 }
 
 /**
@@ -189,15 +196,21 @@ export interface McpPatchRowOptions {
  * is omitted and the server's own fallback applies).
  */
 export function mcpPatchRow(options: McpPatchRowOptions = {}): PatchRow {
-  const bunBinary = options.bunBinary ?? process.execPath;
-  const serverEntry = options.serverEntry ?? mcpServerEntryPath();
-  const config: PatchRow = {
-    transport: "stdio",
-    serverName: MCP_SERVER_NAME,
-    command: bunBinary,
-    args: ["run", serverEntry],
-  };
-  if (options.launcher !== undefined && process.platform !== "win32") {
+  const serverEntry = options.serverEntry ?? (options.node === true ? nodeMcpServerEntryPath() : mcpServerEntryPath());
+  const config: PatchRow = options.node === true
+    ? {
+        transport: "stdio",
+        serverName: MCP_SERVER_NAME,
+        command: "node",
+        args: [serverEntry],
+      }
+    : {
+        transport: "stdio",
+        serverName: MCP_SERVER_NAME,
+        command: options.bunBinary ?? process.execPath,
+        args: ["run", serverEntry],
+      };
+  if (options.node !== true && options.launcher !== undefined && process.platform !== "win32") {
     config.env = { MYGRACE_BIN: options.launcher };
   }
   return {
@@ -904,6 +917,8 @@ export interface InstallOptions {
   uninstall?: boolean;
   /** Install the opt-in LIVE status card (host route + polling sidebar card; requires a package manager). */
   panel?: boolean;
+  /** Use the Node 22.6+ MCP bundle (dist/grace-mcp.mjs) instead of Bun/TS. */
+  node?: boolean;
 }
 
 function problem(code: string, message: string, options: { hint?: string; exitCode?: ExitCode } = {}): InstallProblem {
@@ -1102,15 +1117,25 @@ function installMcpRow(
   profile: string,
   dryRun: boolean,
   actions: InstallAction[],
-  problems: InstallProblem[]
+  problems: InstallProblem[],
+  node: boolean
 ): void {
   const patchPath = profilePatchPath(home, profile);
   const { content, editable } = readPatchForEdit(patchPath, actions, problems);
   if (!editable) return;
+  if (node && !existsSync(nodeMcpServerEntryPath())) {
+    problems.push(
+      problem("NODE_BUNDLE_MISSING", `Node MCP bundle not found at "${nodeMcpServerEntryPath()}".`, {
+        hint: "Run `bun run build:node` in the package (or use the release tarball, which includes dist/) before `setup install --node`.",
+        exitCode: EXIT.USAGE,
+      })
+    );
+    return;
+  }
   const launcher = process.platform === "win32" ? undefined : launcherPath(home);
   let edit: PatchEditResult;
   try {
-    edit = insertRowInPatch(content, mcpPatchRow({ launcher }), MCP_ENTRY_ID, patchPath);
+    edit = insertRowInPatch(content, node ? mcpPatchRow({ node: true }) : mcpPatchRow({ launcher }), MCP_ENTRY_ID, patchPath);
   } catch (error) {
     if (error instanceof MyGraceError) {
       problems.push({ code: error.code, message: error.message, exitCode: error.exitCode, ...(error.hint === undefined ? {} : { hint: error.hint }) });
@@ -1422,7 +1447,7 @@ export function runInstall(options: InstallOptions): InstallResult {
     }
     installSkills(join(home, "skills"), dryRun, actions, problems);
     installLauncher(home, dryRun, actions, problems);
-    installMcpRow(home, options.profile, dryRun, actions, problems);
+    installMcpRow(home, options.profile, dryRun, actions, problems, options.node === true);
     if (options.panel === true) installPanel(home, options.profile, dryRun, actions, problems);
     if (!dryRun) rememberInstall(home, options.profile, patchPath, before, actions, problems);
   }
@@ -1446,6 +1471,11 @@ export const installDshCommand = defineCommand({
       type: "boolean",
       default: false,
       description: "Also install the opt-in LIVE MyGRACE status card (reads `mygrace status` via /api/mygrace.status; needs a working package manager)",
+    },
+    node: {
+      type: "boolean",
+      default: false,
+      description: "Use the Node 22.6+ MCP bundle (dist/grace-mcp.mjs) instead of Bun/TS; requires dist/ (release tarball or `bun run build:node`)",
     },
     bundle: {
       type: "boolean",
@@ -1473,6 +1503,7 @@ export const installDshCommand = defineCommand({
       dryRun,
       uninstall,
       panel: args.panel === true,
+      node: args.node === true,
     });
 
     console.log(`MyGRACE ${uninstall ? "uninstall" : "install"} for DeepSeek Harness`);

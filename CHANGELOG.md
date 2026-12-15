@@ -9,6 +9,33 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.5.0] — 2026-12-15
+
+Node-runtime integration for DeepSeek Harness.
+
+### Added
+
+- **`mygrace setup install --node`** writes the MCP row with `command: node` and
+  `args: [dist/grace-mcp.mjs]` (Node 22.6+), instead of Bun + `src/grace-mcp.ts`.
+  It requires `dist/` (release tarball or `bun run build:node`) and fails with a
+  clear `NODE_BUNDLE_MISSING` (exit 2) when the bundle is absent. Uninstall
+  removes the row regardless of runtime.
+- `mcpPatchRow({ node: true })` unit coverage asserts the Node row shape and
+  absence of a Bun `run` wrapper / `MYGRACE_BIN` env.
+- README, `mygrace-cli` skill, M-INSTALL/V-M-INSTALL and architecture document
+  both Bun and Node install paths.
+
+### Changed
+
+- Suite: **799 tests / 42 files**; Node bundles still built/smoked by
+  `node:check` and shipped in the release tarball.
+- No trust/CLI/MCP tool changes.
+
+### Compatibility
+
+- Additive: default `setup install` remains Bun/TS. Node users opt in with
+  `--node`; source checkouts must run `bun run build:node` first.
+
 ## [4.4.0] — 2026-12-15
 
 Node.js runtime support without changing the Bun-first source install.

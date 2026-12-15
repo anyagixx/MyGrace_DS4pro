@@ -10,7 +10,7 @@
     <export-PANEL_ENTRY_ID PURPOSE="Loader row id for the status panel." />
     <fn-dshHome PURPOSE="Resolve $DSH_HOME or ~/.dsh." />
     <fn-skillSourceDirs PURPOSE="Canonical grace-* skill directories shipped with this package." />
-    <fn-mcpPatchRow PURPOSE="MCP loader row in the exact shape DSH expects." />
+    <fn-mcpPatchRow PURPOSE="MCP loader row in the exact shape DSH expects (Bun/TS by default; --node uses node + dist/grace-mcp.mjs)." />
     <fn-panelPatchRow PURPOSE="LIVE status-panel loader row (host route GET /api/mygrace.status + browser card); opt-in via --panel." />
     <fn-parsePatchContent PURPOSE="YAML parse plus top-level array validation." />
     <fn-patchHasRow PURPOSE="Structural idempotency check against parsed rows." />
@@ -40,7 +40,8 @@
   <notes>
     <note-1>Writes only under $DSH_HOME; no network access.</note-1>
     <note-2>Backups are timestamped and never overwritten; uninstall restores the managed block byte-for-byte.</note-2>
-    <note-3>The MCP row is PATH-free: it records the absolute bun path and the absolute MCP server entry.</note-3>
+    <note-3>The MCP row is PATH-free: by default it records the absolute Bun path and src/grace-mcp.ts; `--node` records command `node` + dist/grace-mcp.mjs (Node 22.6+, requires dist).</note-3>
+    <note-5>v4.5.0: `setup install --node` selects the Node MCP bundle and fails with NODE_BUNDLE_MISSING (exit 2) if dist/grace-mcp.mjs is absent; uninstall removes the row regardless of runtime.</note-5>
     <note-4>The panel reads real data: its host route spawns `mygrace status --format json` (MYGRACE_BIN → $DSH_HOME launcher, 5 s timeout, never throws → {ok:false,error}).</note-4>
   </notes>
 </M-INSTALL>

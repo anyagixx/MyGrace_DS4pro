@@ -13,7 +13,7 @@ It is a CLI (`mygrace`, 18 commands) plus an agent methodology (15 skills) and
 an MCP server (21 tools). It does not generate code, call a model, or send telemetry — it
 enforces traceability and context discipline for the agent you already use.
 
-Current version: `4.4.0` (trust hardening + docs truth; see [`docs/migrations/v4.0.md`](docs/migrations/v4.0.md))
+Current version: `4.5.0` (trust hardening + docs truth; see [`docs/migrations/v4.0.md`](docs/migrations/v4.0.md))
 
 > Distribution is **GitHub Releases + source**: there is no npm publication
 > (decision 2026-11-25). `@osovv` is a third-party scope (the project's starting
@@ -143,6 +143,9 @@ bun run src/grace.ts setup install                # apply (idempotent)
 # optional, opt-in: the LIVE status card in the DSH web sidebar (private package)
 bun run src/grace.ts setup install --panel
 
+# Node 22.6+ MCP row: command node + dist/grace-mcp.mjs (requires build:node or release tarball)
+bun run src/grace.ts setup install --node
+
 # remove everything setup install added (byte-identical config restore)
 bun run src/grace.ts setup install --uninstall
 ```
@@ -153,8 +156,8 @@ command/args plus `env.MYGRACE_BIN`, so MCP calls work even with `PATH=""`. A
 failed step exits non-zero — no silent success. Restart the harness (or open a
 new session) so the MCP row loads; skills are picked up from the skills root.
 
-For a Node-only deployment, point the MCP row at the bundled server instead of
-`bun run src/grace-mcp.ts`:
+For a Node-only deployment, `setup install --node` writes the MCP row with
+`command: node` and `args: [dist/grace-mcp.mjs]`; or configure it manually:
 
 ```yaml
 command: node
@@ -619,7 +622,7 @@ index entry.
 
 ```bash
 bun run typecheck               # tsc --noEmit (strict)
-bun test                        # unit/integration tests (798 tests / 42 files); use test:scoped for test/ only
+bun test                        # unit/integration tests (799 tests / 42 files); use test:scoped for test/ only
 bun run test:demo               # demo-store integration tests
 bun run lint:demo               # lint the checked-in demo (must be 0/0)
 bun run validate:marketplace    # packaging/skills/version truth gate

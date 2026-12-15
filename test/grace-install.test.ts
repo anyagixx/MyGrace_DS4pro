@@ -28,6 +28,7 @@ import {
   listBackupFiles,
   mcpPatchRow,
   mcpServerEntryPath,
+  nodeMcpServerEntryPath,
   panelPatchRow,
   parsePatchContent,
   patchHasRow,
@@ -135,6 +136,14 @@ describe("mcpPatchRow", () => {
     expect(entry.config.command).toBe(process.execPath);
     expect(entry.config.args).toEqual(["run", mcpServerEntryPath()]);
     expect(entry.config.args[1].startsWith("/") || /^[A-Za-z]:\\/u.test(entry.config.args[1])).toBe(true);
+  });
+
+  test("--node row uses `node` + dist/grace-mcp.mjs without a Bun run wrapper", () => {
+    const entry = (mcpPatchRow({ node: true }) as any).insert[0];
+    expect(entry.config.command).toBe("node");
+    expect(entry.config.args).toEqual([nodeMcpServerEntryPath()]);
+    expect(entry.config.args[0].endsWith("dist/grace-mcp.mjs") || entry.config.args[0].endsWith("dist\\grace-mcp.mjs")).toBe(true);
+    expect(entry.config.env).toBeUndefined();
   });
 
   test("adds MYGRACE_BIN when a launcher is supplied (POSIX)", () => {
