@@ -115,7 +115,7 @@ The full threat model and the agent guidance for untrusted repositories are in
 `mygrace setup doctor` prints the active optional/experimental surface. Change policy
 and limits: [`docs/MATURITY.md`](docs/MATURITY.md). Support is best-effort with
 no SLA: [`SUPPORT.md`](SUPPORT.md), [`MAINTAINERS.md`](MAINTAINERS.md); external
-validation protocol: [`docs/adoption-kit.md`](docs/adoption-kit.md); internal evaluation: [`docs/case-studies/pallets-click.md`](docs/case-studies/pallets-click.md).
+validation protocol: [`docs/adoption-kit.md`](docs/adoption-kit.md); internal evaluation: [`docs/case-studies/pallets-click.md`](docs/case-studies/pallets-click.md); product scorecard: [`docs/scorecard.md`](docs/scorecard.md).
 
 ## Install
 

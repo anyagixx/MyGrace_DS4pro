@@ -26,6 +26,8 @@ self-owned benchmarks.
 
 ## Current evidence (v4.16.1)
 
+Product scorecard (Big Tech lens, evidence-based RAG): [`docs/scorecard.md`](scorecard.md).
+
 - CLI on real OSS: 105–237 ms / 65–83 MB (express, requests); see
   `analysis/external-benchmark.md`.
 - Artifact quality: N=10 per arm on the dialog task with Chromium runtime
