@@ -173,7 +173,7 @@ describe("guard bundle delivery (setup guard)", () => {
     const profile = "web";
     const dir = join(home, "profiles", profile);
     mkdirSync(dir, { recursive: true });
-    expect(guardPackageDir()).toContain("packages/mygrace-guard");
+    expect(guardPackageDir().replaceAll("\\", "/")).toContain("packages/mygrace-guard");
     expect(existsSync(guardPackageDir())).toBe(true);
     const absent = guardStatus({ home, profile });
     expect(absent.code).toBe(0);
@@ -183,6 +183,8 @@ describe("guard bundle delivery (setup guard)", () => {
     expect(present.code).toBe(0);
     expect(present.lines.join("\n")).toContain("guard: installed");
     // Fake dsh records argv + DSH_HOME so the test does not need a DSH installation.
+    // POSIX-only: a shebang script is not directly spawnable on Windows.
+    if (process.platform === "win32") return;
     const fake = tempDir("mygrace-fake-dsh-");
     const fakeBin = join(fake, "dsh");
     writeFileSync(fakeBin, '#!/bin/sh\nprintf "%s\\n" "$@" > "$DSH_HOME/args.txt"\nprintf "DSH_HOME=%s\\n" "$DSH_HOME" >> "$DSH_HOME/args.txt"\n');
@@ -217,7 +219,7 @@ describe("git hooks (setup hooks)", () => {
     expect(readFileSync(preCommit, "utf-8")).toContain("mygrace:hooks");
     expect(readFileSync(preCommit, "utf-8")).toContain("ci --path");
     expect(readFileSync(prePush, "utf-8")).toContain("verify --all --path");
-    expect(statSync(preCommit).mode & 0o111).not.toBe(0);
+    if (process.platform !== "win32") expect(statSync(preCommit).mode & 0o111).not.toBe(0);
     const status = hooksStatus(root);
     expect(status.code).toBe(0);
     expect(status.lines.join("\n")).toContain("pre-commit: installed (managed)");
