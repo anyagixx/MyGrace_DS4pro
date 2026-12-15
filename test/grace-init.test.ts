@@ -171,6 +171,51 @@ describe("setup init", () => {
     });
   }, 60_000);
 
+  test("--from-code maps nested parent-dir tests and all tests for a single-module draft", () => {
+    withTempDir((project) => {
+      mkdirSync(join(project, "src", "pkg"), { recursive: true });
+      mkdirSync(join(project, "tests", "test_exceptions"), { recursive: true });
+      writeFileSync(join(project, "pyproject.toml"), "[project]\nname = \"pkg\"\n");
+      writeFileSync(join(project, "src", "pkg", "__init__.py"), "");
+      writeFileSync(join(project, "src", "pkg", "exceptions.py"), "class E(Exception): pass\n");
+      writeFileSync(join(project, "src", "pkg", "core.py"), "x = 1\n");
+      writeFileSync(join(project, "tests", "conftest.py"), "import pytest\n");
+      writeFileSync(join(project, "tests", "test_exceptions", "__init__.py"), "");
+      writeFileSync(join(project, "tests", "test_exceptions", "test_basic.py"), "def test_basic(): pass\n");
+      writeFileSync(join(project, "tests", "test_integration.py"), "def test_integration(): pass\n");
+      expect(runInit(project, ["--from-code", "--name", "Nested"]).status).toBe(0);
+      const verification = readFileSync(join(project, "docs", "verification", "V-M-001.xml"), "utf-8");
+      expect(verification).toContain("tests/test_exceptions/test_basic.py");
+      expect(verification).toContain("tests/test_integration.py");
+      expect(verification).not.toContain("tests/conftest.py");
+      expect(verification).not.toContain("tests/test_exceptions/__init__.py");
+      const report = readFileSync(join(project, "docs", "adoption-report.md"), "utf-8");
+      expect(report).toContain("matched test files: **2**");
+    });
+  }, 60_000);
+
+  test("--from-code keeps a large test list inside the verification line budget", () => {
+    withTempDir((project) => {
+      mkdirSync(join(project, "src", "pkg"), { recursive: true });
+      mkdirSync(join(project, "tests"), { recursive: true });
+      writeFileSync(join(project, "pyproject.toml"), "[project]\nname = \"pkg\"\n");
+      writeFileSync(join(project, "src", "pkg", "core.py"), "x = 1\n");
+      for (let index = 0; index < 35; index += 1) {
+        writeFileSync(join(project, "tests", `test_part_${index}.py`), `def test_part_${index}(): pass\n`);
+      }
+      expect(runInit(project, ["--from-code", "--name", "ManyTests"]).status).toBe(0);
+      const verificationPath = join(project, "docs", "verification", "V-M-001.xml");
+      const used = readFileSync(verificationPath, "utf-8").split("\n").length - 1;
+      expect(used).toBeLessThanOrEqual(60);
+      const lint = execFileSync(process.execPath, ["run", CLI, "lint", "--path", project, "--strict"], {
+        encoding: "utf-8",
+        env: { ...process.env },
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      expect(lint).toContain("All checks passed");
+    });
+  }, 60_000);
+
   test("--from-code fails cleanly when no source files are present", () => {
     withTempDir((project) => {
       const result = runInit(project, ["--from-code", "--name", "Empty"]);

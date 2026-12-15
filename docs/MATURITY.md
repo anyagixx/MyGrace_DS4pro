@@ -4,7 +4,7 @@ MyGRACE is a young project. This page states plainly which surfaces are core,
 which are optional, and which are experimental, so users can decide what to
 depend on. It is the canonical tier list; `mygrace doctor` prints a summary row.
 
-Last reviewed: **v4.7.0** (2026-12-15).
+Last reviewed: **v4.8.0** (2026-12-15).
 
 ## Tiers
 
@@ -60,7 +60,8 @@ factor policy and how to become a reviewer.
 
 ## External validation status
 
-As of v4.7.0 there is **no external production user or independent audit**.
-Internal measurements and reproducible gates are not market validation; see
+As of v4.8.0 there is **no external production user or independent audit**.
+Internal measurements, the `pallets/click` author-run evaluation and the
+tokenizer-library measurement are not market validation; see
 `docs/adoption-kit.md` for the protocol and what would count as external
 evidence.

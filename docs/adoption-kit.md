@@ -7,7 +7,10 @@ protocol, the current status, and the submission format.
 ## Current status (v4.7.0)
 
 - **External users: none known.** No public case study, no independent tokenizer
-  measurement, no second security reviewer yet.
+  measurement, no second security reviewer yet. There is an author-run internal
+  evaluation on `pallets/click` (see `docs/case-studies/pallets-click.md`) and a
+  third-party-library tokenizer measurement (`gpt-tokenizer` o200k_base); neither
+  replaces an external evaluator.
 - What exists: internal benchmarks in `analysis/`, a reproducible release pipeline
   (tag → `release:check` → tarball + checksums + provenance attestation), and
   reproducible gates on the demo project.

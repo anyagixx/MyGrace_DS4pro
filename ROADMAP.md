@@ -1,15 +1,15 @@
 # MyGRACE Roadmap — from audit findings to a professional agent engineering harness
 
-> Status: **v4.7.0 shipped 2026-12-15** — onboarding: `setup init --from-code` drafts modules/verification/Phase-1 from a source tree (lint-clean, docs only, no overwrite without --force). CLI 18 commands / 21 MCP tools / 15 skills. Phase-5 stays wip for external adoption; remaining P1 follow-ups (Node runtime/standalone binary, surface simplification, external case studies, bus factor) are tracked in Wave 16. Quality/token gains remain unproven. Baseline: v1.0.1 as audited on 2026-11-22
+> Status: **v4.8.0 shipped 2026-12-15** — onboarding hardened (Python auto-detect, test mapping, adoption report), Node runtime + `--node` install, maturity tiers/doctor, adoption kit/support/maintainer policy, and an author-run evaluation on `pallets/click` plus a third-party tokenizer measurement. CLI 18 commands / 21 MCP tools / 15 skills. Phase-5 stays wip for external adoption; remaining gaps are external evaluators/users, a second security reviewer and a second maintainer. Baseline: v1.0.1 as audited on 2026-11-22
 > (see `analysis/00-EXECUTIVE-ASSESSMENT.md` and appendices 01–04).
 > Target: a tool that AI coding agents can use with confidence on software of **any complexity** —
 > from a 3-module script to a 500-module monorepo, on repos you do not fully trust.
-> **v4.7.0 shipped evidence:** `bun run release:check` green (typecheck 0,
-> **801 tests / 42 files**, coverage 94.32% functions / 88.75% lines, demo lint,
+> **v4.8.0 shipped evidence:** `bun run release:check` green (typecheck 0,
+> **803 tests / 42 files**, coverage 94.32% functions / 88.75% lines, demo lint,
 > doc-truth gates, pack-smoke, diagram IR freshness, capsule validation),
 > `mygrace ci --path .` PASS on this repository (**33 modules / 5 phases /
 > 33 verifications / 45 declared test files**), and `bun run publish:dry` proves
-> the publish artifact (73 files, 325 kB, 18 commands). MCP hardening is covered
+> the publish artifact (75 files, ~700 KB, 18 commands, Node bundles included). MCP hardening is covered
 > by security regression tests; `validate:docs --all` passes across README,
 > AGENTS, SECURITY, architecture, skills, templates, rules and extensions.
 > Surface: **18 CLI commands · 21 MCP tools · 15 skills** (v2.0 breaking consolidation; migration guides in `docs/migrations/v2.0.md` and `docs/migrations/v4.0.md`; quickstart keeps the daily path to `next` + `ci`). Committed deterministic diagram IRs for
@@ -331,16 +331,14 @@ not code changes to the core.
 | `validate-docs` missed SECURITY/architecture/count variants | Validator scans both, catches `MCP tools (N)`, duplicate tools in MCP sections, stale commands/counts; `--all` green. |
 | Historical v1 audit could be mistaken for current | Labelled historical with pointer to current state; v4 migration guide added. |
 
-### Wave 16 — Adoption and product follow-ups (in progress)
+### Wave 16 — Adoption and product follow-ups (closed except external validation)
 
 - ✅ v4.1.0–v4.6.0: `setup init --from-code` — draft modules/tests/Phase-1 plus `docs/adoption-report.md`; adjacent directories are merged when `--max-modules` is reached (no source dropped); Python auto-detects pytest + package sourceDirs; lint-clean, refuses overwrite without `--force`.
-- ✅ v4.7.0: `docs/MATURITY.md` tiers + `setup doctor` runtime/experimental rows; `docs/adoption-kit.md` + case-study/security-review issue templates; `MAINTAINERS.md`/`SUPPORT.md` bus-factor and support policy. External users remain 0 — adoption is enabled, not fabricated.
-- ✅ v4.4.0: Node 22.6+ single-file bundles (`dist/grace.mjs`, `dist/grace-mcp.mjs`) built in CI/release and smoked under Node 26; release tarball includes them. v4.5.0: `setup install --node` writes a Node MCP row (`node dist/grace-mcp.mjs`). Bun remains the primary runtime.
-- Standalone compiled binaries (Bun `--compile`) remain a later option.
-- Remaining onboarding: richer heuristics for large repos and missing-test suggestions.
-- Simplify the optional surface (capsules/MWG/guidance/lint-provider/panel) into clearly experimental tiers.
-- External adoption: 3–5 public case studies, independent tokenizer measurement, human assessment; security review by a second party.
-- Release cadence and bus-factor work (external reviewers/contributors, support policy).
+- ✅ v4.4.0/v4.5.0: Node 22.6+ single-file bundles (`dist/grace.mjs`, `dist/grace-mcp.mjs`) built in CI/release and smoked under Node 26; release tarball includes them; `setup install --node` writes a Node MCP row. Bun remains the primary runtime.
+- ✅ v4.7.0: `docs/MATURITY.md` tiers + `setup doctor` runtime/experimental rows; `docs/adoption-kit.md` + case-study/security-review issue templates; `MAINTAINERS.md`/`SUPPORT.md` bus-factor and support policy.
+- ✅ v4.8.0: author-run evaluation on `pallets/click` (real OSS repo) found and fixed test-mapping + verification-budget bugs (`docs/case-studies/pallets-click.md`); real third-party tokenizer measurement (`gpt-tokenizer` o200k_base) replaces the bytes/4 headline (91/54/44/0% on the 3-module demo).
+- **Still open (cannot be closed by code alone):** external users/case studies (0), independent external tokenizer/human assessment, second security reviewer, second maintainer/reviewer. Protocol and templates are ready in `docs/adoption-kit.md`; contributions are welcome.
+- **Deferred by decision:** compiled standalone binaries (Bun `--compile`) — ~50 MB gzip CLI-only / ~100 MB with MCP per platform; Node bundles cover the no-Bun path. Revisit on demand (tracked in `docs/MATURITY.md`).
 
 ## 6. Release gates checklist (copy into every release PR)
 

@@ -16,6 +16,6 @@ Generated: 2026-11-25T19:10:59.102Z · runs: 7 (one warm-up discarded) · measur
 
 Limitations:
 - CLI/index performance only; not agent-task success or token usage.
-- No external OSS repository with MyGRACE artifacts yet; targets are this repo, demo-store and a generated valid 70-module project.
+- No external OSS benchmark in this table; targets are this repo, demo-store and a generated valid 70-module project. An internal draft evaluation of pallets/click is in docs/case-studies/pallets-click.md (not external validation).
 - GNU time reports the child's peak RSS; wall time includes bun startup.
 

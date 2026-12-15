@@ -1,6 +1,6 @@
 {
   "name": "mygrace-cli",
-  "version": "4.7.0",
+  "version": "4.8.0",
   "description": "MyGRACE — index-first engineering harness for AI coding agents: enforced contracts, lazy-loading knowledge graph, verification traceability, MCP/skills integration.",
   "license": "MIT",
   "homepage": "https://github.com/anyagixx/MyGrace_DS4pro#readme",
@@ -94,6 +94,7 @@
   "devDependencies": {
     "@types/bun": "^1.4.5",
     "@types/node": "^26.6.6",
+    "gpt-tokenizer": "^4.1.2",
     "playwright": "^1.65.1",
     "typescript": "^6.0.2"
   }

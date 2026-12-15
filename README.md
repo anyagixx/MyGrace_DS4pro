@@ -13,7 +13,7 @@ It is a CLI (`mygrace`, 18 commands) plus an agent methodology (15 skills) and
 an MCP server (21 tools). It does not generate code, call a model, or send telemetry — it
 enforces traceability and context discipline for the agent you already use.
 
-Current version: `4.7.0` (trust hardening + docs truth; see [`docs/migrations/v4.0.md`](docs/migrations/v4.0.md))
+Current version: `4.8.0` (trust hardening + docs truth; see [`docs/migrations/v4.0.md`](docs/migrations/v4.0.md))
 
 > Distribution is **GitHub Releases + source**: there is no npm publication
 > (decision 2026-11-25). `@osovv` is a third-party scope (the project's starting
@@ -115,7 +115,7 @@ The full threat model and the agent guidance for untrusted repositories are in
 `mygrace setup doctor` prints the active optional/experimental surface. Change policy
 and limits: [`docs/MATURITY.md`](docs/MATURITY.md). Support is best-effort with
 no SLA: [`SUPPORT.md`](SUPPORT.md), [`MAINTAINERS.md`](MAINTAINERS.md); external
-validation protocol: [`docs/adoption-kit.md`](docs/adoption-kit.md).
+validation protocol: [`docs/adoption-kit.md`](docs/adoption-kit.md); internal evaluation: [`docs/case-studies/pallets-click.md`](docs/case-studies/pallets-click.md).
 
 ## Install
 
@@ -582,32 +582,39 @@ The markup/config layer is language-agnostic; a project opts in through
 Python and Go fixtures live in `test/grace-language.test.ts`, and the CI
 `language-matrix` job runs them against two Python versions.
 
-## Measured context (honest metric)
+## Measured context (tokenizer + line/byte model)
 
-`scripts/measure-context.ts` measures **lines, bytes, and a documented token
-estimate** (`ceil(utf8 bytes / 4)`) — it is *not* a tokenizer result. The
-classic-GRACE baseline is **synthesized** by concatenating the index and
-per-entity files; it is a model, not a real classic repository. Reproduce with
+`scripts/measure-context.ts` now reports **real tokenizer counts** using the
+third-party `gpt-tokenizer` 4.1.2 (`o200k_base`, GPT-4o/4.1/5 family) over the
+exact read-set, alongside lines, bytes and the legacy `ceil(bytes/4)` estimate.
+This is an **independent tokenizer library, run by the author** — not an
+independent external evaluator and not host-reported agent usage. The
+classic-GRACE baseline is still **synthesized** from the same index + entity
+files; it is a model, not a real classic repository. Reproduce with
 `bun run scripts/measure-context.ts --json`.
 
 Checked-in demo project (3 modules, 2 phases):
 
-| Operation | Classic lines | MyGRACE lines | Line reduction | Classic estimate | MyGRACE estimate | Estimate reduction |
+| Operation | Classic lines | MyGRACE lines | Line reduction | Classic tokens | MyGRACE tokens | Token reduction |
 |---|---|---|---|---|---|---|
-| Status check (3 indexes) | 316 | 19 | 94% | 3922 | 269 | 93% |
-| Single module work | 110 | 43 | 61% | 1296 | 555 | 57% |
-| Phase execution | 116 | 64 | 45% | 1738 | 964 | 45% |
-| Full verification audit | 90 | 90 | 0% | 888 | 888 | 0% |
+| Status check (3 indexes) | 316 | 19 | 94% | 3,846 | 335 | 91% |
+| Single module work | 110 | 43 | 61% | 1,188 | 543 | 54% |
+| Phase execution | 116 | 64 | 45% | 1,691 | 943 | 44% |
+| Full verification audit | 90 | 90 | 0% | 967 | 967 | 0% |
 
 The same script runs a deterministic 12/50/200-module sweep: the index-first win
-**grows with project size but saturates** (single-module line reduction 89% → 95%
-→ high-90s; phase execution 65% → 88% → high-90s; status check flat at ~94%+;
-full verification audit stays 0% because reading everything is reading
-everything). Measured slope: +4.3 percentage points per 100 modules for
-single-module work, +16.5 for phase execution. The 200-module point is a
-synthetic model, not a benchmark of a real repository.
+**grows with project size but saturates** (single-module token reduction 87% → 93%
+→ 95%; phase execution 66% → 89% → 96%; status check 96% → 96% → 97%; full
+verification audit stays 0% because reading everything is reading everything).
+Measured token slope: +4.3 percentage points per 100 modules for single-module
+work, +16.0 for phase execution. The 200-module point is a synthetic model, not a
+benchmark of a real repository. The legacy bytes/4 estimate is still emitted for
+continuity; on the 3-module demo it was optimistic by 2–3 points on the
+single-module row (57% vs 54% real tokens), so the tokenizer figures are the
+defensible ones.
 
-Runtime view for agents: `mygrace context cost --path <project>`.
+Runtime view for agents: `mygrace context cost --path <project>` (byte/4 model,
+no tokenizer dependency; labelled as an estimate).
 
 ## Project structure
 
@@ -635,7 +642,7 @@ index entry.
 
 ```bash
 bun run typecheck               # tsc --noEmit (strict)
-bun test                        # unit/integration tests (801 tests / 42 files); use test:scoped for test/ only
+bun test                        # unit/integration tests (803 tests / 42 files); use test:scoped for test/ only
 bun run test:demo               # demo-store integration tests
 bun run lint:demo               # lint the checked-in demo (must be 0/0)
 bun run validate:marketplace    # packaging/skills/version truth gate

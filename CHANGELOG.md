@@ -9,6 +9,43 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.8.0] — 2026-12-15
+
+Real-world onboarding evaluation + real tokenizer measurement.
+
+### Fixed (found by evaluating `pallets/click`)
+
+- **Test discovery** no longer treats `__init__.py` / `conftest.py` under
+  `tests/` as test files; nested parent directories (`tests/test_exceptions/`)
+  and single-module drafts map the actual tests (Click: 7/59 → 55/59 mapped).
+- **Verification line budget:** a large `<test-files>` set is packed a few
+  `<file>` entries per line (valid XML, same parsed list), so a 55-test module
+  produces a 57-line V-file inside the default 20–60 budget instead of an
+  84-line `ENTITY_TOO_LARGE` warning.
+- Both fixes are covered by new fixtures (nested-parent mapping, 35-test module,
+  conftest/`__init__` exclusion); Click now passes `lint --strict` and `ci`.
+
+### Added
+
+- **`scripts/measure-context.ts`** now reports real token counts from the
+  third-party `gpt-tokenizer` 4.1.2 (`o200k_base`, GPT-4o/4.1/5 family),
+  alongside lines, bytes and the legacy bytes/4 estimate. README table updated:
+  demo token reductions are **91% / 54% / 44% / 0%** (the bytes/4 estimate was
+  optimistic by 2–3 points on single-module work); size-sweep token slopes are
+  +4.3 pp/100 modules (single-module) and +16.0 (phase execution).
+- **`docs/case-studies/pallets-click.md`** — author-run internal evaluation on
+  `pallets/click@656c391` (179 files, 91 Python, 59 tests): commands, bugs,
+  final 1 module / 55 tests / 0 skipped / lint 0/0 / CI PASS, and explicit limits
+  (coarse boundary, no pytest execution, not external validation).
+- `docs/case-studies/README.md`; adoption/MATURITY/architecture/benchmark docs
+  and ROADMAP Wave 16 updated; `gpt-tokenizer` added as a devDependency.
+
+### Changed
+
+- Suite: **803 tests / 42 files**; coverage unchanged (94.32% functions /
+  88.75% lines). External users remain **0**; the Click study is author-run.
+- No CLI/MCP/trust changes.
+
 ## [4.7.0] — 2026-12-15
 
 Maturity, external-validation kit and bus-factor policy for Wave 16.

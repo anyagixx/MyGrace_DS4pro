@@ -26,9 +26,12 @@
 
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { encode } from "gpt-tokenizer";
 
+const TOKENIZER = "gpt-tokenizer 4.1.2 (o200k_base; GPT-4o/4.1/5 family)";
 const MODEL_NOTE =
-  "LINE/BYTE MODEL — not a tokenizer measurement. tokenEst = ceil(utf8 bytes / 4) (documented estimate); " +
+  "REAL TOKENIZER + LINE/BYTE MODEL: tokens = " + TOKENIZER + " encoded over the exact read-set; " +
+  "tokenEst = ceil(utf8 bytes / 4) remains as a legacy rule-of-thumb estimate; " +
   "classic-GRACE baseline is SYNTHESIZED from the same artifacts (index + per-entity files concatenated).";
 
 const SWEEP_SIZES = [12, 50, 200];
@@ -76,13 +79,16 @@ function parseOptions(argv: readonly string[]): Options {
 interface Amount {
   lines: number;
   bytes: number;
+  /** Real tokenizer count (o200k_base); the headline token metric. */
+  tokens: number;
+  /** Legacy bytes/4 estimate, kept for continuity with earlier reports. */
   tokenEstimate: number;
 }
 
 function amountOf(content: string): Amount {
   const lines = content === "" ? 0 : content.split("\n").length;
   const bytes = Buffer.byteLength(content, "utf8");
-  return { lines, bytes, tokenEstimate: Math.ceil(bytes / 4) };
+  return { lines, bytes, tokens: encode(content).length, tokenEstimate: Math.ceil(bytes / 4) };
 }
 
 function addAmounts(amounts: readonly Amount[]): Amount {
@@ -90,9 +96,10 @@ function addAmounts(amounts: readonly Amount[]): Amount {
     (total, amount) => ({
       lines: total.lines + amount.lines,
       bytes: total.bytes + amount.bytes,
+      tokens: total.tokens + amount.tokens,
       tokenEstimate: total.tokenEstimate + amount.tokenEstimate,
     }),
-    { lines: 0, bytes: 0, tokenEstimate: 0 }
+    { lines: 0, bytes: 0, tokens: 0, tokenEstimate: 0 }
   );
 }
 
@@ -101,10 +108,11 @@ function savingsPercent(classic: number, mygrace: number): number {
   return Math.round((1 - mygrace / classic) * 100);
 }
 
-function percent(classic: Amount, mygrace: Amount): { lines: number; bytes: number; tokenEstimate: number } {
+function percent(classic: Amount, mygrace: Amount): { lines: number; bytes: number; tokens: number; tokenEstimate: number } {
   return {
     lines: savingsPercent(classic.lines, mygrace.lines),
     bytes: savingsPercent(classic.bytes, mygrace.bytes),
+    tokens: savingsPercent(classic.tokens, mygrace.tokens),
     tokenEstimate: savingsPercent(classic.tokenEstimate, mygrace.tokenEstimate),
   };
 }
@@ -127,7 +135,7 @@ interface OperationRow {
   operation: string;
   classic: Amount;
   mygrace: Amount;
-  savings: { lines: number; bytes: number; tokenEstimate: number };
+  savings: { lines: number; bytes: number; tokens: number; tokenEstimate: number };
 }
 
 /**
@@ -322,7 +330,10 @@ interface Report {
     indexLinesPerModule: number;
     classicLinesPerModule: number;
   }> | null;
-  slopes: Record<string, { linesPer100Modules: number; tokensPer100Modules: number }> | null;
+  slopes: Record<
+    string,
+    { linesPer100Modules: number; tokensPer100Modules: number; estimatedTokensPer100Modules: number }
+  > | null;
 }
 
 function buildReport(options: Options): Report {
@@ -374,6 +385,8 @@ function buildReport(options: Options): Report {
       slopes[name] = {
         linesPer100Modules: Math.round(((lastRow.savings.lines - row.savings.lines) / span) * 100 * 100) / 100,
         tokensPer100Modules:
+          Math.round(((lastRow.savings.tokens - row.savings.tokens) / span) * 100 * 100) / 100,
+        estimatedTokensPer100Modules:
           Math.round(((lastRow.savings.tokenEstimate - row.savings.tokenEstimate) / span) * 100 * 100) / 100,
       };
     });
@@ -392,18 +405,18 @@ function padLeft(value: string, width: number): string {
 }
 
 function printOperationTable(rows: readonly OperationRow[], indent = ""): void {
-  const header = ["Operation", "Classic lines", "MyGRACE lines", "Line save", "Classic tokenEst", "My tokenEst", "TokenEst save"];
+  const header = ["Operation", "Classic lines", "MyGRACE lines", "Line save", "Classic tokens", "My tokens", "Token save"];
   console.log(
     indent +
       padRight(header[0]!, 34) +
       padLeft(header[1]!, 14) +
       padLeft(header[2]!, 14) +
       padLeft(header[3]!, 11) +
-      padLeft(header[4]!, 18) +
-      padLeft(header[5]!, 15) +
-      padLeft(header[6]!, 16)
+      padLeft(header[4]!, 16) +
+      padLeft(header[5]!, 13) +
+      padLeft(header[6]!, 12)
   );
-  console.log(indent + "-".repeat(122));
+  console.log(indent + "-".repeat(114));
   for (const row of rows) {
     console.log(
       indent +
@@ -411,9 +424,9 @@ function printOperationTable(rows: readonly OperationRow[], indent = ""): void {
         padLeft(String(row.classic.lines), 14) +
         padLeft(String(row.mygrace.lines), 14) +
         padLeft(`${row.savings.lines}%`, 11) +
-        padLeft(String(row.classic.tokenEstimate), 18) +
-        padLeft(String(row.mygrace.tokenEstimate), 15) +
-        padLeft(`${row.savings.tokenEstimate}%`, 16)
+        padLeft(String(row.classic.tokens), 16) +
+        padLeft(String(row.mygrace.tokens), 13) +
+        padLeft(`${row.savings.tokens}%`, 12)
     );
   }
 }
@@ -427,7 +440,7 @@ function main(): void {
     process.exit(0);
   }
 
-  console.log("MyGRACE context measurement (honest metric v2)");
+  console.log("MyGRACE context measurement (tokenizer + line/byte model)");
   console.log("=============================================");
   console.log(MODEL_NOTE);
   console.log();
@@ -449,7 +462,8 @@ function main(): void {
         `vs ${Math.round((status.classic.bytes / Math.max(status.classic.lines, 1)) * 10) / 10} bytes/line for the synthesized classic baseline.`
     );
     console.log(
-      `Single-module work: ${moduleRow.savings.lines}% fewer lines but ${moduleRow.savings.tokenEstimate}% fewer estimated tokens.`
+      `Single-module work: ${moduleRow.savings.lines}% fewer lines and ${moduleRow.savings.tokens}% fewer ${TOKENIZER.split(" (")[0]} tokens ` +
+        `(legacy bytes/4 estimate: ${moduleRow.savings.tokenEstimate}%).`
     );
     console.log(
       "Note: the single-module win depends on project size (a 3-module demo has little to hide); see the size sweep below."
@@ -475,7 +489,8 @@ function main(): void {
       for (const [name, slope] of Object.entries(report.slopes)) {
         console.log(
           `  ${padRight(name, 22)} line model ${padLeft(`${slope.linesPer100Modules}`, 7)} pp/100 modules, ` +
-            `tokenEst ${padLeft(`${slope.tokensPer100Modules}`, 7)} pp/100 modules`
+            `tokens ${padLeft(`${slope.tokensPer100Modules}`, 7)} pp/100 modules ` +
+            `(legacy estimate ${padLeft(`${slope.estimatedTokensPer100Modules}`, 7)} pp/100 modules)`
         );
       }
       console.log();
