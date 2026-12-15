@@ -501,17 +501,28 @@ describe("setup init", () => {
           return { status: details.status ?? 1, output: `${details.stdout ?? ""}${details.stderr ?? ""}` };
         }
       };
+      mkdirSync(join(project, "docs", "reviews"), { recursive: true });
+      const reviewPath = join(project, "docs", "reviews", "Phase-1.md");
+      writeFileSync(reviewPath, "# Cross-review — Phase-1\n\n- Independent: no — second model family unavailable\n");
       const frozen = run(["phase", "freeze", "Phase-1", "--path", project]);
       expect(frozen.status).toBe(0);
       expect(frozen.output).toContain("Frozen acceptance artifacts for Phase-1");
       expect(frozen.output).toContain("requirements:");
       expect(frozen.output).toContain("verification:");
+      expect(frozen.output).toContain("reviews:");
       const record = JSON.parse(readFileSync(join(project, "docs", "freeze.json"), "utf-8")) as { phase: string; requirementsSha256: string; verificationSha256: string };
       expect(record.phase).toBe("Phase-1");
       expect(record.requirementsSha256).toMatch(/^[0-9a-f]{64}$/);
       expect(record.verificationSha256).toMatch(/^[0-9a-f]{64}$/);
       // Idempotent while artifacts are unchanged.
       expect(run(["phase", "freeze", "Phase-1", "--path", project]).status).toBe(0);
+      expect(run(["lint", "--path", project, "--strict", "--frozen"]).status).toBe(0);
+      // Cross-review ledger drift is detected too; restoring it clears the warning.
+      writeFileSync(reviewPath, "# Cross-review — Phase-1\n\n- changed\n");
+      const reviewDrift = run(["lint", "--path", project, "--strict", "--frozen"]);
+      expect(reviewDrift.status).toBe(1);
+      expect(reviewDrift.output).toContain("FREEZE_REVIEWS_DRIFT");
+      writeFileSync(reviewPath, "# Cross-review — Phase-1\n\n- Independent: no — second model family unavailable\n");
       expect(run(["lint", "--path", project, "--strict", "--frozen"]).status).toBe(0);
       // Requirements drift fails --frozen under strict lint and ci.
       const reqPath = join(project, "docs", "requirements.xml");

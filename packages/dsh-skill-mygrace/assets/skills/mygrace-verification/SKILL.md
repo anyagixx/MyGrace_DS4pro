@@ -33,6 +33,10 @@ Strict mode: `mygrace lint --strict --require-counterexamples` (or `mygrace ci -
 
 Before closing a phase, record acceptance decisions in `docs/decisions/<Phase-N>.md` (template: `docs/decisions/README.md`), then run `mygrace phase freeze <Phase-N> --path .`. This writes committed `docs/freeze.json` (sha256 of requirements, all V-M files, and the decisions file when present). `mygrace lint/ci --frozen` warns `FREEZE_MISSING`/`FREEZE_DRIFT`/`FREEZE_DECISIONS_DRIFT`; refreeze only after review with `--force`. The freeze is a discipline check against accidental drift, not an immutable ledger.
 
+## Cross-review ledger (v4.13.0)
+
+Record phase cross-review in `docs/reviews/<Phase-N>.md` (rules/template: `docs/reviews/README.md`); `phase freeze` hashes it and `--frozen` reports `FREEZE_REVIEWS_DRIFT`. If no second model family or human reviewer is available, write `Independent cross-review: NOT PERFORMED — <reason>` and `Independent: no`; never invent a reviewer or verdict. Same-family review is self-review, not independent verification.
+
 ## Independent evidence (v4.11.0)
 
 `<evidence>` accepts optional `verifierModel`, `verifierFamily`, `verdict` (`pass|fail|partial`) and `head` (7-40 hex commit). `mygrace lint/ci --require-independent --implementer-family <family>` (or `MYGRACE_IMPLEMENTER_FAMILY`) warns on missing evidence/provenance, non-pass verdict, or a verifier from the same family. Provenance is metadata you record honestly; it is not cryptographic proof or a substitute for a real independent review.

@@ -929,6 +929,7 @@ export function computeFreezeHashes(root: string): {
   verificationSha256: string | null;
   verificationFiles: number;
   decisionsSha256: string | null;
+  reviewsSha256: string | null;
 } {
   const requirements = sha256File(join(root, "docs", "requirements.xml"));
   const verificationDir = join(root, "docs", "verification");
@@ -947,6 +948,7 @@ export function computeFreezeHashes(root: string): {
     verificationSha256: files.length === 0 ? null : hash.digest("hex"),
     verificationFiles: files.length,
     decisionsSha256: null,
+    reviewsSha256: null,
   };
 }
 
@@ -965,6 +967,8 @@ export function freezePhase(root: string, phaseId: string, options: { force?: bo
   const hashes = computeFreezeHashes(root);
   const decisionsPath = join(root, "docs", "decisions", `${id}.md`);
   const decisionsSha256 = sha256File(decisionsPath);
+  const reviewsPath = join(root, "docs", "reviews", `${id}.md`);
+  const reviewsSha256 = sha256File(reviewsPath);
   const record = {
     version: 1,
     phase: id,
@@ -973,15 +977,17 @@ export function freezePhase(root: string, phaseId: string, options: { force?: bo
     verificationSha256: hashes.verificationSha256,
     verificationFiles: hashes.verificationFiles,
     decisionsSha256,
+    reviewsSha256,
   };
   const file = join(root, FREEZE_FILE);
   if (existsSync(file)) {
-    let existing: { requirementsSha256?: string | null; verificationSha256?: string | null; decisionsSha256?: string | null; phase?: string } | null = null;
+    let existing: { requirementsSha256?: string | null; verificationSha256?: string | null; decisionsSha256?: string | null; reviewsSha256?: string | null; phase?: string } | null = null;
     try {
       existing = JSON.parse(readFileSync(file, "utf-8")) as {
         requirementsSha256?: string | null;
         verificationSha256?: string | null;
         decisionsSha256?: string | null;
+        reviewsSha256?: string | null;
         phase?: string;
       };
     } catch {
@@ -992,7 +998,8 @@ export function freezePhase(root: string, phaseId: string, options: { force?: bo
         existing.phase === record.phase &&
         existing.requirementsSha256 === record.requirementsSha256 &&
         existing.verificationSha256 === record.verificationSha256 &&
-        existing.decisionsSha256 === record.decisionsSha256;
+        existing.decisionsSha256 === record.decisionsSha256 &&
+        existing.reviewsSha256 === record.reviewsSha256;
       if (same) return { code: 0, lines: [`Acceptance artifacts already frozen for ${id} (docs/freeze.json).`] };
       if (options.force !== true) {
         return {
@@ -1014,6 +1021,7 @@ export function freezePhase(root: string, phaseId: string, options: { force?: bo
       `  requirements: ${record.requirementsSha256 ?? "(missing)"}`,
       `  verification: ${record.verificationSha256 ?? "(missing)"} (${record.verificationFiles} file(s))`,
       `  decisions: ${record.decisionsSha256 ?? "not recorded (docs/decisions/" + id + ".md absent)"}`,
+      `  reviews: ${record.reviewsSha256 ?? "not recorded (docs/reviews/" + id + ".md absent)"}`,
       `  record: docs/freeze.json`,
     ],
   };

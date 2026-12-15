@@ -39,5 +39,6 @@ verification.
 1. Record decisions when they change acceptance scope, verification method,
    compatibility or risk — not every implementation detail.
 2. Reference evidence that exists in the repo; never invent a verifier or a run.
-3. Changing a frozen decision list requires a deliberate `--force` refreeze and a
+3. Independent/cross-model review is recorded separately in `docs/reviews/<Phase-N>.md` (see `docs/reviews/README.md`); if no second family/human is available, record `NOT PERFORMED` honestly.
+4. Changing a frozen decision list requires a deliberate `--force` refreeze and a
    note explaining why.

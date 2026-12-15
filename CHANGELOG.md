@@ -9,6 +9,34 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.13.0] — 2026-12-15
+
+Wave 19: cross-review ledger and second-family honesty.
+
+### Added
+
+- **Cross-review ledger** `docs/reviews/<Phase-N>.md` with template/rules in
+  `docs/reviews/README.md`: reviewer, implementer family, independence, scope,
+  verdict, findings, second-family availability and limitations. If no second
+  model family or human reviewer is available, the template requires
+  `Independent cross-review: NOT PERFORMED — <reason>`; same-family review is
+  recorded as self-review, never as independent verification.
+- **`phase freeze`** now also hashes `docs/reviews/<Phase-N>.md` into
+  `docs/freeze.json` (`reviewsSha256`); output lists reviews; existing freezes
+  remain readable.
+- **`lint/ci --frozen`** adds `FREEZE_REVIEWS_DRIFT` when the review ledger
+  changes after freeze.
+- Freeze test extended with review hash + drift/restore/refreeze; suite
+  **816 tests / 42 files** (145 expects in init suite).
+- README/MATURITY/architecture/skills/decisions README/M-MODULE/M-LINT/
+  V-M-MODULE/V-M-LINT/ROADMAP/CHANGELOG updated.
+
+### Notes
+
+- Cross-review is a process record; hashing detects accidental edits, not who
+  performed the review. Wave 19 code scope is complete; Wave 18 manual
+  booted-session pilot and strict-default decision remain queued.
+
 ## [4.12.0] — 2026-12-15
 
 Wave 19: acceptance freeze and decisions ledger.

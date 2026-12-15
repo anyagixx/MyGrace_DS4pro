@@ -10,6 +10,7 @@
   </module-checks>
 
   <scenarios>
+    <scenario-7 kind="success">--frozen reports FREEZE_REVIEWS_DRIFT when docs/reviews/&lt;Phase&gt;.md changes after freeze.</scenario-7>
     <scenario-6 kind="success">--frozen reports FREEZE_MISSING/FREEZE_DRIFT/FREEZE_DECISIONS_DRIFT against docs/freeze.json; plain lint is unchanged.</scenario-6>
     <scenario-5 kind="success">--require-independent flags missing provenance, non-pass verdict and same-family verifier; a passing other-family evidence block satisfies it; default lint stays unchanged.</scenario-5>
     <scenario-4 kind="success">--require-counterexamples flags a V-M with scenarios but no counterexample, and passes once a valid counterexample is added; default lint/ci remain unchanged.</scenario-4>

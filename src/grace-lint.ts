@@ -1618,6 +1618,7 @@ export function lintFreezeDrift(root: string): LintIssue[] {
     requirementsSha256?: string | null;
     verificationSha256?: string | null;
     decisionsSha256?: string | null;
+    reviewsSha256?: string | null;
   };
   try {
     record = JSON.parse(readFileSync(file, "utf-8")) as typeof record;
@@ -1660,6 +1661,15 @@ export function lintFreezeDrift(root: string): LintIssue[] {
       issues.push(finding("warning", "FREEZE_DECISIONS_DRIFT", `Decisions file docs/decisions/${record.phase ?? ""}.md changed since freeze`, {
         file: `docs/decisions/${record.phase ?? ""}.md`,
         hint: "Record why the decision list changed and refreeze with --force.",
+      }));
+    }
+  }
+  if (typeof record.reviewsSha256 === "string" && record.reviewsSha256 !== "") {
+    const reviewsNow = sha(join(root, "docs", "reviews", `${record.phase ?? ""}.md`));
+    if (reviewsNow !== record.reviewsSha256) {
+      issues.push(finding("warning", "FREEZE_REVIEWS_DRIFT", `Cross-review file docs/reviews/${record.phase ?? ""}.md changed since freeze`, {
+        file: `docs/reviews/${record.phase ?? ""}.md`,
+        hint: "Record why the cross-review ledger changed and refreeze with --force.",
       }));
     }
   }

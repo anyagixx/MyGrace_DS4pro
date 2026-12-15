@@ -24,7 +24,7 @@ self-owned benchmarks.
 4. Record results and limitations in an issue using the "Adoption report"
    template.
 
-## Current evidence (v4.12.0)
+## Current evidence (v4.13.0)
 
 - CLI on real OSS: 105–237 ms / 65–83 MB (express, requests); see
   `analysis/external-benchmark.md`.

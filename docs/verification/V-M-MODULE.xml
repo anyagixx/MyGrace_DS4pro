@@ -12,6 +12,7 @@
   </module-checks>
 
   <scenarios>
+    <scenario-10 kind="success">phase freeze hashes docs/reviews/Phase-1.md when present; changing the review ledger triggers FREEZE_REVIEWS_DRIFT under lint --frozen.</scenario-10>
     <scenario-9 kind="success">phase freeze records acceptance hashes, is idempotent, requires --force after drift, and lint/ci --frozen report missing freeze and drift while plain lint stays unchanged.</scenario-9>
     <scenario-1 kind="success">Module/phase/verification commands read indexes and return filtered results.</scenario-1>
     <scenario-2 kind="failure">Traversal ids are rejected with USAGE; malformed indexes raise XML_INVALID without a stack.</scenario-2>
