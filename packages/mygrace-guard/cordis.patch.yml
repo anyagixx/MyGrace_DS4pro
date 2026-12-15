@@ -1,0 +1,7 @@
+# MyGRACE guard (Phase 0 spike). Profile-level policy; the repository cannot
+# turn a user's strict mode off. Modes: off | advisory | strict.
+- insert:
+    - id: mygrace-guard
+      name: mygrace-guard
+      config:
+        mode: advisory

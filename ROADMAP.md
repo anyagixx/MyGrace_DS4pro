@@ -132,6 +132,10 @@ processes behind an explicit flag**, never as a required dependency of the core 
 
 ## 5. Waves
 
+### ADR-17 — Verification readiness and adoption guard (Wave 17–20)
+
+Borrow dev-skills concepts (feature maps, scenario runner, blind spots, counterexamples, independent evidence, guardrails) without importing its PR-centric workflow or hard two-family requirement. See `docs/adr/ADR-17-verification-readiness-and-adoption-guard.md`. Phase 0 (spike + schemas + license) is in; Waves 17–20 deliver v4.9.0–v4.12.0 with advisory-first guard and pilot thresholds.
+
 ### Wave 0 — Foundation (Lead) — ✅ **done (2026-11-22)**
 `tsconfig.json` (strict); deps (`fast-xml-parser`, `yaml`, `@types/node`); `src/grace-errors.ts`
 (exit codes / typed errors / envelopes), `src/grace-xml.ts` (structural parser + validation),

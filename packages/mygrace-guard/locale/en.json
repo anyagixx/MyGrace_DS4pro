@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "MyGRACE guard",
+    "description": "Keeps source edits inside the MyGRACE module map and gates git commit/push until the project gate has run.",
+    "detail": "docs/DETAIL.md"
+  }
+}
