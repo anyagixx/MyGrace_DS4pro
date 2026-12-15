@@ -1007,6 +1007,7 @@ GitHub Release with generated notes. CI runs the same gates plus an OS matrix
 
 - [`SECURITY.md`](SECURITY.md) — threat model, trust record, reporting a vulnerability
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — dev setup, conventions, release gates
+- [`docs/function-matrix.md`](docs/function-matrix.md) — practical matrix: every CLI/MCP/skill/guardrail function, how to call it, how to work with it, human vs AI agent
 - [`docs/architecture.md`](docs/architecture.md) — module graph, ADRs, enforcement table
 - [`ROADMAP.md`](ROADMAP.md) — vision, ADRs, waves and release gates
 - [`CHANGELOG.md`](CHANGELOG.md) — released and unreleased changes
