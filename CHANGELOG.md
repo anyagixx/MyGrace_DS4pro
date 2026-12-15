@@ -9,6 +9,40 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.17.0] — 2026-12-16
+
+Complete README catalog + MCP unsafe-override hardening.
+
+### Added
+
+- **README: Complete tool and feature catalog** — one table covering navigation,
+  authoring/lifecycle, quality gates/trust, verification readiness, independent
+  evidence/freeze, guardrails/adoption, context/token control, optional
+  extensions, distribution and project-truth gates; plus expanded CLI reference
+  (18 commands with subcommands/flags), full MCP tool table (21 tools, purposes,
+  trust notes), new **Setup, guardrails and adoption tooling** and
+  **Verification readiness, provenance and freeze** sections, config keys
+  (`integrations`, `trace`), updated maturity tiers, platform support, project
+  structure and development/release commands.
+- **Docs truth:** README claims validated by `validate:docs`; AGENTS setup
+  command list and MCP module note updated.
+
+### Fixed / security
+
+- **MCP `mygrace_ci` no longer exposes `allowUnsafeCommands`.** The deny-list
+  override is CLI-only (as SECURITY.md/AGENTS/adoption-kit state); the MCP
+  schema and argv mapping now omit it, matching `mygrace_verify`. The MCP
+  runtime test asserts both schemas omit it and checks `mygrace_ci` argv
+  mapping. Existing CLI `--allow-unsafe-commands` behavior is unchanged.
+- Corrected README claims: `mygrace_ci` unsafe override is not exposed; flat
+  repository module count (33, not 29).
+
+### Verification
+
+- `bun test` — 818 tests / 43 files (expect assertions extended);
+  `validate:docs`, `validate:skills`, `lint --strict` pass; release gates run
+  before publish.
+
 ## [4.16.1] — 2026-12-15
 
 Windows CI portability fix for the skills validator.

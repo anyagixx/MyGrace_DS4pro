@@ -466,11 +466,6 @@ export const TOOLS: readonly ToolDefinition[] = [
           default: false,
           description: "Explicitly allow project-declared commands for this run (shell/metacharacter opt-in).",
         },
-        allowUnsafeCommands: {
-          type: "boolean",
-          default: false,
-          description: "One-off opt-in for deny-listed dangerous command patterns (requires an explicit review).",
-        },
         format: { type: "string", enum: ["text", "json"], default: "text", description: "Output format." },
       },
     },
@@ -481,7 +476,6 @@ export const TOOLS: readonly ToolDefinition[] = [
       const module = stringArg(args, "module");
       if (module !== undefined) cmd.push("--module", module);
       if (args.allowCommands === true) cmd.push("--allow-commands");
-      if (args.allowUnsafeCommands === true) cmd.push("--allow-unsafe-commands");
       if (wantsJson(args)) cmd.push("--format", "json");
       return cmd;
     },

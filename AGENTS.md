@@ -142,7 +142,7 @@ When `docs/graph-index.xml` approaches `indexCaps.graph`, shard it: `mygrace ins
 - `mygrace trust --path .` — review/record project commands; `--check` inspects, `--revoke` removes; dangerous patterns need `--allow-unsafe-commands`; `.mygrace/audit.log` records execution
 - `mygrace verify [--module M-XXX | --all | --changed] [--concurrency 1-8] [--require-markers]` — all checks, compact digest, policy refusals exit 2
 - `mygrace context packet M-XXX` / `focus M-XXX` / `cost` / `guidance "<query>"` — worker prompt / set / budget / domain guidance packs
-- `mygrace setup init|install|doctor` — scaffold / DSH integration / environment health
+- `mygrace setup init|install|hooks|guard|ci|doctor` — scaffold / DSH integration / git & DSH guardrails / GitHub Actions gate / environment health
 - `mygrace projects --path .`; `mygrace inspect module index|find|show|list`; `mygrace inspect phase index|show`; `mygrace inspect verification index`; `mygrace inspect file show`
 
 ## Editing Rules

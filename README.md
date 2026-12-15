@@ -13,7 +13,7 @@ It is a CLI (`mygrace`, 18 commands) plus an agent methodology (15 skills) and
 an MCP server (21 tools). It does not generate code, call a model, or send telemetry — it
 enforces traceability and context discipline for the agent you already use.
 
-Current version: `4.16.1` (guard live pilot + Wave 18 advisory decision; see [`docs/guard-pilot.md`](docs/guard-pilot.md))
+Current version: `4.17.0` (complete README tool/feature catalog + MCP unsafe-override hardening; see [Complete tool and feature catalog](#complete-tool-and-feature-catalog))
 
 > Distribution is **GitHub Releases + source**: there is no npm publication
 > (decision 2026-11-25). `@osovv` is a third-party scope (the project's starting
@@ -59,6 +59,30 @@ machine-readable finding codes for:
 `--format json` returns the same exit code as text mode. Exit-code contract:
 `0` ok · `1` findings · `2` usage/config/trust refusal · `3` internal error.
 
+## Complete tool and feature catalog
+
+Everything MyGRACE ships, grouped by job. Every command accepts `--help`; MCP
+tool names are listed in full in [MCP tools (21)](#mcp-tools-21); the 15 bundled
+agent skills are in [Skills](#skills-15-shared-from-skillsmygrace).
+
+| Area | Functions and tools | Where to read / run |
+|---|---|---|
+| **Index-first navigation** | `status`, `next`, `inspect` (module/phase/verification/file), `trace`, `impact`, `projects`, `context packet\|focus\|cost`, MCP read tools | [CLI](#cli-commands-18), [Traceability](#traceability-impact-and-next-step-advice) |
+| **Authoring and lifecycle** | `setup init` (scaffold, `--from-code`, `--verify-kit`), `module new\|open\|close`, `verification scaffold`, `phase new\|open\|close\|freeze`, AGENTS/config/templates | [Setup](#setup-guardrails-and-adoption-tooling), [Traceability](#traceability-impact-and-next-step-advice) |
+| **Quality gates and trust** | `lint` (strict, changed scope, providers, counterexamples, independent, frozen), `ci`, `verify`, `trust` (`--check`, `--diff`, `--revoke`), dangerous-command policy, local audit log, trust-gated tests | [What the tool enforces](#what-the-tool-enforces), [Trust model](#trust-model-security) |
+| **Verification readiness** | `setup init --from-code --verify-kit`, PLAYBOOK, feature maps, scenario scripts, zero-dependency `_kit.mjs` + runner + evidence, blind spots, counterexamples, trace readiness | [Verification readiness](#verification-readiness-provenance-and-freeze) |
+| **Independent evidence and acceptance freeze** | evidence provenance attrs, `--require-independent`, `phase freeze`/`--frozen`, `docs/freeze.json`, decision and cross-review ledgers, review rules | [Verification readiness](#verification-readiness-provenance-and-freeze), [`docs/review-rules.md`](docs/review-rules.md) |
+| **Guardrails and adoption** | `setup hooks` (pre-commit/pre-push), `setup guard` (DSH guard, advisory/strict, audit events, `stats`), `setup ci` (GitHub Actions gate), `docs/guard-pilot.md` | [Setup](#setup-guardrails-and-adoption-tooling), [`docs/guard-pilot.md`](docs/guard-pilot.md) |
+| **Context and token control** | `context packet/focus/cost`, measured context model, 15 skills, 21 MCP tools, evidence/report digests | [Skills](#skills-15-shared-from-skillsmygrace), [Measured context](#measured-context-tokenizer--linebyte-model) |
+| **Optional external extensions** | Octocode code graph, Archify diagrams, Modern Web Guidance, trust-gated lint providers, guidance packs (lock/sign/registry), capsules, sharded indexes, monorepo projects, Node bundles, status panel, DSH skill bundle | [Optional integrations](#optional-integrations-adr-9) and sub-sections |
+| **Distribution and release** | Bun/Node runtime, packed tarball, SHA-256 + build-provenance attestation, GitHub Releases, MCP stdio server, DSH skills, plugin manifests, README/docs/scorecard/visuals/case studies | [Install](#install), [Release engineering](#release-engineering-and-distribution), [`docs/scorecard.md`](docs/scorecard.md) |
+| **Project truth and release gates** | 818-test suite + OS matrix CI, `validate:docs`, `validate:skills`, `check:generated`, `diagram:check`, `capsule:validate`, `pack:smoke`, `node:check`, `audit:prod`, `release:check`, `publish:dry` | [Development](#development), [Release engineering](#release-engineering-and-distribution) |
+
+**At a glance:** 18 CLI commands, 21 MCP tools, 15 skills, 33 modules / 5 phases /
+33 verifications in this repository, 818 tests / 43 files, 88-file release
+tarball (761 KB). Limits and honest evidence status are in
+[`docs/MATURITY.md`](docs/MATURITY.md) and [`docs/scorecard.md`](docs/scorecard.md).
+
 ## Trust model (security)
 
 Commands declared by a project (`<module-checks>` in the canonical
@@ -78,8 +102,9 @@ extra explicit opt-in, and `.mygrace/` is local state: add it to your project's
 record is not ignored).
 
 **MCP is read-only for trust.** `mygrace_trust` maps to `mygrace trust --check`
-and never writes, refreshes or revokes the record; `mygrace_verify` does not
-expose `--allow-unsafe-commands` over MCP. Recording trust is a human CLI step:
+and never writes, refreshes or revokes the record; neither `mygrace_verify` nor
+`mygrace_ci` exposes the `--allow-unsafe-commands` override over MCP (it stays
+CLI-only and requires explicit human review). Recording trust is a human CLI step:
 review the commands **and the scripts/tests they invoke**, then run
 `mygrace trust` in a terminal. Trust is command-level approval, not a sandbox:
 approved commands inherit your environment and privileges, `allowCommands: true`
@@ -109,7 +134,7 @@ The full threat model and the agent guidance for untrusted repositories are in
 | Tier | Surfaces |
 |---|---|
 | **Core** | `lint`, `ci`, `next`, `status`, `trust`, `verify`, `trace`, `impact`, module/phase/verification scaffolding, onboarding (`setup init`), `setup install` (Bun default), `doctor`, MCP read/verify tools |
-| **Optional** | Node 22.6+ bundles + `setup install --node`, `setup init --from-code`, LIVE status panel, external integrations (Octocode/Archify/MWG), lint providers, guidance packs, monorepo shards |
+| **Optional** | Node 22.6+ bundles + `setup install --node`, `setup init --from-code` + `--verify-kit`, verification evidence/provenance/freeze (`phase freeze`, `--frozen`), git hooks (`setup hooks`), DSH guard (`setup guard`), GitHub Actions gate (`setup ci`), LIVE status panel, external integrations (Octocode/Archify/MWG), lint providers, guidance packs, monorepo shards, decision/cross-review ledgers |
 | **Experimental** | Capsules (disabled by default), compiled standalone binaries (deferred) |
 
 `mygrace setup doctor` prints the active optional/experimental surface. Change policy
@@ -268,47 +293,64 @@ integration it reports the missing DSH pieces and exits 1, with hints for each.
 
 ## CLI commands (18)
 
-| Command | What it does |
-|---|---|
-| `mygrace ci` | One-command quality gate: strict lint + status + verification coverage (`--tests` adds trust-gated tests) |
-| `mygrace lint` | Validate XML, index↔entity drift, caps/budgets, markup; `--strict`, `--format json`, incremental `--changed`/`--base`/`--files` |
-| `mygrace status` | Health snapshot from the three indexes + lint summary; `--format json` |
-| `mygrace verify` | Run every declared `<check-N>` with a compact digest; writes `.mygrace/last-failures.md` on test failure; `--module`, `--all`, `--changed [--base/--files]`, `--require-markers`, `--concurrency 1-8`, `--allow-unsafe-commands`; policy refusals exit 2 |
-| `mygrace module` | `new M-X` (docs scaffold: module + V + indexes) · `open`/`close` (atomic STATUS across module, verification and both indexes) |
-| `mygrace verification` | `scaffold M-X --test <existing test>` — create `V-M-XXX.xml` + verification-index row |
-| `mygrace phase` | `new Phase-N` (plan + plan-index) · `open`/`close` (atomic STATUS across phase file and plan index) |
-| `mygrace trust` | Review declared commands and write `.mygrace/trust.json`; `--check` verifies without writing, `--diff` shows command changes, `--revoke` deletes the record |
-| `mygrace inspect` | Index/entity readers: `module index|find|show|list|shard`, `phase index|show`, `verification index`, `file show <path>` |
-| `mygrace context` | Worker context: `packet M-X` (self-contained prompt), `focus M-X` (minimal set), `cost` (read budget), `guidance <query>` (domain guidance packs) |
-| `mygrace setup` | Setup: `init` (scaffold), `install` (DSH skills + MCP row), `doctor` (environment health) |
-| `mygrace trace` | Trace one module end-to-end: verification → test files → command → phases → dependents, with coded gaps (`<ID>` = module or verification id); `--code` adds the optional MODULE_MAP↔symbol check (`--strict-contracts` fails on gaps) |
-| `mygrace impact` | Map changed files (git, `--staged`, `--since`, or `--files`) to affected modules, dependents, verification blast radius and phases; `--code-graph` adds real import edges via optional Octocode |
-| `mygrace next` | Deterministic nine-code advice ladder: init → index → lint → coverage → trust → verify → warnings → next phase |
-| `mygrace projects` | Monorepo discovery: per-project counts, lint and coverage under a tree (`--depth`, `--strict`) |
-| `mygrace integrations` | Detect optional external tools (Octocode, Archify, Modern Web Guidance), versions and tested ranges; advisory, never fails the core gates |
-| `mygrace diagram` | Export the docs graph as deterministic Archify IR — `--kind architecture\|workflow\|tree` — as JSON, Mermaid (architecture) or standalone HTML (needs optional Archify); `--check` guards every committed IR |
-| `mygrace capsule` | Local allowlisted routines: `list`/`show`/`validate`, `qualify` (replay + hash), `run` with judgment hand-back, `continue`; execution disabled by default (`integrations.capsules.enabled`) |
+Every command supports `--help`; JSON commands return the envelope
+`{ ok, exitCode, data, findings[], meta }`. Common flags (`--path`,
+`--format`) are listed per command; subcommand flags are shown after `→`.
 
-Every command accepts `--help`; `--format json` commands return the envelope
-`{ ok, exitCode, data, findings[], meta }`.
+| Command | What it does, subcommands and key flags |
+|---|---|
+| `mygrace ci` | One-command quality gate: strict lint + status + verification coverage. Flags: `--tests`, `--module`, `--allow-commands`, `--allow-unsafe-commands`, `--require-counterexamples`, `--require-independent`, `--implementer-family`, `--frozen`, `--format`, `--path`. |
+| `mygrace lint` | Validate XML, index↔entity drift, caps/budgets, markup, verification refs. Flags: `--strict`, `--changed`, `--base`, `--files`, `--allow-missing-docs`, `--allow-commands`, `--allow-unsafe-commands`, `--without-providers`, `--require-counterexamples`, `--require-independent`, `--implementer-family`, `--frozen`, `--format`, `--path`. |
+| `mygrace status` | Health snapshot from the three indexes + lint summary. Flags: `--format`, `--path`. |
+| `mygrace verify` | Run declared `<check-N>` commands with a compact digest; writes `.mygrace/last-failures.md` on failure. Flags: `--module`, `--all`, `--changed`, `--base`, `--files`, `--require-markers`, `--concurrency 1-8`, `--allow-commands`, `--allow-unsafe-commands`, `--format`, `--path`; policy refusals exit 2. |
+| `mygrace trust` | Review declared commands and write `.mygrace/trust.json`. Flags: `--check` (read-only), `--diff`, `--revoke`, `--allow-commands`, `--format`, `--path`. Human CLI checkpoint only; MCP `mygrace_trust` is read-only. |
+| `mygrace module` | `new M-X --name ... --path ... --test ... [--type --depends --phase --priority --command --root --format]` · `open`/`close` (`--path`, `--format`) — atomic STATUS across module, verification and both indexes. |
+| `mygrace verification` | `scaffold M-X --test <existing test> [--command --priority --root --format]` — create `V-M-XXX.xml` + index row. |
+| `mygrace phase` | `new Phase-N --name ... [--description --root --format]` · `open`/`close` (`--path`, `--format`) · `freeze Phase-N [--force]` (writes `docs/freeze.json`). |
+| `mygrace inspect` | Readers: `module index\|find\|show\|list\|shard` (find/list: `--status`, `--type`; show: `--with-verification`; shard: `--group-by`, `--apply`, `--dry-run`), `phase index\|show`, `verification index [--priority]`, `file show <path> [--root --contracts --blocks]`. |
+| `mygrace context` | Worker context: `packet M-X`, `focus M-X`, `cost` (budget), `guidance <query>` (`--id`, `--pack`, `--lock`, `--check-lock`, `--sign`, `--keygen`, `--registry`, `--check-registry`, `--allow-commands`, `--allow-unsafe-commands`). |
+| `mygrace setup` | `init` (scaffold), `install` (DSH skills + MCP row), `hooks` (git guardrails), `guard` (DSH guard bundle), `ci` (GitHub Actions gate), `doctor` (diagnostics). See [Setup, guardrails and adoption tooling](#setup-guardrails-and-adoption-tooling). |
+| `mygrace trace` | Trace one module end-to-end: requirements → module → verification → tests → command → phases → dependents. Flags: `--module`, `--code`, `--strict-contracts`, `--format`, `--path`. |
+| `mygrace impact` | Map changed files (`--files`, `--staged`, `--since`) to modules, dependents, verification, phases. Flags: `--code-graph`, `--format`, `--path`. |
+| `mygrace next` | Deterministic advice ladder: init → index → lint → coverage → trust → verify → warnings → next phase. Flags: `--format`, `--path`. |
+| `mygrace projects` | Monorepo discovery with per-project counts, lint and coverage. Flags: `--depth`, `--strict`, `--format`, `--path`. |
+| `mygrace integrations` | Detect optional tools (Octocode, Archify, Modern Web Guidance), versions and ranges. Flags: `--format`, `--path`. |
+| `mygrace diagram` | Deterministic Archify IR: `--kind architecture\|workflow\|tree`, `--format text\|json\|html\|mermaid`, `--out`, `--quality standard\|showcase`, `--check`, `--path`. |
+| `mygrace capsule` | Allowlisted routines: `list`, `show`, `validate`, `qualify <name> --fixture <path>`, `run <name> [--module --files --allow-unqualified]`, `continue <run-id>`; disabled unless `integrations.capsules.enabled=true`. |
+
+Exit-code contract: `0` ok · `1` findings · `2` usage/config/trust refusal · `3`
+internal error. `lint --changed` prints `Scope: N changed file(s)`.
 
 ## MCP tools (21)
 
 The stdio server is a transport adapter over the CLI: every tool maps to a
 command, arguments are schema-validated, and CLI failures keep their output in
-the tool result. DSH exposes them as `mcp__mygrace__<tool>` — e.g. the
-quality gate is `mcp__mygrace__ci`.
+the tool result. DSH exposes them as `mcp__mygrace__<tool>`. `path` must be the
+absolute project root.
 
-`mygrace_show_module` · `mygrace_show_phase` · `mygrace_find_modules` ·
-`mygrace_phase_index` · `mygrace_doctor` · `mygrace_context` · `mygrace_verify` ·
-`mygrace_list_verifications` · `mygrace_lint` · `mygrace_show_file` ·
-`mygrace_status` · `mygrace_trust` · `mygrace_ci` · `mygrace_trace` ·
-`mygrace_impact` · `mygrace_next` · `mygrace_projects` · `mygrace_integrations` ·
-`mygrace_diagram` · `mygrace_capsule_list` · `mygrace_capsule_run`
-
-The trust **tool** is **read-only** (`trust --check`); it never authorizes commands.
-The `--allow-unsafe-commands` override is CLI-only and not exposed to MCP; trust
-must be recorded by a human with `mygrace trust`. See [`SECURITY.md`](SECURITY.md).
+| Tool | Purpose |
+|---|---|
+| `mygrace_show_module` | Read `docs/modules/M-XXX.xml`; `withVerification` appends the V-M file. |
+| `mygrace_show_phase` | Read `docs/plans/Phase-N.xml` (read the phase index first). |
+| `mygrace_find_modules` | Search/filter modules by id/name/path/type/status/dependency. |
+| `mygrace_phase_index` | Read the lightweight phase index. |
+| `mygrace_doctor` | Environment/project health checks (MyGRACE, DSH, skills, MCP row, dev tools). |
+| `mygrace_context` | One worker-context tool with `mode: packet\|focus\|cost\|guidance`. |
+| `mygrace_verify` | Trust-gated scoped module tests; compact digest; writes `.mygrace/last-failures.md`; does **not** expose unsafe-command override. |
+| `mygrace_list_verifications` | Read/filter the verification index (priority). |
+| `mygrace_lint` | Integrity lint (compact by default); supports `--allow-missing-docs`. |
+| `mygrace_show_file` | File-local contracts, maps, summaries and semantic blocks (`contracts`, `blocks`). |
+| `mygrace_status` | Aggregated project health JSON. |
+| `mygrace_trust` | Read-only trust-record check (`trust --check`); never writes/refreshes/revokes. |
+| `mygrace_ci` | Full quality gate; optionally `tests: true` (trust-gated), `module`, `allowCommands`, `format`. Does **not** expose the unsafe-command override (CLI-only). |
+| `mygrace_trace` | Proof-chain trace with coded gaps; optional `code` via Octocode. |
+| `mygrace_impact` | Changed-file → module/dependents/verification/phases mapping; optional `codeGraph`. |
+| `mygrace_next` | Deterministic next-step advice ladder. |
+| `mygrace_projects` | Monorepo discovery and per-project health. |
+| `mygrace_integrations` | Detect optional external tools (Octocode/Archify/MWG). |
+| `mygrace_diagram` | Deterministic diagram IR/JSON/Mermaid/HTML or `--check`. |
+| `mygrace_capsule_list` | List/validate capsule definitions and qualification state. |
+| `mygrace_capsule_run` | Run a qualified allowlisted capsule; stops at judgment and returns a run id. |
 
 ### Optional integrations (ADR-9)
 
@@ -370,6 +412,126 @@ per machine, or restore the generated `config.toml.v3.*.bak`. Real-binary eviden
 (2026-11-25): with a warm cache, `trace --code` resolved 8/9 MODULE_MAP entries and
 `impact --code-graph` produced real cross-module import edges. The detailed
 investigation is in [`analysis/octocode-startup.md`](analysis/octocode-startup.md).
+
+## Setup, guardrails and adoption tooling
+
+### `mygrace setup init` — scaffold or draft from code
+
+Non-interactive scaffolding of `docs/`, indexes, `AGENTS.md`, and
+`mygrace.config.json` from templates. Flags: `--path`, `--name`, `--keywords`,
+`--annotation`, `--language`, `--runtime`, `--framework`, `--test-runner`,
+`--force`, `--from-code`, `--max-modules` (1–60), `--verify-kit` (with
+`--from-code`).
+
+- `--from-code` detects source/test layouts (Python auto-detects `pytest` and
+  `sourceDirs`), drafts modules, verification entries and Phase-1, and writes
+  `docs/adoption-report.md`; it changes docs only, never source or tests.
+- `--verify-kit` additionally writes `docs/verification/PLAYBOOK.md`,
+  `features/README.md`, `scenarios/README.md`, `scenarios/_kit.mjs` (helpers:
+  `runCommand`, `freePort`, `tmpDir`, `cleanup`, `startService`,
+  `waitForHttp`, `requestJson`, `writeEvidence`, `assert`) and the zero-dependency
+  runner `scripts/mygrace-verify/verify.mjs` (`run [--map] [--evidence-dir]`).
+- `--verify-kit` without `--from-code` exits 2; no fake maps or scenarios are
+  generated. The runner is a project command — review it, wire it into
+  `<module-checks>` and run `mygrace trust` as a human.
+
+### `mygrace setup install` — DeepSeek Harness integration
+
+Installs skills to `$DSH_HOME/skills`, a PATH-free MCP row and launcher into the
+selected DSH profile, and optionally the LIVE status panel. Flags: `--profile`
+(default `web`), `--dry-run`, `--uninstall`, `--panel`, `--node` (Node 22.6+
+bundle), `--dsh-home`. Writes are atomic and marker-managed; uninstall restores
+the profile patch byte-for-byte. `--bundle` was removed in v1.1.
+
+### `mygrace setup hooks` — managed git guardrails
+
+`install|remove|status` (`--path`, `--force`). `install` writes marker-managed
+`.git/hooks/pre-commit` (`mygrace ci`, trust-free) and `pre-push` (`mygrace ci` +
+trust-gated `mygrace verify --all`); existing unmanaged hooks are refused unless
+`--force` (`.mygrace-backup` kept), `remove` touches only managed hooks, and
+hooks resolve through `git rev-parse --git-path hooks` (worktrees). Hooks never
+record trust. See [`docs/guard-pilot.md`](docs/guard-pilot.md).
+
+### `mygrace setup guard` — DSH guard bundle
+
+`install|remove|status|stats` (`--profile`, `--path` for `stats`). Links the
+shipped zero-dependency `packages/mygrace-guard` via `dsh plugin add` (no
+hand-edited profile; `remove` removes it via `dsh plugin`). The guard reads the
+project's flat `docs/graph-index.xml`:
+
+- `advisory` (default): injects a compact MyGRACE prompt; logs `guard_warn` for
+  unmapped source edits; never blocks.
+- `strict`: denies `edit`/`write` for unmapped source files and denies
+  `git commit`/`git push` while the gate is dirty; push trust is enforced by the
+  `pre-push` hook (`verify --all`).
+- `MYGRACE_GUARD_BYPASS=1` is the logged escape hatch; the guard never records
+  trust and is workflow enforcement, **not a sandbox**. `stats` reads local
+  `.mygrace/audit.log`: M1 edit coverage excludes commit/push denials, M3
+  bypasses, gate clears. Limits: flat graph only, `edit`/`write` tools only,
+  advisory feedback is logged not shown inline. Live pilot results and the
+  advisory decision: [`docs/guard-pilot.md`](docs/guard-pilot.md).
+
+### `mygrace setup ci` — GitHub Actions gate
+
+`install|remove|status` (`--path`, `--force`). Writes marker-managed
+`.github/workflows/mygrace.yml` that downloads the pinned release tarball and
+runs trust-free `mygrace ci` from the Node bundle on Node 26; never enables
+`ci --tests`; refuses unmanaged workflows unless `--force` (backup kept);
+`remove` touches only the managed workflow.
+
+### `mygrace setup doctor` — environment diagnostics
+
+`--path`, `--format`. Prints active optional/experimental surfaces, DSH
+integration state, skills, MCP row, dev tools; exits 1 on errors.
+
+## Verification readiness, provenance and freeze
+
+### Verification kit and feature maps
+
+- **PLAYBOOK / feature maps / scenarios:** `setup init --from-code --verify-kit`
+  creates the guides and runner; feature maps live at
+  `docs/verification/features/<feature>/feature-map/*.md` (`# Map:`,
+  `## Sub-features`, `## Not covered`, criteria `<map>.<short>#<n>` with
+  `scenario: \`path\``); scripts live under
+  `docs/verification/scenarios/**/*.mjs` (files starting with `_` are helpers).
+- **Runner/evidence:** `node scripts/mygrace-verify/verify.mjs run
+  [--map <name>] [--evidence-dir <dir>]` spawns each scenario, records
+  commit/dirty/exit/duration/stdout/stderr/summary under
+  `.mygrace/evidence/<run-id>/`, and exits nonzero on failure.
+- **Blind spots and counterexamples:** optional `<blind-spots>` (scenario +
+  substitute) and `<counterexamples>` (scenario + `baseline="fail|pass|absent"` +
+  `evidence`) in V-M files; `lint/ci --require-counterexamples` warns
+  `COUNTEREXAMPLE_MISSING` for V-M with scenarios but no counterexample. Trace
+  reports readiness counts when present.
+- **Honest limits:** the trust record hashes the declared command string, not
+  the runner or scenario scripts; review them before `mygrace trust`.
+
+### Independent evidence and review rules
+
+- `<evidence>` accepts optional `verifierModel`, `verifierFamily`, `verdict`
+  (`pass|fail|partial`) and `head` (7–40 hex commit); invalid values are errors.
+- `lint/ci --require-independent [--implementer-family <family>]` (or
+  `MYGRACE_IMPLEMENTER_FAMILY`) warns on missing evidence/provenance, non-pass
+  verdicts, and same-family verification. Provenance is recorded metadata, not
+  cryptographic proof; independent review must be reported honestly
+  (`NOT PERFORMED` when unavailable). See
+  [`docs/reviews/README.md`](docs/reviews/README.md) and
+  [`docs/review-rules.md`](docs/review-rules.md).
+
+### Acceptance freeze and decision/cross-review ledgers
+
+- `mygrace phase freeze <Phase-N> [--force]` writes committed
+  `docs/freeze.json` with SHA-256 of `docs/requirements.xml`, all
+  `docs/verification/V-M-*.xml`, and optional
+  `docs/decisions/<Phase-N>.md` / `docs/reviews/<Phase-N>.md`. Idempotent when
+  unchanged; refuses changed artifacts without `--force`; missing phase exits 2.
+- `lint/ci --frozen` checks `FREEZE_MISSING`, `FREEZE_DRIFT`,
+  `FREEZE_DECISIONS_DRIFT`, `FREEZE_REVIEWS_DRIFT`, `FREEZE_INVALID`; plain
+  `lint`/`ci` are unchanged. Freeze is drift discipline, not an immutable
+  ledger.
+- Ledgers: [`docs/decisions/README.md`](docs/decisions/README.md) and
+  [`docs/reviews/README.md`](docs/reviews/README.md); independent review, gaps
+  and residual risk are recorded explicitly.
 
 ## Traceability, impact and next-step advice
 
@@ -514,6 +676,8 @@ once; defaults reproduce the classic layout.
 | `language` | `"typescript"` | generated docs and diagnostics |
 | `lintProviders` | `[]` | optional trust-gated external scanners (ADR-11) |
 | `guidancePacks` | `[]` | optional local/CLI guidance packs (ADR-12) |
+| `integrations` | octocode/archify/MWG `auto`, capsules `enabled: false` | optional external adapters and allowlisted routines (ADR-9/10) |
+| `trace` | requirement/phase gaps `info` | traceability-gap severity |
 
 Semantics that matter when adapting MyGRACE to another layout:
 
@@ -566,7 +730,7 @@ mygrace inspect module shard [--group-by type|status|prefix] [--apply] [--path <
 
 Measured on the synthetic large-project fixture (150 modules in 3 shards):
 `lint` ≈44 ms in-process, CLI `status` ≈137 ms, `module list` 150/150,
-`runCiGate` 0 findings. This repository stays flat (29 modules) and keeps its
+`runCiGate` 0 findings. This repository stays flat (33 modules) and keeps its
 `0 errors / 0 warnings` result, so sharding is opt-in, not required.
 
 ## Multi-language projects
@@ -643,10 +807,15 @@ docs/
   modules/                 # one M-XXX.xml per module
   plans/                   # one Phase-N.xml per phase
   verification/            # one V-M-XXX.xml per module (<module-checks> canonical)
+    PLAYBOOK.md, features/, scenarios/  # verify-kit (opt-in, setup init --verify-kit)
+  freeze.json              # acceptance hashes (opt-in, phase freeze)
+  decisions/, reviews/     # decision + cross-review ledgers (templates in README)
   operational-packets.xml  # execution-packet template (written by setup init)
   archive/                 # completed phases (remove their plan-index entry)
   requirements.xml, technology.xml
-mygrace.config.json        # layout/budgets/runner/allowCommands
+  diagrams/                # committed deterministic IRs (architecture/workflow/tree)
+  scorecard.md, review-rules.md, guard-pilot.md, visuals/  # evidence & process docs
+mygrace.config.json        # layout/budgets/runner/allowCommands/integrations
 AGENTS.md                  # agent instructions (auto-loaded by DSH)
 src/                       # source with MODULE_CONTRACT + semantic blocks
 ```
@@ -663,7 +832,13 @@ bun test                        # unit/integration tests (818 tests / 43 files);
 bun run test:demo               # demo-store integration tests
 bun run lint:demo               # lint the checked-in demo (must be 0/0)
 bun run validate:marketplace    # packaging/skills/version truth gate
-bun run validate:skills && bun run validate:docs           # documented commands/flags/MCP names/counts vs code
+bun run validate:skills         # skill frontmatter/catalog/CLI refs/generated DSH bundle
+bun run validate:docs           # documented commands/flags/MCP names/counts vs code
+bun run check:generated         # examples + DSH skills are in sync with sources
+bun run diagram:check           # committed deterministic diagram IRs are current
+bun run capsule:validate        # capsule definitions/schema/allowlist
+bun run node:check              # build Node bundles, smoke-test CLI + MCP
+bun run audit:prod              # production dependency audit (high+)
 bun run pack:smoke              # pack + install the tarball in a temp dir, run the packaged CLI
 bun run publish:dry             # release-artifact gate: pack, import completeness, offline install, CLI smoke
 bun run release:check           # release:check == ci (what a tag must pass before publish)
@@ -706,7 +881,7 @@ GitHub Release with generated notes. CI runs the same gates plus an OS matrix
 
 | Platform | Packaging | Status |
 |---|---|---|
-| **DeepSeek Harness** | `mygrace setup install` (skills + MCP row; optional LIVE status panel) | ✅ primary, verified end-to-end |
+| **DeepSeek Harness** | `mygrace setup install` (skills + MCP row; optional LIVE status panel); `setup guard` (advisory/strict plugin); `setup hooks`; `setup ci` | ✅ primary, verified end-to-end; guard live pilot advisory decision in [`docs/guard-pilot.md`](docs/guard-pilot.md) |
 | Claude Code / Gemini CLI / OpenCode | `plugins/*` | ⚠️ metadata stubs only — no context files shipped yet |
 | Codex / Cursor / Windsurf / KiloCode / Copilot / Aider | `rules/*` instruction files | ⚠️ instruction files only (wire them into the tool yourself) |
 | Qwen Code | `extensions/mygrace/` | ⚠️ legacy extension, not maintained; kept for reference |

@@ -318,10 +318,13 @@ describe("MCP argument validation", () => {
     expect(schema.revoke).toBeUndefined();
   });
 
-  test("mygrace_verify does not expose the unsafe-command override over MCP", () => {
-    const tool = getToolDefinition("mygrace_verify")!;
-    expect(tool.inputSchema.properties.allowUnsafeCommands).toBeUndefined();
+  test("neither mygrace_verify nor mygrace_ci exposes the unsafe-command override over MCP", () => {
+    const verifyTool = getToolDefinition("mygrace_verify")!;
+    expect(verifyTool.inputSchema.properties.allowUnsafeCommands).toBeUndefined();
     expect(buildToolCommand("mygrace_verify", { path: P, module: "M-A" })).toEqual(["verify", "--path", P, "--module", "M-A"]);
+    const ciTool = getToolDefinition("mygrace_ci")!;
+    expect(ciTool.inputSchema.properties.allowUnsafeCommands).toBeUndefined();
+    expect(buildToolCommand("mygrace_ci", { path: P })).toEqual(["ci", "--path", P]);
   });
 
   test("show_file accepts the canonical `file` and the deprecated `path` alias", () => {
