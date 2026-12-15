@@ -19,6 +19,14 @@
     <marker-1>[$MODULE_NAME][$FUNCTION_NAME][$BLOCK_NAME]</marker-1>
   </required-log-markers>
 
+  <!-- Optional verification readiness (v4.9.0): keep gaps and counterexamples explicit.
+       <blind-spots>
+         <blind-spot scenario="scenario-1" substitute="test/fallback.test.ts">What cannot be driven and why.</blind-spot>
+       </blind-spots>
+       <counterexamples>
+         <counterexample scenario="scenario-1" baseline="fail" evidence="counterexample-run" />
+       </counterexamples> -->
+
   <!-- Optional structured evidence (v3.11.0): validated by lint; stale >90d is a warning.
        <evidence source="mygrace status --format json" generatedAt="2026-11-29" commit="...">
          <item>What was observed and where.</item>

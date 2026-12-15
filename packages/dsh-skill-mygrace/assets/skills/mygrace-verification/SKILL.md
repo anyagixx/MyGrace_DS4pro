@@ -18,6 +18,15 @@ whenToUse: "Before first execution, when tests are too shallow, or when a bug ne
   record is stale. Review the commands, then run `mygrace trust --path <root>`
   before running tests.
 
+## Playbook, maps and evidence (v4.9.0)
+
+If `docs/verification/PLAYBOOK.md` exists, follow it: feature maps live under
+`docs/verification/features/`, scenario scripts under `docs/verification/scenarios/`,
+and `scripts/mygrace-verify/verify.mjs run` records evidence under
+`.mygrace/evidence/` (this runner is a project command — review and trust it).
+Keep gaps explicit with `## Not covered` in maps and optional `<blind-spots>` /
+`<counterexamples>` in V-M (substitute check + scenario/baseline/evidence).
+
 ## Lazy process
 
 1. Read `docs/graph-index.xml` (index only) → find the module.

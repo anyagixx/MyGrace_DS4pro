@@ -30,7 +30,7 @@
 // END_CHANGE_SUMMARY
 
 import { defineCommand } from "citty";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { CONFIG_FILENAME, cloneDefault, serializeConfig, tryLoadConfig } from "./grace-config";
 import type { MyGraceConfig } from "./grace-config";
@@ -438,7 +438,7 @@ function detectFromCodeDefaults(root: string): DetectedProjectDefaults | null {
   };
 }
 
-function writeFromCode(root: string, projectName: string, maxModules: number, force: boolean): void {
+function writeFromCode(root: string, projectName: string, maxModules: number, force: boolean): DraftGroup[] {
   const configResult = tryLoadConfig(root);
   const config = configResult.ok ? configResult.result.config : cloneDefault();
   const graphPath = join(root, "docs", "graph-index.xml");
@@ -488,6 +488,102 @@ function writeFromCode(root: string, projectName: string, maxModules: number, fo
   console.log("  1. Review docs/graph-index.xml and each draft module contract (boundaries, depends, purpose).");
   console.log("  2. Add real tests for modules without matched test files, then map them in V-M-*.xml.");
   console.log("  3. Run `mygrace lint --strict`, then `mygrace next`; review commands and `mygrace trust`.");
+  return groups;
+}
+
+// ─── `--verify-kit` onboarding (v4.9.0) ────────────────────────────────
+
+function detectEntrypoints(root: string): string[] {
+  const points: string[] = [];
+  const add = (label: string): void => {
+    if (!points.includes(label)) points.push(label);
+  };
+  const packagePath = join(root, "package.json");
+  if (existsSync(packagePath)) {
+    try {
+      const pkg = JSON.parse(readFileSync(packagePath, "utf-8")) as {
+        scripts?: Record<string, string>;
+        bin?: string | Record<string, string>;
+      };
+      for (const name of Object.keys(pkg.scripts ?? {})) {
+        if (/^(?:start|dev|serve|test|lint|check|build|preview)$/u.test(name)) {
+          add(`CLI: \`npm run ${name}\` (package.json script \`${pkg.scripts![name]}\`)`);
+        }
+      }
+      if (typeof pkg.bin === "string") add(`CLI binary: \`${pkg.bin}\``);
+      else if (pkg.bin !== undefined) for (const [name, target] of Object.entries(pkg.bin)) add(`CLI binary: \`${name}\` → \`${target}\``);
+    } catch {
+      // invalid package.json is reported by the project's own tooling; keep the draft honest
+    }
+  }
+  const makefile = join(root, "Makefile");
+  if (existsSync(makefile)) {
+    try {
+      const targets = [...readFileSync(makefile, "utf-8").matchAll(/^([A-Za-z0-9_-]+):/gmu)].map((match) => match[1]!);
+      for (const name of targets) {
+        if (/^(?:start|dev|run|serve|test|lint|check|build|smoke)$/u.test(name)) add(`Make target: \`make ${name}\``);
+      }
+    } catch {
+      // unreadable Makefile: detection is advisory
+    }
+  }
+  if (existsSync(join(root, "pyproject.toml")) || existsSync(join(root, "setup.py")) || existsSync(join(root, "requirements.txt"))) {
+    add("Python: `pytest` (review the test command before trust)");
+  }
+  if (existsSync(join(root, "go.mod"))) add("Go: `go test ./...` and `go run .` (test command takes packages, not files)");
+  if (existsSync(join(root, "Cargo.toml"))) add("Rust: `cargo test` and `cargo run` (test command takes packages, not files)");
+  if (points.length === 0) {
+    add("No manifest/Makefile entry point detected — document the real start/test commands manually.");
+  }
+  return points;
+}
+
+function writeVerifyKit(root: string, projectName: string, groups: readonly DraftGroup[], force: boolean): void {
+  const kitDir = join(templatesDir(), "verify-kit");
+  const files: Array<{ template: string; dest: string }> = [
+    { template: "playbook.md.template", dest: "docs/verification/PLAYBOOK.md" },
+    { template: "features-readme.md.template", dest: "docs/verification/features/README.md" },
+    { template: "scenarios-readme.md.template", dest: "docs/verification/scenarios/README.md" },
+    { template: "verify.mjs.template", dest: "scripts/mygrace-verify/verify.mjs" },
+  ];
+  const entrypoints = detectEntrypoints(root);
+  const modules = groups.map((group) => `- ${group.id} \`${group.path}\` — ${group.files.length} source file(s), ${group.tests.length} matched test(s)`);
+  const vars: Record<string, string> = {
+    PROJECT_NAME: projectName,
+    GENERATED_AT: new Date().toISOString(),
+    ENTRYPOINTS: entrypoints.map((entry) => `- ${entry}`).join("\n"),
+    MODULES: modules.join("\n"),
+  };
+  let created = 0;
+  let skipped = 0;
+  for (const spec of files) {
+    const templatePath = join(kitDir, spec.template);
+    if (!existsSync(templatePath)) {
+      console.log(`• WARNING: verify-kit template missing: ${templatePath}`);
+      continue;
+    }
+    const dest = join(root, spec.dest);
+    if (existsSync(dest) && !force) {
+      console.log(`• skipped (exists, use --force to overwrite): ${dest}`);
+      skipped += 1;
+      continue;
+    }
+    mkdirSync(dirname(dest), { recursive: true });
+    writeFileSync(dest, substitute(readFileSync(templatePath, "utf-8"), vars));
+    if (spec.dest.endsWith(".mjs")) {
+      try {
+        chmodSync(dest, 0o755);
+      } catch {
+        // best-effort executable bit; the runner also works via `node <path>`
+      }
+    }
+    console.log(`• created: ${dest}`);
+    created += 1;
+  }
+  console.log();
+  console.log(`Verify kit: ${created} file(s) created, ${skipped} skipped.`);
+  console.log("  Review the playbook and detected entry points; add real feature maps and scenario scripts.");
+  console.log("  The runner is a project command — review it and wire it into <module-checks> before `mygrace trust`.");
 }
 
 // ─── Command ────────────────────────────────────────────────────────────
@@ -509,6 +605,7 @@ export const initDshCommand = defineCommand({
     force: { type: "boolean", default: false, description: "Overwrite existing files" },
     fromCode: { type: "boolean", default: false, description: "Draft docs modules/verification/phase from the existing source tree (setup init --from-code)" },
     maxModules: { type: "string", default: "40", description: "Maximum drafted modules for --from-code (1-60)" },
+    verifyKit: { type: "boolean", default: false, description: "With --from-code: also write docs/verification/PLAYBOOK.md, feature/scenario guides and the zero-dependency scenario runner" },
   },
   run: async ({ args }) => {
     const root = resolve(args.path);
@@ -601,6 +698,11 @@ export const initDshCommand = defineCommand({
       console.log(`• note: add \`.mygrace/\` to ${gitignore.path} — the trust record is local state`);
     }
 
+    if (args.verifyKit === true && args.fromCode !== true) {
+      throw new UsageError("--verify-kit requires --from-code.", {
+        hint: "Run `mygrace setup init --from-code --verify-kit --path <repo> --name <Name>`.",
+      });
+    }
     if (args.fromCode === true) {
       const maxModules = Number(args.maxModules ?? 40);
       if (!Number.isInteger(maxModules) || maxModules < 1 || maxModules > 60) {
@@ -608,7 +710,8 @@ export const initDshCommand = defineCommand({
           hint: "Use the default 40, or raise it up to 60 (verification-index cap).",
         });
       }
-      writeFromCode(root, name, maxModules, force);
+      const groups = writeFromCode(root, name, maxModules, force);
+      if (args.verifyKit === true) writeVerifyKit(root, name, groups, force);
     }
 
     console.log();

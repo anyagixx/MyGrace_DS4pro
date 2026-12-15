@@ -216,6 +216,117 @@ describe("setup init", () => {
     });
   }, 60_000);
 
+  test("--verify-kit generates playbook, guides and a working scenario runner", () => {
+    withTempDir((project) => {
+      mkdirSync(join(project, "src", "app"), { recursive: true });
+      mkdirSync(join(project, "test"), { recursive: true });
+      writeFileSync(join(project, "package.json"), JSON.stringify({ name: "kit-demo", scripts: { test: "bun test", start: "node src/app/index.js" } }));
+      writeFileSync(join(project, "src", "app", "index.js"), "export const x = 1;\n");
+      writeFileSync(join(project, "test", "index.test.js"), 'test("x", () => {});\n');
+      expect(runInit(project, ["--from-code", "--verify-kit", "--name", "VKit"]).status).toBe(0);
+      for (const file of [
+        "docs/verification/PLAYBOOK.md",
+        "docs/verification/features/README.md",
+        "docs/verification/scenarios/README.md",
+        "scripts/mygrace-verify/verify.mjs",
+      ]) {
+        expect(existsSync(join(project, file))).toBe(true);
+      }
+      expect(readFileSync(join(project, "docs/verification/PLAYBOOK.md"), "utf-8")).toContain("npm run test");
+      const help = execFileSync("node", ["scripts/mygrace-verify/verify.mjs", "--help"], { cwd: project, encoding: "utf-8" });
+      expect(help).toContain("verify.mjs run");
+
+      mkdirSync(join(project, "docs", "verification", "features", "checkout", "feature-map"), { recursive: true });
+      mkdirSync(join(project, "docs", "verification", "scenarios", "checkout"), { recursive: true });
+      writeFileSync(
+        join(project, "docs", "verification", "features", "checkout", "feature-map", "checkout.md"),
+        [
+          "# Map: checkout",
+          "",
+          "Module: M-001",
+          "Entry points: cli",
+          "",
+          "## Sub-features",
+          "",
+          "### cli",
+          "- `checkout.submit#1` — smoke passes; scenario: `docs/verification/scenarios/checkout/submit-ok.mjs`",
+          "",
+          "## Not covered",
+          "- none",
+          "",
+        ].join("\n")
+      );
+      writeFileSync(
+        join(project, "docs", "verification", "scenarios", "checkout", "submit-ok.mjs"),
+        'import { writeFileSync } from "node:fs";\nimport { join } from "node:path";\nwriteFileSync(join(process.env.MYGRACE_EVIDENCE_DIR, "note.txt"), "ok");\nconsole.log("checkout.submit#1 PASS");\n'
+      );
+      const out = execFileSync("node", ["scripts/mygrace-verify/verify.mjs", "run", "--evidence-dir", ".mygrace/evidence/test-run"], { cwd: project, encoding: "utf-8" });
+      expect(out).toContain("1 passed, 0 failed");
+      expect(existsSync(join(project, ".mygrace", "evidence", "test-run", "checkout", "submit-ok", "note.txt"))).toBe(true);
+      const summary = JSON.parse(readFileSync(join(project, ".mygrace", "evidence", "test-run", "summary.json"), "utf-8")) as { passed: number; scenarios: Array<{ id: string }> };
+      expect(summary.passed).toBe(1);
+      expect(summary.scenarios[0]?.id).toBe("checkout/submit-ok.mjs");
+
+      // Failing scenarios make the runner exit non-zero and record the failure.
+      writeFileSync(join(project, "docs", "verification", "scenarios", "checkout", "submit-ok.mjs"), "process.exit(1);\n");
+      let failedStatus = 0;
+      try {
+        execFileSync("node", ["scripts/mygrace-verify/verify.mjs", "run", "--evidence-dir", ".mygrace/evidence/fail-run"], { cwd: project, encoding: "utf-8", stdio: "pipe" });
+      } catch (error) {
+        failedStatus = (error as { status?: number }).status ?? 1;
+      }
+      expect(failedStatus).toBe(1);
+      const failedSummary = JSON.parse(readFileSync(join(project, ".mygrace", "evidence", "fail-run", "summary.json"), "utf-8")) as { failed: number };
+      expect(failedSummary.failed).toBe(1);
+
+      // Restore a passing scenario and verify the feature map + V-M readiness blocks lint clean.
+      writeFileSync(join(project, "docs", "verification", "scenarios", "checkout", "submit-ok.mjs"), "process.exit(0);\n");
+      const vPath = join(project, "docs", "verification", "V-M-001.xml");
+      const v = readFileSync(vPath, "utf-8")
+        .replace("</V-M-001>", '  <blind-spots>\n    <blind-spot scenario="S02" substitute="test/index.test.js">native dialog cannot be driven</blind-spot>\n  </blind-spots>\n  <counterexamples>\n    <counterexample scenario="S01" baseline="fail" evidence="counterexample-run" />\n  </counterexamples>\n</V-M-001>');
+      writeFileSync(vPath, v);
+      const lint = execFileSync(process.execPath, ["run", CLI, "lint", "--path", project, "--strict"], { encoding: "utf-8", env: { ...process.env }, stdio: ["ignore", "pipe", "pipe"] });
+      expect(lint).toContain("All checks passed");
+    });
+  }, 60_000);
+
+  test("lint rejects a feature map with a missing scenario or an invalid counterexample", () => {
+    withTempDir((project) => {
+      mkdirSync(join(project, "src"), { recursive: true });
+      mkdirSync(join(project, "test"), { recursive: true });
+      writeFileSync(join(project, "src", "app.js"), "export const x = 1;\n");
+      writeFileSync(join(project, "test", "app.test.js"), 'test("x", () => {});\n');
+      expect(runInit(project, ["--from-code", "--name", "MapLint"]).status).toBe(0);
+      mkdirSync(join(project, "docs", "verification", "features", "checkout", "feature-map"), { recursive: true });
+      writeFileSync(
+        join(project, "docs", "verification", "features", "checkout", "feature-map", "checkout.md"),
+        "# Map: checkout\n\n## Sub-features\n\n### cli\n- `checkout.submit#1` — works; scenario: `docs/verification/scenarios/checkout/missing.mjs`\n\n## Not covered\n- none\n"
+      );
+      const vPath = join(project, "docs", "verification", "V-M-001.xml");
+      writeFileSync(vPath, readFileSync(vPath, "utf-8").replace("</V-M-001>", '  <counterexamples>\n    <counterexample scenario="S01" baseline="sometimes" evidence="run" />\n  </counterexamples>\n</V-M-001>'));
+      let status = 0;
+      let output = "";
+      try {
+        execFileSync(process.execPath, ["run", CLI, "lint", "--path", project, "--strict"], { encoding: "utf-8", env: { ...process.env }, stdio: ["ignore", "pipe", "pipe"] });
+      } catch (error) {
+        const details = error as { status?: number; stdout?: string; stderr?: string };
+        status = details.status ?? 1;
+        output = `${details.stdout ?? ""}${details.stderr ?? ""}`;
+      }
+      expect(status).toBe(1);
+      expect(output).toContain("FEATURE_MAP_SCENARIO_MISSING");
+      expect(output).toContain("COUNTEREXAMPLE_INVALID");
+    });
+  }, 60_000);
+
+  test("--verify-kit without --from-code is a usage error", () => {
+    withTempDir((project) => {
+      const result = runInit(project, ["--verify-kit", "--name", "NoCode"]);
+      expect(result.status).toBe(2);
+      expect(result.stdout).toContain("--verify-kit requires --from-code");
+    });
+  }, 30_000);
+
   test("--from-code fails cleanly when no source files are present", () => {
     withTempDir((project) => {
       const result = runInit(project, ["--from-code", "--name", "Empty"]);

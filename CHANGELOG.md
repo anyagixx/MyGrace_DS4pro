@@ -9,6 +9,43 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.9.0] — 2026-12-15
+
+Verification-readiness foundation (Wave 17) + ADR-17/guard spike.
+
+### Added
+
+- **`setup init --from-code --verify-kit`** writes a draft verification kit:
+  - `docs/verification/PLAYBOOK.md` with detected entry points (package scripts,
+    binaries, Make targets, Python/Go/Rust commands), module list, evidence and
+    trust rules;
+  - `docs/verification/features/README.md` (map/criteria format) and
+    `docs/verification/scenarios/README.md` (scenario contract);
+  - `scripts/mygrace-verify/verify.mjs` — zero-dependency Node runner:
+    `run [--map <name>] [--evidence-dir <dir>]`; executes
+    `docs/verification/scenarios/**/*.mjs`, records commit/dirty-tree state,
+    duration, exit code, stdout/stderr and `summary.json` under
+    `.mygrace/evidence/<run-id>/`, exits non-zero on failure. It is a project
+    command: review and trust it; `--verify-kit` without `--from-code` exits 2.
+- **Feature-map lint** (optional): maps under
+  `docs/verification/features/<feature>/feature-map/*.md` validate `# Map:`,
+  `## Sub-features`, `## Not covered`, unique `<map>.<short>#<n>` criteria,
+  scenario references (`scenario: \`path\``) and module id format;
+  unscripted criteria and empty `Not covered` warn.
+- **V-M readiness blocks**: optional `<blind-spots>` (scenario + substitute)
+  and `<counterexamples>` (scenario + baseline `fail|pass|absent` + evidence)
+  validated by lint; template comments updated.
+- ADR-17, dev-skills MIT attribution (`THIRD_PARTY_NOTICES.md`), `mygrace-guard`
+  Phase 0 spike (zero-dep DSH Host plugin + 8 `node:test` cases; temp-profile
+  install/--dump-config composition verified; live hook run is Wave 18).
+- README/quickstart/MATURITY/architecture/adoption and skills update; suite
+  **806 tests / 42 files**.
+
+### Changed
+
+- `M-INIT`/`M-LINT` docs, V-M inputs/scenarios; no existing CLI/MCP/trust
+  semantics changed; generated kit writes docs/scripts only, never source/tests.
+
 ## [4.8.1] — 2026-12-15
 
 Documentation sync for the v4.8.0 from-code fixes.

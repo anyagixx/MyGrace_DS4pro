@@ -1,0 +1,57 @@
+# Scenario scripts — $PROJECT_NAME
+
+A scenario is one complete user operation at a real entry point, with an
+observable result. Scripts are plain Node ESM files under
+`docs/verification/scenarios/<map>/`; the runner executes them and stores
+evidence.
+
+## Contract
+
+- File name: `<id>.<slug>.mjs` (e.g. `submit-ok.mjs` under `checkout/`).
+- Exit `0` = PASS; non-zero = FAIL. Print a short result line for the log.
+- Use environment variables supplied by the runner:
+  - `MYGRACE_EVIDENCE_DIR` — write artifacts here (screenshots, JSON, logs);
+  - `MYGRACE_PROJECT_ROOT` — absolute project root;
+  - `MYGRACE_RUN_ID` — current run id.
+- Drive the real entry point (CLI/HTTP/UI adapter or command). Do not import
+  internal functions just to fake a user flow. Prefer a small adapter over
+  duplicating setup/teardown in each scenario.
+- Never print secrets to stdout/stderr or write them into evidence.
+- Clean up processes and temp data you started; stop only what this run started.
+
+## Minimal example
+
+```js
+// docs/verification/scenarios/checkout/submit-ok.mjs
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+
+const result = spawnSync("my-cli", ["checkout", "--dry-run"], {
+  cwd: process.env.MYGRACE_PROJECT_ROOT,
+  encoding: "utf-8",
+});
+writeFileSync(join(process.env.MYGRACE_EVIDENCE_DIR, "stdout.txt"), result.stdout ?? "");
+if (result.status !== 0) {
+  console.error(result.stderr || "checkout failed");
+  process.exit(1);
+}
+console.log("checkout.submit#1 PASS");
+```
+
+## Running
+
+```bash
+# needs Node 22.6+; Bun users can run the same script via `bun`
+node scripts/mygrace-verify/verify.mjs run
+node scripts/mygrace-verify/verify.mjs run --map checkout
+```
+
+The runner writes `.mygrace/evidence/<run-id>/summary.json` and per-scenario
+logs. Evidence is local and gitignored; commit only conclusions and IDs.
+
+## Trust
+
+Scenario scripts and the runner are project commands. Review them, then wire
+them into a `<module-checks>` entry and run `mygrace trust` before MyGRACE
+executes them. `MYGRACE_GUARD_BYPASS` is never needed for review.

@@ -1,15 +1,15 @@
 # MyGRACE Roadmap — from audit findings to a professional agent engineering harness
 
-> Status: **v4.8.1 shipped 2026-12-15** — onboarding hardened (Python auto-detect, test mapping, adoption report), Node runtime + `--node` install, maturity tiers/doctor, adoption kit/support/maintainer policy, and an author-run evaluation on `pallets/click` plus a third-party tokenizer measurement. CLI 18 commands / 21 MCP tools / 15 skills. Phase-5 stays wip for external adoption; remaining gaps are external evaluators/users, a second security reviewer and a second maintainer. Baseline: v1.0.1 as audited on 2026-11-22
+> Status: **v4.9.0 shipped 2026-12-15** — onboarding hardened (Python auto-detect, test mapping, adoption report), Node runtime + `--node` install, maturity tiers/doctor, adoption kit/support/maintainer policy, and an author-run evaluation on `pallets/click` plus a third-party tokenizer measurement. CLI 18 commands / 21 MCP tools / 15 skills. Phase-5 stays wip for external adoption; remaining gaps are external evaluators/users, a second security reviewer and a second maintainer. Baseline: v1.0.1 as audited on 2026-11-22
 > (see `analysis/00-EXECUTIVE-ASSESSMENT.md` and appendices 01–04).
 > Target: a tool that AI coding agents can use with confidence on software of **any complexity** —
 > from a 3-module script to a 500-module monorepo, on repos you do not fully trust.
-> **v4.8.1 shipped evidence:** `bun run release:check` green (typecheck 0,
+> **v4.9.0 shipped evidence:** `bun run release:check` green (typecheck 0,
 > **803 tests / 42 files**, coverage 94.32% functions / 88.75% lines, demo lint,
 > doc-truth gates, pack-smoke, diagram IR freshness, capsule validation),
 > `mygrace ci --path .` PASS on this repository (**33 modules / 5 phases /
 > 33 verifications / 45 declared test files**), and `bun run publish:dry` proves
-> the publish artifact (75 files, ~700 KB, 18 commands, Node bundles included). MCP hardening is covered
+> the publish artifact (79 files, 716 KB, 18 commands, Node bundles included). MCP hardening is covered
 > by security regression tests; `validate:docs --all` passes across README,
 > AGENTS, SECURITY, architecture, skills, templates, rules and extensions.
 > Surface: **18 CLI commands · 21 MCP tools · 15 skills** (v2.0 breaking consolidation; migration guides in `docs/migrations/v2.0.md` and `docs/migrations/v4.0.md`; quickstart keeps the daily path to `next` + `ci`). Committed deterministic diagram IRs for
@@ -343,6 +343,13 @@ not code changes to the core.
 - ✅ v4.8.0: author-run evaluation on `pallets/click` (real OSS repo) found and fixed test-mapping + verification-budget bugs (`docs/case-studies/pallets-click.md`); real third-party tokenizer measurement (`gpt-tokenizer` o200k_base) replaces the bytes/4 headline (91/54/44/0% on the 3-module demo).
 - **Still open (cannot be closed by code alone):** external users/case studies (0), independent external tokenizer/human assessment, second security reviewer, second maintainer/reviewer. Protocol and templates are ready in `docs/adoption-kit.md`; contributions are welcome.
 - **Deferred by decision:** compiled standalone binaries (Bun `--compile`) — ~50 MB gzip CLI-only / ~100 MB with MCP per platform; Node bundles cover the no-Bun path. Revisit on demand (tracked in `docs/MATURITY.md`).
+
+### Wave 17 — Verification readiness (in progress; v4.9.0 foundation)
+
+- ✅ Phase 0 (ADR-17): dev-skills concepts, DSH 0.3.0-rc.2 API spike, zero-dep `mygrace-guard` prototype (8 node:test cases), license attribution.
+- ✅ v4.9.0 foundation: `setup init --from-code --verify-kit` writes `docs/verification/PLAYBOOK.md`, feature/scenario guides and a zero-dependency Node scenario runner; runner captures commit/dirty/exit/duration + stdout/stderr into `.mygrace/evidence/<run-id>/summary.json`, filters by `--map`, exits non-zero on failure.
+- ✅ v4.9.0 lint: optional feature maps (`docs/verification/features/*/feature-map/*.md`) validate map id, criteria prefix/uniqueness, scenario existence, `Not covered`; optional V-M `<blind-spots>`/`<counterexamples>` validate substitute/scenario/baseline/evidence.
+- Remaining for Wave 17: CLI/HTTP adapter helpers + isolation contract; wiring runner into generated `<module-checks>`/`trust` example; `mygrace trace` rendering of criteria/counterexamples; `--require-counterexamples`; real fixture run (CLI + HTTP) and update `pallets/click` case study.
 
 ## 6. Release gates checklist (copy into every release PR)
 

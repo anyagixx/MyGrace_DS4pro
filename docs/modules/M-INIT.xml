@@ -12,6 +12,7 @@
     <fn-buildDraftGroups PURPOSE="--from-code: group source files by directory; match tests by stem, parent dir, source dir and single-module fallback, excluding __init__.py/conftest.py." />
     <fn-detectFromCodeDefaults PURPOSE="--from-code: conservative project detection (Python markers → pytest + package sourceDirs)." />
     <fn-writeFromCode PURPOSE="--from-code: write draft module/V/phase files and indexes; refuses to overwrite a populated map without --force." />
+    <fn-writeVerifyKit PURPOSE="--verify-kit: write PLAYBOOK, feature/scenario guides and the zero-dependency scenario runner from detected entry points." />
     <export-initDshCommand PURPOSE="setup init command with --path/--name/--force, --from-code/--max-modules and runtime options." />
   </annotations>
 
@@ -34,6 +35,7 @@
   <notes>
     <note-1>Never overwrites existing files without --force; the repository AGENTS.md is preserved by design.</note-1>
     <note-2>Generated scaffold is lint-clean; scripts/pack-smoke.ts verifies this end-to-end on the packaged CLI.</note-2>
+    <note-6>v4.9.0: --from-code --verify-kit writes docs/verification/PLAYBOOK.md, features/scenarios guides and scripts/mygrace-verify/verify.mjs (draft; no fake maps/scenarios; runner is a project command to review and trust).</note-6>
     <note-5>v4.1.0: --from-code drafts modules by source directory, maps test files by stem, and writes Phase-1; draft output is lint-clean and refuses to overwrite existing modules without --force. It never edits source code. v4.2.0 adds docs/adoption-report.md with per-module matched tests and missing-test suggestions; v4.3.0 merges adjacent source directories when --max-modules is reached instead of dropping groups; v4.8.0 maps nested parent-dir tests, excludes __init__.py/conftest.py, assigns all tests for a single-module draft, and packs large &lt;test-files&gt; blocks to stay within the 20-60 line V budget. v4.6.0 auto-detects Python projects (pyproject/setup.py/requirements/Pipfile → language python, pytest, package sourceDirs); explicit flags override detection.</note-5>
     <note-4>Also ensures .mygrace/ is gitignored (ADR-1); an existing .gitignore is never rewritten, only annotated.</note-4>
     <note-3>The interactive, question-driven bootstrap remains the mygrace-init skill.</note-3>

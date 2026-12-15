@@ -65,7 +65,7 @@
 // END_CHANGE_SUMMARY
 
 import { defineCommand } from "citty";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join, relative, resolve } from "node:path";
 import {
@@ -812,6 +812,52 @@ function lintVerificationEntry(
       issues.push(finding("warning", "EVIDENCE_EMPTY", `${tag}: <evidence> has no items`, { file: verificationFile }));
     }
   }
+
+  // v4.9.0 verification readiness: blind spots must name a substitute check;
+  // counterexamples must state a baseline and evidence. Optional and additive.
+  const blindBlocks = findElements(document, (element) => element.tag === "blind-spots");
+  if (blindBlocks.length > 1) {
+    issues.push(finding("error", "BLIND_SPOTS_DUPLICATE", `${tag}: more than one <blind-spots> block`, { file: verificationFile }));
+  }
+  for (const block of blindBlocks) {
+    const spots = block.children.filter((child): child is XmlElement => typeof child !== "string" && child.tag === "blind-spot");
+    if (spots.length === 0) {
+      issues.push(finding("warning", "BLIND_SPOTS_EMPTY", `${tag}: <blind-spots> has no <blind-spot> entries`, { file: verificationFile }));
+    }
+    for (const spot of spots) {
+      const scenario = (spot.attrs.scenario ?? "").trim();
+      const substitute = (spot.attrs.substitute ?? "").trim();
+      const text = textOf(spot).trim();
+      if (scenario === "" || text === "") {
+        issues.push(finding("error", "BLIND_SPOT_INVALID", `${tag}: <blind-spot> needs scenario="..." and a description`, { file: verificationFile }));
+      } else if (substitute === "") {
+        issues.push(finding("warning", "BLIND_SPOT_NO_SUBSTITUTE", `${tag}: blind spot ${scenario} names no substitute check`, {
+          file: verificationFile,
+          hint: "Add substitute=\"<test or check>\" so the gap is judged rather than ignored.",
+        }));
+      }
+    }
+  }
+  const counterBlocks = findElements(document, (element) => element.tag === "counterexamples");
+  if (counterBlocks.length > 1) {
+    issues.push(finding("error", "COUNTEREXAMPLES_DUPLICATE", `${tag}: more than one <counterexamples> block`, { file: verificationFile }));
+  }
+  for (const block of counterBlocks) {
+    const examples = block.children.filter((child): child is XmlElement => typeof child !== "string" && child.tag === "counterexample");
+    if (examples.length === 0) {
+      issues.push(finding("warning", "COUNTEREXAMPLES_EMPTY", `${tag}: <counterexamples> has no <counterexample> entries`, { file: verificationFile }));
+    }
+    for (const example of examples) {
+      const scenario = (example.attrs.scenario ?? "").trim();
+      const baseline = (example.attrs.baseline ?? "").trim();
+      const evidence = (example.attrs.evidence ?? "").trim();
+      if (scenario === "" || evidence === "" || baseline === "") {
+        issues.push(finding("error", "COUNTEREXAMPLE_INVALID", `${tag}: <counterexample> needs scenario, baseline and evidence attributes`, { file: verificationFile }));
+      } else if (!["fail", "pass", "absent"].includes(baseline)) {
+        issues.push(finding("error", "COUNTEREXAMPLE_INVALID", `${tag}: <counterexample baseline="${baseline}"> must be fail, pass or absent`, { file: verificationFile }));
+      }
+    }
+  }
 }
 
 /**
@@ -1319,6 +1365,123 @@ export function lintMarkup(root: string, config?: MyGraceConfig): LintIssue[] {
  * (superset of the v1 `{severity,message,file}` shape). An optional explicit
  * config (3rd argument) is mainly for tests.
  */
+const FEATURE_CRITERION_RE = /^-\s+`([a-z0-9-]+\.[a-z0-9-]+)#(\d+)`\s+[—-]\s+(.+)$/u;
+const SCENARIO_REF_RE = /scenario:\s*`([^`]+)`/u;
+
+function findFeatureMapFiles(root: string): string[] {
+  const base = join(root, "docs", "verification", "features");
+  if (!existsSync(base)) return [];
+  const files: string[] = [];
+  for (const feature of readdirSync(base, { withFileTypes: true })) {
+    if (!feature.isDirectory()) continue;
+    const mapDir = join(base, feature.name, "feature-map");
+    if (!existsSync(mapDir)) continue;
+    for (const file of readdirSync(mapDir)) {
+      if (file.endsWith(".md")) files.push(join(mapDir, file));
+    }
+  }
+  return files.sort();
+}
+
+/**
+ * v4.9.0 verification readiness: validate feature maps under
+ * docs/verification/features/<feature>/feature-map/*.md. Maps are optional;
+ * when present they must keep criteria IDs unique, reference existing
+ * scenarios, and keep a "Not covered" section.
+ */
+export function lintFeatureMaps(root: string): LintIssue[] {
+  const issues: LintIssue[] = [];
+  const files = findFeatureMapFiles(root);
+  if (files.length === 0) return issues;
+  const indexFile = "docs/verification/features/README.md";
+  if (!existsSync(join(root, indexFile))) {
+    issues.push(finding("warning", "FEATURE_MAP_INDEX_MISSING", "Feature maps exist without docs/verification/features/README.md", {
+      file: indexFile,
+      hint: "Add an index describing each map and its entry points (setup init --from-code --verify-kit writes one).",
+    }));
+  }
+  const seenMaps = new Map<string, string>();
+  for (const absolute of files) {
+    const rel = relative(root, absolute).replaceAll("\\", "/");
+    let content: string;
+    try {
+      content = readFileSync(absolute, "utf-8");
+    } catch {
+      issues.push(finding("error", "FEATURE_MAP_UNREADABLE", `Cannot read feature map ${rel}`, { file: rel }));
+      continue;
+    }
+    const title = content.split("\n").find((line) => /^#\s+Map:\s*/u.test(line)) ?? "";
+    const mapName = title.replace(/^#\s+Map:\s*/u, "").trim();
+    if (!/^[a-z0-9-]+$/u.test(mapName)) {
+      issues.push(finding("error", "FEATURE_MAP_INVALID", `${rel}: first heading must be "# Map: <kebab-case-name>"`, { file: rel }));
+    } else if (seenMaps.has(mapName)) {
+      issues.push(finding("error", "FEATURE_MAP_DUPLICATE", `${rel}: map name "${mapName}" duplicates ${seenMaps.get(mapName)}`, { file: rel }));
+    } else {
+      seenMaps.set(mapName, rel);
+    }
+    const hasSubfeatures = /^##\s+Sub-features\s*$/mu.test(content);
+    const hasUncovered = /^##\s+Not covered\s*$/mu.test(content);
+    if (!hasSubfeatures) {
+      issues.push(finding("error", "FEATURE_MAP_INVALID", `${rel}: missing "## Sub-features" section`, { file: rel }));
+    }
+    if (!hasUncovered) {
+      issues.push(finding("error", "FEATURE_MAP_UNCOVERED_MISSING", `${rel}: missing "## Not covered" section (state "none" explicitly)`, { file: rel }));
+    } else {
+      const rest = content.slice(content.search(/^##\s+Not covered\s*$/mu));
+      const nextHeading = rest.slice(1).search(/^##\s+/mu);
+      const body = nextHeading === -1 ? rest : rest.slice(0, nextHeading + 1);
+      const items = body.split("\n").filter((line) => /^-\s+\S/u.test(line));
+      if (items.length === 0) {
+        issues.push(finding("warning", "FEATURE_MAP_UNCOVERED_EMPTY", `${rel}: "Not covered" has no entries; write "- none" or list gaps`, { file: rel }));
+      }
+    }
+    const moduleLine = content.split("\n").find((line) => /^Module:\s*M-/u.test(line));
+    if (moduleLine !== undefined) {
+      const moduleId = moduleLine.replace(/^Module:\s*/u, "").trim();
+      if (!/^M-[A-Za-z0-9][A-Za-z0-9_-]*$/u.test(moduleId)) {
+        issues.push(finding("error", "FEATURE_MAP_MODULE_INVALID", `${rel}: Module must be an M-XXX id`, { file: rel }));
+      }
+    }
+    const ids = new Set<string>();
+    let currentEntry = "";
+    for (const line of content.split("\n")) {
+      const entry = line.match(/^###\s+(.+)$/u);
+      if (entry !== null) {
+        currentEntry = entry[1]!.trim();
+        continue;
+      }
+      if (!line.startsWith("- `")) continue;
+      const criterion = line.match(FEATURE_CRITERION_RE);
+      if (criterion === null) continue;
+      const [whole, id, , description] = criterion;
+      if (mapName !== "" && !id!.startsWith(`${mapName}.`)) {
+        issues.push(finding("error", "FEATURE_MAP_CRITERION_INVALID", `${rel}: criterion ${id} must start with "${mapName}."`, { file: rel }));
+      }
+      if (ids.has(id!)) {
+        issues.push(finding("error", "FEATURE_MAP_CRITERION_DUPLICATE", `${rel}: duplicate criterion ${id}`, { file: rel }));
+      }
+      ids.add(id!);
+      if (currentEntry === "" || !description!.trim()) {
+        issues.push(finding("error", "FEATURE_MAP_CRITERION_INVALID", `${rel}: criterion ${id} needs a "### <entry>" heading and a description`, { file: rel }));
+      }
+      const scenarioRef = line.match(SCENARIO_REF_RE);
+      if (scenarioRef === null) {
+        issues.push(finding("warning", "FEATURE_MAP_CRITERION_UNSCRIPTED", `${rel}: criterion ${id} has no scenario script`, {
+          file: rel,
+          hint: "Add scenario: `docs/verification/scenarios/<map>/<id>.<slug>.mjs` or list it as a blind spot.",
+        }));
+      } else {
+        const scenarioPath = scenarioRef[1]!.trim();
+        if (!existsSync(join(root, scenarioPath))) {
+          issues.push(finding("error", "FEATURE_MAP_SCENARIO_MISSING", `${rel}: scenario "${scenarioPath}" does not exist`, { file: rel }));
+        }
+      }
+    }
+  }
+  return issues;
+}
+
+
 export function collectLintIssues(
   root: string,
   allowMissingDocs: boolean,
@@ -1355,6 +1518,7 @@ export function collectLintIssues(
     issues.push(...lintVerificationRefs(root));
     issues.push(...lintDeprecatedModuleChecks(root));
     issues.push(...lintXmlTags(root, cfg));
+    issues.push(...lintFeatureMaps(root));
   } else if (!allowMissingDocs) {
     for (const indexFile of ["graph-index.xml", "plan-index.xml", "verification-index.xml"]) {
       issues.push(

@@ -1,0 +1,62 @@
+# Feature maps — $PROJECT_NAME
+
+Feature maps describe **what a user can do at each entry point and how it is
+proven**. They sit beside the module map (`docs/graph-index.xml`): modules say
+what code exists; maps say which observable criteria must hold, and which
+scenario script proves each one.
+
+## Layout
+
+```text
+docs/verification/features/
+  README.md
+  <feature>/feature-map/<map>.md
+docs/verification/scenarios/<map>/<id>.<slug>.mjs
+```
+
+## Map format
+
+```md
+# Map: checkout
+
+Module: M-CHECKOUT
+Entry points: cli, http
+Requirements: UC-003, UC-004
+
+## Sub-features
+
+### cli
+- `checkout.submit#1` — exit code 0 and receipt printed; scenario: `docs/verification/scenarios/checkout/submit-ok.mjs`
+- `checkout.submit#2` — invalid card exits non-zero with a coded error; scenario: `docs/verification/scenarios/checkout/submit-invalid.mjs`
+
+### http
+- `checkout.http#1` — POST /checkout returns 201 and a receipt id; scenario: `docs/verification/scenarios/checkout/http-submit.mjs`
+
+## Not covered
+- payment provider webhook — no local entry point; substitute: `test/webhook.test.ts`
+```
+
+Rules enforced by `mygrace lint`:
+
+1. First heading is `# Map: <kebab-case-name>`; map names are unique.
+2. `## Sub-features` and `## Not covered` headings are required.
+3. Criteria look like ``- `map.sub#1` — expected result; scenario: `path` ``
+   under a `### <entry>` heading; IDs are unique and start with `<map>.`.
+4. A referenced scenario script must exist; a criterion without a scenario is a
+   warning (script it or list it as a blind spot).
+5. `Module: M-XXX` is optional; when present it must be a valid module id.
+6. `Not covered` must name gaps or explicitly say `- none`; do not hide a
+   failure that an existing tool can observe.
+
+## Relationship to V-M and mygrace verify
+
+- `docs/verification/V-M-XXX.xml` remains the canonical place for
+  `<module-checks>`, `<test-files>` and `<scenarios>`.
+- A scenario script may be referenced from a map criterion and run directly by
+  the project runner; to execute it through MyGRACE, add the runner command as a
+  `<check-N>` in the module's verification file (trust-gated).
+- `mygrace trace` remains the requirement→module→verification chain; maps add
+  the user-entry-point view and are validated by `lint`.
+- `## Not covered` in maps is the visible gap list; `<blind-spots>` in V-M adds
+  a substitute check for a specific scenario. Use both when a gap affects a
+  verification entry.
