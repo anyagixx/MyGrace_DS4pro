@@ -6,7 +6,7 @@ Decisions and their rationale live in [`ROADMAP.md`](../ROADMAP.md) ยง4 (ADR-1 โ
 ADR-8); the change workflow lives in [`CONTRIBUTING.md`](../CONTRIBUTING.md); the
 trust boundary lives in [`SECURITY.md`](../SECURITY.md).
 
-> **Snapshot:** **v4.9.2** source tree after the trust-hardening pass: strict XML
+> **Snapshot:** **v4.9.3** source tree after the trust-hardening pass: strict XML
 > layer, typed errors/exit codes, safe ids/paths, project config (including
 > `trace`), lint teeth with incremental `--changed`, trust-gated argv execution
 > with command-level hashes, hardened read-only MCP trust surface, atomic
@@ -16,7 +16,7 @@ trust boundary lives in [`SECURITY.md`](../SECURITY.md).
 > hardening (no write-capable trust or unsafe override over MCP).
 > **The repository governs itself:** `mygrace ci --path .` passes on `docs/`
 > (33 modules, 5 phases with 4 done and 1 wip, 33 verifications, 45 declared test
-> files, lint 0/0) and the suite is **808 tests across 42 files**. The opt-in DSH
+> files, lint 0/0) and the suite is **809 tests across 42 files**. The opt-in DSH
 > status panel is LIVE (not exercised in a live GUI session in CI), and
 > distribution is tag-driven GitHub Releases (no npm). The CLI exposes **18
 > top-level commands**; the MCP server exposes **21 tools**. The enforcement

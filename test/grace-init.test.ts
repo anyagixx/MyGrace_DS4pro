@@ -195,13 +195,13 @@ describe("setup init", () => {
     });
   }, 60_000);
 
-  test("--from-code keeps a large test list inside the verification line budget", () => {
+  test("--from-code keeps a large test list (55 tests) inside the verification line budget", () => {
     withTempDir((project) => {
       mkdirSync(join(project, "src", "pkg"), { recursive: true });
       mkdirSync(join(project, "tests"), { recursive: true });
       writeFileSync(join(project, "pyproject.toml"), "[project]\nname = \"pkg\"\n");
       writeFileSync(join(project, "src", "pkg", "core.py"), "x = 1\n");
-      for (let index = 0; index < 35; index += 1) {
+      for (let index = 0; index < 55; index += 1) {
         writeFileSync(join(project, "tests", `test_part_${index}.py`), `def test_part_${index}(): pass\n`);
       }
       expect(runInit(project, ["--from-code", "--name", "ManyTests"]).status).toBe(0);
@@ -406,6 +406,42 @@ describe("setup init", () => {
       const summary = JSON.parse(readFileSync(join(project, ".mygrace", "evidence", "trusted-run", "summary.json"), "utf-8")) as { passed: number };
       expect(summary.passed).toBe(1);
       expect(readFileSync(join(project, ".mygrace", "evidence", "trusted-run", "checkout", "smoke", "stdout.log"), "utf-8")).toContain("smoke PASS");
+    });
+  }, 60_000);
+
+  test("--require-counterexamples is opt-in and fails scenarios without a counterexample", () => {
+    withTempDir((project) => {
+      mkdirSync(join(project, "src"), { recursive: true });
+      mkdirSync(join(project, "test"), { recursive: true });
+      writeFileSync(join(project, "src", "app.js"), "export const x = 1;\n");
+      writeFileSync(join(project, "test", "app.test.js"), 'test("x", () => {});\n');
+      expect(runInit(project, ["--from-code", "--name", "CounterTest"]).status).toBe(0);
+      // The draft V-M has scenarios but no counterexample: default lint stays clean, opt-in flags it.
+      const defaultLint = execFileSync(process.execPath, ["run", CLI, "lint", "--path", project, "--strict"], { encoding: "utf-8", env: { ...process.env }, stdio: ["ignore", "pipe", "pipe"] });
+      expect(defaultLint).toContain("All checks passed");
+      let status = 0;
+      let output = "";
+      try {
+        execFileSync(process.execPath, ["run", CLI, "lint", "--path", project, "--strict", "--require-counterexamples"], { encoding: "utf-8", env: { ...process.env }, stdio: ["ignore", "pipe", "pipe"] });
+      } catch (error) {
+        const details = error as { status?: number; stdout?: string; stderr?: string };
+        status = details.status ?? 1;
+        output = `${details.stdout ?? ""}${details.stderr ?? ""}`;
+      }
+      expect(status).toBe(1);
+      expect(output).toContain("COUNTEREXAMPLE_MISSING");
+      let ciStatus = 0;
+      try {
+        execFileSync(process.execPath, ["run", CLI, "ci", "--path", project, "--require-counterexamples"], { encoding: "utf-8", env: { ...process.env }, stdio: ["ignore", "pipe", "pipe"] });
+      } catch (error) {
+        ciStatus = (error as { status?: number }).status ?? 1;
+      }
+      expect(ciStatus).toBe(1);
+      // Adding one counterexample satisfies the strict mode.
+      const vPath = join(project, "docs", "verification", "V-M-001.xml");
+      writeFileSync(vPath, readFileSync(vPath, "utf-8").replace("</V-M-001>", '  <counterexamples>\n    <counterexample scenario="scenario-1" baseline="fail" evidence="counterexample-run" />\n  </counterexamples>\n</V-M-001>'));
+      const strictLint = execFileSync(process.execPath, ["run", CLI, "lint", "--path", project, "--strict", "--require-counterexamples"], { encoding: "utf-8", env: { ...process.env }, stdio: ["ignore", "pipe", "pipe"] });
+      expect(strictLint).toContain("All checks passed");
     });
   }, 60_000);
 

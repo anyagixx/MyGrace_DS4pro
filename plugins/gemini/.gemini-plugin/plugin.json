@@ -1,7 +1,7 @@
 {
   "name": "mygrace",
   "description": "Gemini CLI metadata stub for MyGRACE — no context files are shipped in this release; see README platform matrix.",
-  "version": "4.9.2",
+  "version": "4.9.3",
   "author": "anyagixx",
   "license": "MIT"
 }

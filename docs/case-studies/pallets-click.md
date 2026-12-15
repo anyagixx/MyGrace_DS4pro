@@ -119,3 +119,37 @@ mygrace setup init --from-code --path . --name Click
 mygrace lint --path . --strict
 mygrace ci --path .
 ```
+
+## v4.9.3: verify-kit + real CLI scenario (author-run)
+
+A second clone of `pallets/click@656c391` was initialised with the v4.9.3
+verification kit:
+
+```bash
+mygrace setup init --from-code --verify-kit --path . --name Click
+```
+
+Generated: `docs/verification/PLAYBOOK.md`, `features/README.md`,
+`scenarios/README.md`, `scenarios/_kit.mjs`, `scripts/mygrace-verify/verify.mjs`.
+As designed, the kit created **no fake feature map or scenario**; the reviewer
+wrote one CLI map (`cli.command#1`) and one scenario that runs
+`python3 -c "import click; print(click.Command(name='demo').name)"` with
+`PYTHONPATH=src` through `_kit.mjs`'s `runCommand` and writes evidence.
+
+| Check | Result |
+|---|---|
+| Draft V-M size | 56 lines (inside 20–60; 55 tests mapped) |
+| Scenario runner | `PASS cli/import-smoke.mjs (93 ms) — 1 passed, 0 failed` |
+| Evidence summary | commit `656c391…`, dirty=true, 1 scenario, evidence path recorded |
+| `mygrace lint --strict` | 0 errors, 0 warnings |
+| `mygrace ci` | PASS — 1/1 verified, 55 test files declared, 0 missing |
+
+The evaluation also caught a regression in the v4.9.0 template: adding the
+readiness comment block made a 55-test V-M 65 lines (over budget). v4.9.3 packs
+large `<test-files>` blocks at ≤20 lines, so the generated V-M is 56 lines.
+
+Limits: `pytest` was not installed, so the 55 mapped tests were not executed;
+the scenario is a small import/construct smoke, not the Click suite; the map and
+scenario were written by the author; evidence is local (`.mygrace/` gitignored);
+this is still an internal evaluation, not external adoption. The runner/steps
+are plain files, so the trust review remains a human responsibility.

@@ -1482,6 +1482,46 @@ export function lintFeatureMaps(root: string): LintIssue[] {
 }
 
 
+/**
+ * Strict counterexample mode (--require-counterexamples): every V-M file that
+ * declares at least one <scenario-*> must also declare at least one
+ * <counterexample> proving a scenario can fail. Opt-in; existing projects are
+ * unaffected unless the flag is passed.
+ */
+export function lintCounterexampleRequirement(root: string): LintIssue[] {
+  const issues: LintIssue[] = [];
+  const dir = join(root, "docs", "verification");
+  if (!existsSync(dir)) return issues;
+  for (const file of readdirSync(dir).filter((name) => /^V-M-.*\.xml$/u.test(name)).sort()) {
+    const rel = `docs/verification/${file}`;
+    let content: string;
+    try {
+      content = readFileSync(join(dir, file), "utf-8");
+    } catch {
+      continue; // unreadable files are reported by the core XML checks
+    }
+    const parsed = tryParseXml(content, rel);
+    if (!parsed.ok) continue;
+    const scenarios = findElements(parsed.document, (element) => /^scenario-[0-9]+$/u.test(element.tag));
+    if (scenarios.length === 0) continue;
+    const counterexamples = findElements(parsed.document, (element) => element.tag === "counterexample");
+    if (counterexamples.length === 0) {
+      issues.push(
+        finding(
+          "warning",
+          "COUNTEREXAMPLE_MISSING",
+          `${file}: declares ${scenarios.length} scenario(s) but no <counterexample> proving a scenario can fail`,
+          {
+            file: rel,
+            hint: "Add <counterexamples><counterexample scenario=\"scenario-1\" baseline=\"fail\" evidence=\"counterexample-run\"/></counterexamples> or drop --require-counterexamples.",
+          }
+        )
+      );
+    }
+  }
+  return issues;
+}
+
 export function collectLintIssues(
   root: string,
   allowMissingDocs: boolean,
@@ -1714,6 +1754,11 @@ export const lintCommand = defineCommand({
       default: false,
       description: "Skip configured external lint providers even when trusted",
     },
+    requireCounterexamples: {
+      type: "boolean",
+      default: false,
+      description: "Require every V-M with <scenario-*> to declare at least one <counterexample> (opt-in)",
+    },
   },
   run: async ({ args }) => {
     const startedAt = Date.now();
@@ -1769,6 +1814,7 @@ export const lintCommand = defineCommand({
         issues = collectLintIssues(root, allowMissingDocs, config);
       }
       if (providerReport !== null) issues.push(...providerReport.findings);
+      if (args.requireCounterexamples === true) issues.push(...lintCounterexampleRequirement(root));
     } catch (error) {
       const typed = asTypedError(error);
       if (format === "json") {

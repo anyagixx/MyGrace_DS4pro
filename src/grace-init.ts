@@ -254,7 +254,7 @@ function draftVerificationXml(group: DraftGroup, config: MyGraceConfig): string 
   // large test sets are packed a few <file> entries per line (valid XML, same
   // parsed list) so a real package with dozens of tests still lints clean.
   const entries = group.tests.map((test) => `    <file>${escapeXml(test)}</file>`);
-  const maxFileLines = 28;
+  const maxFileLines = 20;
   const perLine = entries.length <= maxFileLines ? 1 : Math.ceil(entries.length / maxFileLines);
   const fileLines: string[] = [];
   for (let index = 0; index < entries.length; index += perLine) {

@@ -45,6 +45,7 @@
   </contract>
 
   <notes>
+    <note-8>v4.9.3: --require-counterexamples (opt-in) warns COUNTEREXAMPLE_MISSING for every V-M with scenarios but no &lt;counterexample&gt;; default lint unchanged.</note-8>
     <note-1>Every drift class has a stable code and a negative test in test/grace-lint-strict.test.ts.</note-1>
     <note-2>Block pairing is name-aware: START_BLOCK_A closed by END_BLOCK_B is an error even when counts match.</note-2>
     <note-3>JSON mode emits the ADR-8 envelope and honours the exit code (the v1 always-zero bug is fixed).</note-3>

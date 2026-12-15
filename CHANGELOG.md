@@ -9,6 +9,37 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.9.3] — 2026-12-15
+
+Wave 17 close-out: strict counterexample mode, click verify-kit evaluation and a
+55-test V-M budget fix.
+
+### Added
+
+- **`--require-counterexamples`** (opt-in) on `mygrace lint` and `mygrace ci`:
+  warns `COUNTEREXAMPLE_MISSING` for every V-M file that declares `<scenario-*>`
+  but no `<counterexample>`; default lint/ci are unchanged. Counterexamples must
+  still name `scenario`, `baseline` (`fail|pass|absent`) and `evidence`.
+- **External verify-kit evaluation** on `pallets/click@656c391` (author-run):
+  `setup init --from-code --verify-kit` generated the playbook/guides/runner/kit
+  without fake maps; a hand-written CLI map + scenario ran through `_kit.mjs`
+  (`PASS cli/import-smoke.mjs`, 1 passed, evidence summary with commit/dirty),
+  `lint --strict` 0/0 and `ci` PASS (1/1 verified, 55 tests declared).
+  Case study updated with commands, results and limits (pytest absent, map/scenario
+  authored by the evaluator, not external adoption).
+
+### Fixed
+
+- **55-test V-M budget regression:** the v4.9.0 template comments pushed a
+  large draft to 65 lines in the click evaluation. Packing now uses ≤20 test-file
+  lines, so the click V-M is 56 lines (inside 20–60); the large-list fixture
+  was raised from 35 to 55 tests.
+
+### Changed
+
+- Suite: **809 tests / 42 files**; docs/M-LINT/M-CI/M-INIT/skills/ROADMAP/
+  case study v4.9.3; Wave 17 marked closed; next is Wave 18 (guard pilot).
+
 ## [4.9.2] — 2026-12-15
 
 Trust-gated runner wiring and trace readiness (Wave 17).

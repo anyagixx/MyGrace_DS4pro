@@ -40,7 +40,7 @@ import type { MyGraceConfig } from "./grace-config";
 import { EXIT, MyGraceError, TrustError, UsageError, createEnvelope, exitCodeForFindings, finding, printJson } from "./grace-errors";
 import type { ExitCode, Finding } from "./grace-errors";
 import { listEntityFiles, readFileOrNull, readIndexFileSafe, tryFindProjectRoot } from "./grace-common";
-import { collectLintIssues } from "./grace-lint";
+import { collectLintIssues, lintCounterexampleRequirement } from "./grace-lint";
 import { runLintProviders } from "./grace-lint-providers";
 import { loadGraphIndex } from "./grace-shard";
 import { buildStatusSnapshot, statusFindings } from "./grace-status";
@@ -261,6 +261,8 @@ export interface CiOptions {
   allowCommands?: boolean;
   /** Explicit one-off opt-in for deny-listed dangerous command patterns. */
   allowUnsafeCommands?: boolean;
+  /** Require every V-M with <scenario-*> to declare a <counterexample> (opt-in). */
+  requireCounterexamples?: boolean;
 }
 
 export interface CiResult {
@@ -282,6 +284,7 @@ export function runCiGate(root: string, options: CiOptions = {}): CiResult {
 
   const findings: Finding[] = [];
   findings.push(...collectLintIssues(root, false, config));
+  if (options.requireCounterexamples === true) findings.push(...lintCounterexampleRequirement(root));
 
   if (config.lintProviders.length > 0) {
     const providerReport = runLintProviders(root, config, {
@@ -406,6 +409,11 @@ export const ciCommand = defineCommand({
       default: false,
       description: "One-off opt-in for deny-listed dangerous command patterns",
     },
+    requireCounterexamples: {
+      type: "boolean",
+      default: false,
+      description: "Require every V-M with <scenario-*> to declare at least one <counterexample> (opt-in)",
+    },
   },
   run: async ({ args }) => {
     const root = tryFindProjectRoot(args.path);
@@ -421,6 +429,7 @@ export const ciCommand = defineCommand({
       tests: args.tests === true,
       allowCommands: args.allowCommands === true,
       allowUnsafeCommands: args.allowUnsafeCommands === true,
+      requireCounterexamples: args.requireCounterexamples === true,
     });
 
     if (format === "json") {

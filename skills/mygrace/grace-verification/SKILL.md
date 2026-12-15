@@ -27,6 +27,8 @@ and `scripts/mygrace-verify/verify.mjs run` records evidence under
 Scenarios may import `../_kit.mjs` for CLI/HTTP isolation (`runCommand`, `freePort`, `startService`, `requestJson`, `tmpDir`, `writeEvidence`); it stops only the process group it started. Keep gaps explicit with `## Not covered` in maps and optional `<blind-spots>` /
 `<counterexamples>` in V-M (substitute check + scenario/baseline/evidence).
 
+Strict mode: `mygrace lint --strict --require-counterexamples` (or `mygrace ci --require-counterexamples`) warns `COUNTEREXAMPLE_MISSING` when a V-M with scenarios has no `<counterexample>`; default behavior is unchanged. Add a counterexample or do not use the flag.
+
 ## Lazy process
 
 1. Read `docs/graph-index.xml` (index only) → find the module.
