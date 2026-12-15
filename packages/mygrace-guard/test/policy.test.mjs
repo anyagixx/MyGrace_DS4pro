@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -138,6 +138,11 @@ test("apply registers prompt + guard and deny/allow paths work with a mock ctx",
     assert.equal(guardFn(exec("bash", { command: "git commit -m x" })).info.code, "MYGRACE_GATE_STALE");
     handlers["tools/result"](exec("mcp__mygrace__ci", {}), { isError: false });
     assert.equal(guardFn(exec("bash", { command: "git commit -m x" })), undefined);
+    // Audit log records deny/edit/gate-clear events locally (M1/M3 inputs).
+    const audit = readFileSync(join(root, ".mygrace", "audit.log"), "utf-8");
+    assert.match(audit, /guard_deny/);
+    assert.match(audit, /guard_edit/);
+    assert.match(audit, /guard_gate_cleared/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

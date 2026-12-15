@@ -1718,6 +1718,62 @@ export function guardRemove(options: { home?: string; profile?: string; dshBin?:
   return { code: result.ok ? 0 : 1, lines: [...lines, result.ok ? "Guard bundle removed from the profile." : "Guard remove failed — read the dsh plugin output above."] };
 }
 
+export interface GuardStatsResult {
+  code: number;
+  lines: string[];
+  counts: {
+    mapped: number;
+    warned: number;
+    denied: number;
+    bypasses: number;
+    editBypasses: number;
+    gateClears: number;
+    events: number;
+  };
+}
+
+/** Aggregate local guard audit events (M1 edit coverage, bypasses, gate clears; no telemetry). */
+export function guardStats(root: string): GuardStatsResult {
+  const file = join(root, ".mygrace", "audit.log");
+  const counts = { mapped: 0, warned: 0, denied: 0, bypasses: 0, editBypasses: 0, gateClears: 0, events: 0 };
+  if (!existsSync(file)) {
+    return {
+      code: 0,
+      counts,
+      lines: ["No local guard audit events yet — install the guard with `mygrace setup guard install` and run a DSH session."],
+    };
+  }
+  for (const line of readFileSync(file, "utf-8").split("\n")) {
+    if (line.trim() === "") continue;
+    try {
+      const event = JSON.parse(line) as { event?: string; tool?: string };
+      counts.events += 1;
+      if (event.event === "guard_edit") counts.mapped += 1;
+      else if (event.event === "guard_warn") counts.warned += 1;
+      else if (event.event === "guard_deny") counts.denied += 1;
+      else if (event.event === "guard_bypass") {
+        counts.bypasses += 1;
+        if (event.tool === "edit" || event.tool === "write") counts.editBypasses += 1;
+      } else if (event.event === "guard_gate_cleared") counts.gateClears += 1;
+    } catch {
+      // tolerate foreign/non-JSON audit lines (other tools may append)
+    }
+  }
+  const editAttempts = counts.mapped + counts.warned + counts.denied + counts.editBypasses;
+  const coverage = editAttempts === 0 ? 0 : Math.round((counts.mapped / editAttempts) * 100);
+  return {
+    code: 0,
+    counts,
+    lines: [
+      `Guard audit: ${file} (${counts.events} event(s))`,
+      `  edit coverage (M1): ${counts.mapped}/${editAttempts} mapped edits (${coverage}%)`,
+      `  unmapped warnings: ${counts.warned} · denied: ${counts.denied} · edit bypasses: ${counts.editBypasses} · all bypasses: ${counts.bypasses}`,
+      `  gate clears: ${counts.gateClears}`,
+      "Local only; this is guard-side evidence, not proof that every edit/commit used MyGRACE.",
+    ],
+  };
+}
+
 export const guardCommand = defineCommand({
   meta: {
     name: "guard",
@@ -1725,18 +1781,20 @@ export const guardCommand = defineCommand({
       "Install/remove/status the MyGRACE DSH guard bundle (advisory|strict edit and commit/push guardrails). Uses `dsh plugin add/remove`; never edits profile files by hand and never records trust.",
   },
   args: {
-    action: { type: "positional", default: "status", description: "install | remove | status" },
+    action: { type: "positional", default: "status", description: "install | remove | status | stats" },
     profile: { type: "string", default: "web", description: "DSH profile (default: web)" },
+    path: { type: "string", default: ".", description: "Project root for `stats` (reads .mygrace/audit.log)" },
   },
   run: async ({ args }) => {
     const action = String(args.action ?? "status");
     const profile = String(args.profile ?? "web");
-    let result: GuardResult;
+    let result: GuardResult | GuardStatsResult;
     if (action === "install") result = guardInstall({ profile });
     else if (action === "remove") result = guardRemove({ profile });
     else if (action === "status") result = guardStatus({ profile });
+    else if (action === "stats") result = guardStats(resolve(String(args.path ?? ".")));
     else {
-      throw new UsageError(`Unknown guard action "${action}".`, { hint: "Use `mygrace setup guard install|remove|status`." });
+      throw new UsageError(`Unknown guard action "${action}".`, { hint: "Use `mygrace setup guard install|remove|status|stats`." });
     }
     for (const line of result.lines) console.log(line);
     if (result.code !== 0) process.exit(result.code);

@@ -29,6 +29,7 @@ import {
   ciWorkflowStatus,
   gitHooksDir,
   guardInstall,
+  guardStats,
   guardPackageDir,
   guardRemove,
   guardStatus,
@@ -203,6 +204,39 @@ describe("guard bundle delivery (setup guard)", () => {
     const removed = guardRemove({ home, profile, dshBin: fakeBin });
     expect(removed.code).toBe(0);
     expect(readFileSync(join(home, "args.txt"), "utf-8")).toContain("remove");
+  });
+});
+
+describe("guard stats (local audit)", () => {
+  test("aggregates edit coverage, warnings, denies, bypasses and gate clears; tolerates foreign lines", () => {
+    const root = tempDir("mygrace-guard-stats-");
+    expect(guardStats(root).lines.join("\n")).toContain("No local guard audit events yet");
+    mkdirSync(join(root, ".mygrace"), { recursive: true });
+    writeFileSync(
+      join(root, ".mygrace", "audit.log"),
+      [
+        JSON.stringify({ event: "guard_edit", module: "M-A" }),
+        JSON.stringify({ event: "guard_edit", module: "M-A" }),
+        JSON.stringify({ event: "guard_warn", code: "MYGRACE_MODULE_MISSING" }),
+        JSON.stringify({ event: "guard_deny", code: "MYGRACE_MODULE_MISSING" }),
+        JSON.stringify({ event: "guard_bypass", tool: "edit" }),
+        JSON.stringify({ event: "guard_bypass", tool: "bash" }),
+        JSON.stringify({ event: "guard_gate_cleared" }),
+        "not-json foreign line",
+        "",
+      ].join("\n")
+    );
+    const result = guardStats(root);
+    expect(result.code).toBe(0);
+    expect(result.counts.mapped).toBe(2);
+    expect(result.counts.warned).toBe(1);
+    expect(result.counts.denied).toBe(1);
+    expect(result.counts.editBypasses).toBe(1);
+    expect(result.counts.bypasses).toBe(2);
+    expect(result.counts.gateClears).toBe(1);
+    const text = result.lines.join("\n");
+    expect(text).toContain("2/5 mapped edits (40%)");
+    expect(text).toContain("Local only");
   });
 });
 

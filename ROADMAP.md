@@ -1,15 +1,15 @@
 # MyGRACE Roadmap — from audit findings to a professional agent engineering harness
 
-> Status: **v4.10.2 shipped 2026-12-15** — onboarding hardened (Python auto-detect, test mapping, adoption report), Node runtime + `--node` install, maturity tiers/doctor, adoption kit/support/maintainer policy, and an author-run evaluation on `pallets/click` plus a third-party tokenizer measurement. CLI 18 commands / 21 MCP tools / 15 skills. Phase-5 stays wip for external adoption; remaining gaps are external evaluators/users, a second security reviewer and a second maintainer. Baseline: v1.0.1 as audited on 2026-11-22
+> Status: **v4.10.3 shipped 2026-12-15** — onboarding hardened (Python auto-detect, test mapping, adoption report), Node runtime + `--node` install, maturity tiers/doctor, adoption kit/support/maintainer policy, and an author-run evaluation on `pallets/click` plus a third-party tokenizer measurement. CLI 18 commands / 21 MCP tools / 15 skills. Phase-5 stays wip for external adoption; remaining gaps are external evaluators/users, a second security reviewer and a second maintainer. Baseline: v1.0.1 as audited on 2026-11-22
 > (see `analysis/00-EXECUTIVE-ASSESSMENT.md` and appendices 01–04).
 > Target: a tool that AI coding agents can use with confidence on software of **any complexity** —
 > from a 3-module script to a 500-module monorepo, on repos you do not fully trust.
-> **v4.10.2 shipped evidence:** `bun run release:check` green (typecheck 0,
+> **v4.10.3 shipped evidence:** `bun run release:check` green (typecheck 0,
 > **803 tests / 42 files**, coverage 94.32% functions / 88.75% lines, demo lint,
 > doc-truth gates, pack-smoke, diagram IR freshness, capsule validation),
 > `mygrace ci --path .` PASS on this repository (**33 modules / 5 phases /
 > 33 verifications / 45 declared test files**), and `bun run publish:dry` proves
-> the publish artifact (88 files, 741 KB, 18 commands, Node bundles + guard included). MCP hardening is covered
+> the publish artifact (88 files, 743 KB, 18 commands, Node bundles + guard included). MCP hardening is covered
 > by security regression tests; `validate:docs --all` passes across README,
 > AGENTS, SECURITY, architecture, skills, templates, rules and extensions.
 > Surface: **18 CLI commands · 21 MCP tools · 15 skills** (v2.0 breaking consolidation; migration guides in `docs/migrations/v2.0.md` and `docs/migrations/v4.0.md`; quickstart keeps the daily path to `next` + `ci`). Committed deterministic diagram IRs for
@@ -360,7 +360,8 @@ not code changes to the core.
 - ✅ Phase 0 (ADR-17): zero-dep `packages/mygrace-guard` spike + 8 node:test cases; temp-profile install/`--dump-config` composition verified; live hook run still unproven.
 - ✅ v4.10.1: `setup guard install|remove|status` links the shipped `packages/mygrace-guard` bundle via `dsh plugin add` (no hand-edited profile); guard package now in the release tarball; temp-DSH pilot installed, composed row (`mode: advisory`), reported status, removed cleanly.
 - ✅ v4.10.2: `setup ci install|remove|status` generates a marker-managed `.github/workflows/mygrace.yml` running trust-free `ci` from the pinned release Node bundle; refuses unmanaged workflows unless `--force` (backup kept); remove touches only managed workflow; tests 813.
-- Next for Wave 18: live DSH hook verification in a booted profile (edit/commit/push gating), local M1–M4 metrics, 2-week pilot + strict-default decision; then Wave 19 (independent evidence/freeze).
+- ✅ v4.10.3: guard audit events (edit/warn/deny/bypass/gate-clear) + `setup guard stats` local M1/M3 signals; `docs/guard-pilot.md` protocol, manual booted-session checklist, thresholds and rollback; guard package 0.2.0.
+- Next for Wave 18: run the booted-session manual checklist and 2-week advisory→strict pilot (real results only), then strict-default decision; then Wave 19 (independent evidence/freeze).
 
 ## 6. Release gates checklist (copy into every release PR)
 

@@ -9,6 +9,34 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.10.3] — 2026-12-15
+
+Wave 18: local guard metrics and the pilot protocol.
+
+### Added
+
+- **Guard audit events (package 0.2.0):** `guard_edit` (mapped edit),
+  `guard_warn` (advisory unmapped), `guard_deny`, `guard_bypass`, and
+  `guard_gate_cleared` (dirty reset by successful `ci`/`lint --strict`/`verify`).
+- **`mygrace setup guard stats --path .`** aggregates local
+  `.mygrace/audit.log`: M1 edit coverage, warnings, denies, edit/all bypasses,
+  gate clears; tolerates foreign/non-JSON lines; clearly labelled local-only
+  guard-side evidence.
+- **`docs/guard-pilot.md`:** advisory→strict 2-week protocol, manual
+  booted-session checklist, metrics definitions/thresholds, rollback, honest
+  current status (live hook gating still unverified).
+- Tests: guard mock-context asserts audit events; stats test covers counts,
+  coverage math, foreign-line tolerance and empty-log message; suite
+  **814 tests / 42 files**.
+- README/quickstart/MATURITY/architecture/skills/M-INSTALL/V-M-INSTALL/ROADMAP/
+  CHANGELOG updated; guard package version 0.2.0.
+
+### Notes
+
+- No pilot results are claimed; the next step is the manual booted-session
+  checklist and real advisory→strict pilot, then the strict-default decision.
+- Guard remains advisory by default and is workflow enforcement, not a sandbox.
+
 ## [4.10.2] — 2026-12-15
 
 Wave 18: GitHub Actions gate generator.

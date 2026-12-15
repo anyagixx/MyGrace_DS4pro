@@ -4,7 +4,7 @@ MyGRACE is a young project. This page states plainly which surfaces are core,
 which are optional, and which are experimental, so users can decide what to
 depend on. It is the canonical tier list; `mygrace doctor` prints a summary row.
 
-Last reviewed: **v4.10.2** (2026-12-15).
+Last reviewed: **v4.10.3** (2026-12-15).
 
 ## Tiers
 
@@ -31,6 +31,7 @@ Last reviewed: **v4.10.2** (2026-12-15).
 | Surface | How it is enabled | Limits |
 |---|---|---|
 | **Node 22.6+ runtime** (`dist/grace.mjs`, `dist/grace-mcp.mjs`) | Release tarball includes `dist/`; source checkouts run `bun run build:node`; `setup install --node` writes the Node MCP row | Tested in CI on Node 26; package `bin` still runs the TS source under Bun. MCP over `dist/grace-mcp.mjs` launches `dist/grace.mjs` through `process.execPath`. |
+| **`setup guard stats`** | Local read of `.mygrace/audit.log` | Guard-side edit coverage/bypass/gate-clear counts; no telemetry, cannot prove every commit ran a gate. Pilot protocol in `docs/guard-pilot.md`. |
 | **`setup ci install`** | Explicit command | Writes a marker-managed `.github/workflows/mygrace.yml` that downloads the pinned release tarball and runs trust-free `mygrace ci` from the Node bundle. Tests stay in your CI; `ci --tests` is never auto-enabled. Refuses unmanaged workflow unless `--force` (backup kept). |
 | **`setup guard install`** | Explicit command (link into a DSH profile via `dsh plugin add`) | Advisory by default; strict opt-in in the profile row config. Flat graph-index only; live hook pilot still pending. Workflow enforcement, **not a sandbox**; never records trust. Uses `dsh plugin`, no hand-edited profile. |
 | **`setup hooks install`** | Explicit command | Managed `pre-commit` (`mygrace ci`) and `pre-push` (`ci` + trust-gated `verify --all`) hooks; review the generated commands, refuses unmanaged hooks unless `--force` (backup kept); hooks never record trust. |

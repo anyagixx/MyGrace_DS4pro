@@ -79,9 +79,16 @@ export function apply(ctx, config = {}) {
         logEvent(root, { event: "guard_bypass", tool: exec.name, reason: decision.reason, code: decision.code });
         return undefined;
       }
+      if (decision.kind === "warn") {
+        logEvent(root, { event: "guard_warn", tool: exec.name, code: decision.code, reason: decision.reason });
+        return undefined;
+      }
       if (decision.kind === "deny") {
         logEvent(root, { event: "guard_deny", tool: exec.name, code: decision.code, reason: decision.reason });
         return { reason: decision.reason, info: { name: "MyGraceGuardError", code: decision.code } };
+      }
+      if (decision.module !== null) {
+        logEvent(root, { event: "guard_edit", tool: exec.name, module: decision.module, file: filePathOf(exec) });
       }
       return undefined;
     }
@@ -107,6 +114,9 @@ export function apply(ctx, config = {}) {
       if (result.isError !== true) current.dirty = true;
       return;
     }
-    if (isGateSuccess(exec.name, commandOf(exec), result.isError === true)) current.dirty = false;
+    if (isGateSuccess(exec.name, commandOf(exec), result.isError === true)) {
+      if (current.dirty) logEvent(root, { event: "guard_gate_cleared", tool: exec.name });
+      current.dirty = false;
+    }
   });
 }

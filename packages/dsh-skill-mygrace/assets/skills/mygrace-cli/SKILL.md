@@ -33,6 +33,10 @@ Bun ≥1.3.8 is primary. Node.js 22.6+ can run the bundled `dist/grace.mjs` (CLI
 
 `mygrace setup ci install|remove|status --path .` writes/removes a marker-managed `.github/workflows/mygrace.yml` that downloads the pinned release tarball and runs trust-free `mygrace ci` from the Node bundle on Node 26. It never enables `ci --tests`; project tests stay in your own CI. Unmanaged workflows are refused unless `--force` (backup kept).
 
+## Guard pilot metrics
+
+`mygrace setup guard stats --path .` reads local `.mygrace/audit.log`: M1 edit coverage (mapped/(mapped+warn+deny+edit bypass)), M3 bypasses, gate clears. It is guard-side evidence only, not proof every commit ran a gate. Protocol/rollback: `docs/guard-pilot.md`.
+
 ## Contract
 
 - Exit codes: `0` ok · `1` findings/failed tests/drift · `2` usage/config/trust

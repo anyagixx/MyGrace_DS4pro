@@ -1,6 +1,6 @@
 {
   "name": "mygrace-guard",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Phase 0 spike: DeepSeek Harness guard that keeps source edits inside the MyGRACE module map and gates git commits/pushes.",
   "type": "module",

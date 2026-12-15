@@ -51,6 +51,7 @@ mygrace verify --module M-CORE --path /tmp/my-project
 mygrace setup init --path .          # additive; creates docs/ if missing
 mygrace setup hooks install --path . # optional: pre-commit ci + pre-push trust-gated verify
 mygrace setup guard install --profile web # optional: DSH guard bundle (advisory by default)
+mygrace setup guard stats --path .       # optional: local guard audit coverage/bypass counts
 mygrace setup ci install --path .        # optional: managed GitHub Actions gate (trust-free ci)
 # design the module map with the mygrace-plan skill, then:
 mygrace lint --strict --path .
