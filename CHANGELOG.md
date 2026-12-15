@@ -9,6 +9,23 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.16.1] — 2026-12-15
+
+Windows CI portability fix for the skills validator.
+
+### Fixed
+
+- `scripts/validate-skills.ts` normalizes CRLF before parsing skill frontmatter
+  and body; `scripts/gen-dsh-skill-mygrace.ts` does the same for frontmatter.
+  On Windows checkouts (`core.autocrlf`) the validator previously reported empty
+  name/description/whenToUse for all 15 skills and failed the CI Windows matrix.
+  The fixture now writes CRLF `SKILL.md` so the path is covered everywhere.
+
+### Verification
+
+- `validate:skills` passes; `gen-dsh-skill-mygrace --check` in sync; suite
+  **818 tests / 43 files**; Windows CI matrix re-run after release.
+
 ## [4.16.0] — 2026-12-15
 
 Wave 18 close-out: live guard pilot, M1 accounting fix, advisory decision.

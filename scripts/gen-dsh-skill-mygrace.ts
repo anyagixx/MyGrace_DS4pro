@@ -35,7 +35,8 @@ interface SkillMeta {
 }
 
 function parseFrontmatter(content: string): { name?: string; description?: string; whenToUse?: string; disableModelInvocation?: boolean } {
-  const match = content.match(/^---\n([\s\S]*?)\n---/);
+  const normalized = content.replace(/\r\n/g, "\n");
+  const match = normalized.match(/^---\n([\s\S]*?)\n---/);
   if (match === null) return {};
   const lines = match[1]!.split("\n");
   const get = (key: string): string | undefined => {

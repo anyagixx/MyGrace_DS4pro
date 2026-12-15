@@ -1,10 +1,10 @@
 # MyGRACE Roadmap — from audit findings to a professional agent engineering harness
 
-> Status: **v4.16.0 shipped 2026-12-15** — Wave 18 closed: guard live pilot in booted DSH sessions (advisory + strict + trust-gated hooks), M1 accounting fix, decision to remain **advisory by default** (`docs/guard-pilot.md`). CLI 18 commands / 21 MCP tools / 15 skills. Phase-5 stays wip for external adoption; remaining gaps are external evaluators/users, a second security reviewer and a second maintainer. Baseline: v1.0.1 as audited on 2026-11-22
+> Status: **v4.16.1 shipped 2026-12-15** — Wave 18 closed: guard live pilot in booted DSH sessions (advisory + strict + trust-gated hooks), M1 accounting fix, decision to remain **advisory by default** (`docs/guard-pilot.md`). CLI 18 commands / 21 MCP tools / 15 skills. Phase-5 stays wip for external adoption; remaining gaps are external evaluators/users, a second security reviewer and a second maintainer. Baseline: v1.0.1 as audited on 2026-11-22
 > (see `analysis/00-EXECUTIVE-ASSESSMENT.md` and appendices 01–04).
 > Target: a tool that AI coding agents can use with confidence on software of **any complexity** —
 > from a 3-module script to a 500-module monorepo, on repos you do not fully trust.
-> **v4.16.0 shipped evidence:** `bun run release:check` green (typecheck 0,
+> **v4.16.1 shipped evidence:** `bun run release:check` green (typecheck 0,
 > **818 tests / 43 files**, coverage 94.32% functions / 88.75% lines, demo lint,
 > doc-truth gates, pack-smoke, diagram IR freshness, capsule validation),
 > `mygrace ci --path .` PASS on this repository (**33 modules / 5 phases /
@@ -365,7 +365,7 @@ not code changes to the core.
 - ✅ v4.11.0 (Wave 19 start): optional `<evidence verifierModel verifierFamily verdict head>` validation; `lint/ci --require-independent [--implementer-family]` warns on missing provenance, non-pass verdict and same-family verification; docs/skills/tests.
 - ✅ v4.12.0: `mygrace phase freeze <Phase-N>` writes committed `docs/freeze.json` (requirements + all V-M files + optional decisions hash); `lint/ci --frozen` warns FREEZE_MISSING/FREEZE_DRIFT/FREEZE_DECISIONS_DRIFT/FREEZE_INVALID; `--force` refreezes after review; decision-ledger template `docs/decisions/README.md`.
 - ✅ v4.13.0: cross-review ledger template/rules (`docs/reviews/README.md`, honest `NOT PERFORMED` path when no second family/human exists); `phase freeze` hashes `docs/reviews/<Phase>.md` and `--frozen` reports `FREEZE_REVIEWS_DRIFT`; test extended. Wave 19 code scope complete.
-- Wave 18 closed with advisory decision; external adoption/independent review remain open (Phase-5 wip).
+- v4.16.1: CRLF-safe `validate:skills`/generator frontmatter parsing (Windows CI fix; fixture covers CRLF). Wave 18 closed with advisory decision; external adoption/independent review remain open (Phase-5 wip).
 
 ### Wave 20 — Skills validation and review safety (v4.14.0)
 

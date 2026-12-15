@@ -24,7 +24,7 @@ function fixture(): string {
       "",
       "Run `mygrace lint --strict --path .`.",
       "",
-    ].join("\n")
+    ].join("\r\n")
   );
   writeFileSync(join(root, "AGENTS.md"), "## Skills (1)\n\n| `mygrace-alpha` | test |\n");
   writeFileSync(join(root, "README.md"), "## Skills (1, shared)\n\n| `mygrace-alpha` | test |\n");

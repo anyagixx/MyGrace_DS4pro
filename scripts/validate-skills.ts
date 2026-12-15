@@ -41,7 +41,8 @@ interface Frontmatter {
 }
 
 export function parseSkillFrontmatter(content: string): Frontmatter {
-  const match = content.match(/^---\n([\s\S]*?)\n---/);
+  const normalized = content.replace(/\r\n/g, "\n");
+  const match = normalized.match(/^---\n([\s\S]*?)\n---/);
   if (match === null) return {};
   const lines = match[1]!.split("\n");
   const get = (key: string): string | undefined => {
@@ -93,7 +94,7 @@ export function validateSkills(rootInput: string): SkillValidationResult {
       issues.push({ file: rel, message: "SKILL.md is missing" });
       continue;
     }
-    const content = readFileSync(skillFile, "utf-8");
+    const content = readFileSync(skillFile, "utf-8").replace(/\r\n/g, "\n");
     const frontmatter = parseSkillFrontmatter(content);
     const expectedName = `mygrace-${entry.replace(/^grace-/, "")}`;
     skills.push(expectedName);
