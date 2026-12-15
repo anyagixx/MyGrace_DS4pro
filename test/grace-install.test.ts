@@ -218,7 +218,8 @@ describe("guard stats (local audit)", () => {
         JSON.stringify({ event: "guard_edit", module: "M-A" }),
         JSON.stringify({ event: "guard_edit", module: "M-A" }),
         JSON.stringify({ event: "guard_warn", code: "MYGRACE_MODULE_MISSING" }),
-        JSON.stringify({ event: "guard_deny", code: "MYGRACE_MODULE_MISSING" }),
+        JSON.stringify({ event: "guard_deny", tool: "edit", code: "MYGRACE_MODULE_MISSING" }),
+        JSON.stringify({ event: "guard_deny", tool: "bash", action: "commit", code: "MYGRACE_GATE_STALE" }),
         JSON.stringify({ event: "guard_bypass", tool: "edit" }),
         JSON.stringify({ event: "guard_bypass", tool: "bash" }),
         JSON.stringify({ event: "guard_gate_cleared" }),
@@ -230,12 +231,14 @@ describe("guard stats (local audit)", () => {
     expect(result.code).toBe(0);
     expect(result.counts.mapped).toBe(2);
     expect(result.counts.warned).toBe(1);
-    expect(result.counts.denied).toBe(1);
+    expect(result.counts.denied).toBe(2);
+    expect(result.counts.editDenied).toBe(1);
     expect(result.counts.editBypasses).toBe(1);
     expect(result.counts.bypasses).toBe(2);
     expect(result.counts.gateClears).toBe(1);
     const text = result.lines.join("\n");
     expect(text).toContain("2/5 mapped edits (40%)");
+    expect(text).toContain("denied: 2 (edit: 1)");
     expect(text).toContain("Local only");
   });
 });

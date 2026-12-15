@@ -9,6 +9,51 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.16.0] — 2026-12-15
+
+Wave 18 close-out: live guard pilot, M1 accounting fix, advisory decision.
+
+### Verified live (booted DSH 0.3.0-rc.2 sessions)
+
+- **Advisory** (`mode: advisory`): unmapped write allowed + `guard_warn`;
+  mapped edit `guard_edit` (M-001); `mygrace ci` → `guard_gate_cleared`; clean
+  tree. Stats (5 guard events): M1 2/3 (67%), warnings 1, denied 0, bypasses 0,
+  gate clears 2.
+- **Strict** (`mode: strict`, session `session-c41d7699-…`): unmapped writes
+  denied (`MYGRACE_MODULE_MISSING`, file absent); mapped edit allowed; `git
+  commit` while dirty denied (`MYGRACE_GATE_STALE`), after `ci` commit succeeded
+  (`540b5b1`, pre-commit ci PASS); `git push` while dirty denied
+  (`MYGRACE_TRUST_REQUIRED`); docs edit allowed; `ci` PASS (`Verify: 1 ok`).
+- **Trust/hooks**: before human trust, `trust --check` exit 1 and direct
+  `pre-push` exit 2 (`UNTRUSTED_PROJECT`, test not executed); after human
+  `mygrace trust`, `pre-push` exit 0 (ci + `verify --all`, 2 tests pass). Guard
+  never wrote trust. `git push -u origin main` initially failed on refspec
+  (branch was `master`, hook not reached); after `git branch -m main`, push
+  succeeded to a local bare remote with `ci` + `Verify: 1 ok`.
+- **Decision: remain advisory by default.** Strict stays opt-in; the pilot was
+  a synthetic single-project one-day probe (1 module, 2 tests), not a real
+  2-week/multi-repo pilot; M2/M4 were not measured over real usage; external
+  users 0; independent review NOT PERFORMED. Revisit criteria/backlog recorded
+  in `docs/guard-pilot.md`.
+
+### Fixed
+
+- **M1 accounting in `setup guard stats`:** commit/push `guard_deny` events were
+  counted in the edit-coverage denominator (strict reported 4/9 = 44%).
+  `guard_deny` is now split into all denials and `editDenied` (tool
+  `edit`/`write`); M1 = mapped / (mapped + warned + editDenied + edit bypasses);
+  output prints `denied: N (edit: M)`. Strict pilot becomes 4/6 (67%); the stats
+  test covers an edit deny plus a commit deny (`denied: 2 (edit: 1)`).
+
+### Changed
+
+- `docs/guard-pilot.md`: real results, evidence, limits and decision;
+  `packages/mygrace-guard/docs/DETAIL.md` documents advisory/admit limits
+  (`edit`/`write` only, flat graph, advisory logging) and the pilot decision;
+  MATURITY/architecture/README/skills/ROADMAP/CHANGELOG v4.16.0.
+- Suite **818 tests / 43 files** (existing stats test extended); release gates
+  green (`release:check`, `publish:dry`, pack-smoke 4.16.0).
+
 ## [4.15.0] — 2026-12-15
 
 Wave 20 close-out: conceptual visuals + final integrity/truth review.

@@ -4,7 +4,7 @@ MyGRACE is a young project. This page states plainly which surfaces are core,
 which are optional, and which are experimental, so users can decide what to
 depend on. It is the canonical tier list; `mygrace doctor` prints a summary row.
 
-Last reviewed: **v4.15.0** (2026-12-15).
+Last reviewed: **v4.16.0** (2026-12-15).
 
 ## Tiers
 
@@ -36,9 +36,9 @@ Last reviewed: **v4.15.0** (2026-12-15).
 | **Cross-review ledger** | `docs/reviews/README.md` + local `docs/reviews/<Phase>.md` | Records independent/cross-model review or honestly records `NOT PERFORMED` when no second family/human is available; hashed by `phase freeze`; `--frozen` flags `FREEZE_REVIEWS_DRIFT`. Not proof of who reviewed. |
 | **`phase freeze` / `--frozen`** | Explicit command / opt-in flag | Writes committed `docs/freeze.json` hashing requirements, all V-M files and optional `docs/decisions/<Phase>.md`; `lint/ci --frozen` warns on missing freeze or drift. `--force` refreezes after review; drift is a discipline check, not an immutable ledger. |
 | **Independent evidence flags** | `lint/ci --require-independent [--implementer-family <f>]` | Opt-in warnings for missing verifier provenance (`verifierModel`/`verifierFamily`/`verdict=pass`) and same-family verification; provenance is recorded metadata, not cryptographic proof. |
-| **`setup guard stats`** | Local read of `.mygrace/audit.log` | Guard-side edit coverage/bypass/gate-clear counts; no telemetry, cannot prove every commit ran a gate. Pilot protocol in `docs/guard-pilot.md`. |
+| **`setup guard stats`** | Local read of `.mygrace/audit.log` | Guard-side edit coverage/bypass/gate-clear counts (commit/push denials excluded from M1); no telemetry, cannot prove every commit ran a gate. Live pilot results in `docs/guard-pilot.md`. |
 | **`setup ci install`** | Explicit command | Writes a marker-managed `.github/workflows/mygrace.yml` that downloads the pinned release tarball and runs trust-free `mygrace ci` from the Node bundle. Tests stay in your CI; `ci --tests` is never auto-enabled. Refuses unmanaged workflow unless `--force` (backup kept). |
-| **`setup guard install`** | Explicit command (link into a DSH profile via `dsh plugin add`) | Advisory by default; strict opt-in in the profile row config. Flat graph-index only; live hook pilot still pending. Workflow enforcement, **not a sandbox**; never records trust. Uses `dsh plugin`, no hand-edited profile. |
+| **`setup guard install`** | Explicit command (link into a DSH profile via `dsh plugin add`) | Advisory by default; strict opt-in. Live pilot (2026-12-15) verified advisory+strict in booted DSH sessions and trust-gated hooks; decision remains advisory (see `docs/guard-pilot.md`). Flat graph-index only; guards `edit`/`write` tools only. Workflow enforcement, **not a sandbox**; never records trust. Uses `dsh plugin`, no hand-edited profile. |
 | **`setup hooks install`** | Explicit command | Managed `pre-commit` (`mygrace ci`) and `pre-push` (`ci` + trust-gated `verify --all`) hooks; review the generated commands, refuses unmanaged hooks unless `--force` (backup kept); hooks never record trust. |
 | **`setup init --from-code --verify-kit`** | Explicit flag | Draft playbook + scenario runner; no fake maps/scenarios; review and trust the runner before MyGRACE executes it. |
 | **`setup init --from-code`** | Explicit flag | Draft only; docs-only; never edits source/tests; requires review and `trust` before checks run. Python auto-detection is conservative; Go/Rust runners take packages, not files, so review commands manually. |

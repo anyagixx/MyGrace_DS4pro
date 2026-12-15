@@ -6,7 +6,7 @@ Decisions and their rationale live in [`ROADMAP.md`](../ROADMAP.md) ยง4 (ADR-1 โ
 ADR-8); the change workflow lives in [`CONTRIBUTING.md`](../CONTRIBUTING.md); the
 trust boundary lives in [`SECURITY.md`](../SECURITY.md).
 
-> **Snapshot:** **v4.15.0** source tree after the trust-hardening pass: strict XML
+> **Snapshot:** **v4.16.0** source tree after the trust-hardening pass: strict XML
 > layer, typed errors/exit codes, safe ids/paths, project config (including
 > `trace`), lint teeth with incremental `--changed`, trust-gated argv execution
 > with command-level hashes, hardened read-only MCP trust surface, atomic

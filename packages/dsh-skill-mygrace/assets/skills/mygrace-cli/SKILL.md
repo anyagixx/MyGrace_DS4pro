@@ -35,7 +35,7 @@ Bun ≥1.3.8 is primary. Node.js 22.6+ can run the bundled `dist/grace.mjs` (CLI
 
 ## Guard pilot metrics
 
-`mygrace setup guard stats --path .` reads local `.mygrace/audit.log`: M1 edit coverage (mapped/(mapped+warn+deny+edit bypass)), M3 bypasses, gate clears. It is guard-side evidence only, not proof every commit ran a gate. Protocol/rollback: `docs/guard-pilot.md`.
+`mygrace setup guard stats --path .` reads local `.mygrace/audit.log`: M1 edit coverage (mapped/(mapped+warn+edit-write denies+edit bypasses); commit/push denials are reported separately), M3 bypasses, gate clears. Live pilot (2026-12-15) verified advisory+strict in booted DSH sessions; decision: advisory by default (see `docs/guard-pilot.md`). It is guard-side evidence only, not proof every commit ran a gate. Protocol/rollback: `docs/guard-pilot.md`.
 
 ## Freeze and decisions
 

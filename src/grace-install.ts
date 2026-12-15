@@ -1725,6 +1725,8 @@ export interface GuardStatsResult {
     mapped: number;
     warned: number;
     denied: number;
+    /** Denied edit/write attempts only (commit/push denials excluded from M1). */
+    editDenied: number;
     bypasses: number;
     editBypasses: number;
     gateClears: number;
@@ -1735,7 +1737,7 @@ export interface GuardStatsResult {
 /** Aggregate local guard audit events (M1 edit coverage, bypasses, gate clears; no telemetry). */
 export function guardStats(root: string): GuardStatsResult {
   const file = join(root, ".mygrace", "audit.log");
-  const counts = { mapped: 0, warned: 0, denied: 0, bypasses: 0, editBypasses: 0, gateClears: 0, events: 0 };
+  const counts = { mapped: 0, warned: 0, denied: 0, editDenied: 0, bypasses: 0, editBypasses: 0, gateClears: 0, events: 0 };
   if (!existsSync(file)) {
     return {
       code: 0,
@@ -1750,8 +1752,10 @@ export function guardStats(root: string): GuardStatsResult {
       counts.events += 1;
       if (event.event === "guard_edit") counts.mapped += 1;
       else if (event.event === "guard_warn") counts.warned += 1;
-      else if (event.event === "guard_deny") counts.denied += 1;
-      else if (event.event === "guard_bypass") {
+      else if (event.event === "guard_deny") {
+        counts.denied += 1;
+        if (event.tool === "edit" || event.tool === "write") counts.editDenied += 1;
+      } else if (event.event === "guard_bypass") {
         counts.bypasses += 1;
         if (event.tool === "edit" || event.tool === "write") counts.editBypasses += 1;
       } else if (event.event === "guard_gate_cleared") counts.gateClears += 1;
@@ -1759,7 +1763,7 @@ export function guardStats(root: string): GuardStatsResult {
       // tolerate foreign/non-JSON audit lines (other tools may append)
     }
   }
-  const editAttempts = counts.mapped + counts.warned + counts.denied + counts.editBypasses;
+  const editAttempts = counts.mapped + counts.warned + counts.editDenied + counts.editBypasses;
   const coverage = editAttempts === 0 ? 0 : Math.round((counts.mapped / editAttempts) * 100);
   return {
     code: 0,
@@ -1767,7 +1771,7 @@ export function guardStats(root: string): GuardStatsResult {
     lines: [
       `Guard audit: ${file} (${counts.events} event(s))`,
       `  edit coverage (M1): ${counts.mapped}/${editAttempts} mapped edits (${coverage}%)`,
-      `  unmapped warnings: ${counts.warned} · denied: ${counts.denied} · edit bypasses: ${counts.editBypasses} · all bypasses: ${counts.bypasses}`,
+      `  unmapped warnings: ${counts.warned} · denied: ${counts.denied} (edit: ${counts.editDenied}) · edit bypasses: ${counts.editBypasses} · all bypasses: ${counts.bypasses}`,
       `  gate clears: ${counts.gateClears}`,
       "Local only; this is guard-side evidence, not proof that every edit/commit used MyGRACE.",
     ],
