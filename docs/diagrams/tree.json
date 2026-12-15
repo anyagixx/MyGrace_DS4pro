@@ -3,7 +3,7 @@
   "diagram_type": "tree",
   "meta": {
     "title": "MyGRACE — MyGRACE module tree",
-    "subtitle": "33 modules · 6 capability groups",
+    "subtitle": "34 modules · 6 capability groups",
     "output": "tree.html"
   },
   "layout": {
@@ -16,7 +16,7 @@
     {
       "id": "root",
       "label": "MyGRACE",
-      "sublabel": "33 modules"
+      "sublabel": "34 modules"
     },
     {
       "id": "group-core-logic",
@@ -40,7 +40,7 @@
       "id": "group-integration",
       "label": "Integrations",
       "parent": "root",
-      "sublabel": "8 modules"
+      "sublabel": "9 modules"
     },
     {
       "id": "group-orchestrator",
@@ -217,6 +217,12 @@
       "sublabel": "M-PROJECTS · src/grace-projects.ts"
     },
     {
+      "id": "M-RADAR",
+      "label": "TrendRadar external integration",
+      "parent": "group-integration",
+      "sublabel": "M-RADAR · src/grace-radar.ts"
+    },
+    {
       "id": "M-SHARD",
       "label": "Sharded indexes",
       "parent": "group-core-logic",
@@ -259,15 +265,15 @@
       "title": "Tree",
       "items": [
         "6 capability groups",
-        "33 modules"
+        "34 modules"
       ]
     },
     {
       "dot": "emerald",
       "title": "Verification",
       "items": [
-        "33/33 modules verified",
-        "45 declared test files"
+        "34/34 modules verified",
+        "46 declared test files"
       ]
     }
   ]

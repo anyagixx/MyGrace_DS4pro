@@ -354,7 +354,7 @@ describe("loadConfig() integrations", () => {
 
   test("invalid integrations shapes are reported together", () => {
     expectConfigError(JSON.stringify({ integrations: [] }), [
-      '"integrations" must be an object with octocode/archify/capsules/modernWebGuidance entries',
+      '"integrations" must be an object with octocode/archify/capsules/modernWebGuidance/trendradar entries',
     ]);
     expectConfigError(JSON.stringify({ integrations: { bogus: {} } }), ['unknown integrations key "bogus"']);
     expectConfigError(JSON.stringify({ integrations: { octocode: "yes" } }), ['"integrations.octocode" must be an object']);
@@ -381,6 +381,15 @@ describe("loadConfig() integrations", () => {
     ]);
     expectConfigError(JSON.stringify({ integrations: { capsules: { allowMutatingPrograms: "yes" } } }), [
       '"integrations.capsules.allowMutatingPrograms" must be a boolean',
+    ]);
+    expectConfigError(JSON.stringify({ integrations: { trendradar: { transport: "grpc" } } }), [
+      '"integrations.trendradar.transport" must be "stdio" or "http"',
+    ]);
+    expectConfigError(JSON.stringify({ integrations: { trendradar: { url: "http://example.com:3333/mcp" } } }), [
+      '"integrations.trendradar.url" must use http(s) on 127.0.0.1, localhost or ::1',
+    ]);
+    expectConfigError(JSON.stringify({ integrations: { trendradar: { mcpVersionRange: "latest" } } }), [
+      '"integrations.trendradar.mcpVersionRange" must be a range like ">=6.12 <6.13"',
     ]);
   });
 });

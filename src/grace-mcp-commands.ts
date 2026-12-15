@@ -38,6 +38,7 @@
 
 import { resolve } from "node:path";
 import { UsageError } from "./grace-errors";
+import { RADAR_MODES } from "./grace-radar";
 
 export type ToolName =
   | "mygrace_show_module"
@@ -60,7 +61,8 @@ export type ToolName =
   | "mygrace_integrations"
   | "mygrace_diagram"
   | "mygrace_capsule_list"
-  | "mygrace_capsule_run";
+  | "mygrace_capsule_run"
+  | "mygrace_radar";
 
 export type ToolArgs = Record<string, unknown>;
 
@@ -697,6 +699,70 @@ export const TOOLS: readonly ToolDefinition[] = [
       const files = stringArg(args, "files");
       if (files !== undefined) cmd.push("--files", files);
       if (booleanFlag(args, "allowUnqualified")) cmd.push("--allow-unqualified");
+      if (wantsJson(args)) cmd.push("--format", "json");
+      return cmd;
+    },
+  },
+  {
+    name: "mygrace_radar",
+    description:
+      "Optional external TrendRadar MCP integration (ADR-18): read-only status, curated local-data queries " +
+      "(latest/trending/search/rss/web-search/trend/insights/sentiment/related/summary/aggregate/compare/dates/range/format-guide) " +
+      "or a generic allowlisted `call`. TrendRadar is a separately installed GPL-3.0 tool (stdio or loopback HTTP); " +
+      "queries require a configured, version-verified installation; no write/network/secret-bearing tools. " +
+      ROOT_NOTE,
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          enum: Object.keys(RADAR_MODES),
+          default: "status",
+          description: "Radar mode (default status). See `mygrace radar tools`.",
+        },
+        path: { type: "string", description: "Absolute session-workspace root; pass it explicitly (see server instructions).", minLength: 1 },
+        format: { type: "string", enum: ["text", "json"], default: "json", description: "Output format." },
+        query: { type: "string", description: "Query string (search, rss-search, web-search-history, related, range)." },
+        topic: { type: "string", description: "Topic (trend, insights, sentiment, compare)." },
+        platforms: { type: "string", description: "Comma-separated platform IDs." },
+        feeds: { type: "string", description: "Comma-separated RSS feed IDs." },
+        topics: { type: "string", description: "Comma-separated web-search topic IDs." },
+        limit: { type: "number", description: "Result limit 1-100 (default 20)." },
+        top: { type: "number", description: "Top N 1-50 (default 10)." },
+        days: { type: "number", description: "Days 1-30 (default 7)." },
+        range: { type: "string", description: "Natural-language or YYYY-MM-DD date range." },
+        range1: { type: "string", description: "First period for compare." },
+        range2: { type: "string", description: "Second period for compare." },
+        mode: { type: "string", description: "Mode-specific variant (search_mode, analysis_type, insight_type, report_type, compare_type)." },
+        extract: { type: "string", enum: ["keywords", "auto"], description: "Trending extraction mode." },
+        granularity: { type: "string", description: "Trend granularity: day or hour." },
+        source: { type: "string", enum: ["local", "remote", "both"], description: "Dates source." },
+        channel: { type: "string", description: "Channel for format-guide." },
+        threshold: { type: "number", description: "Similarity threshold 0-1." },
+        includeUrls: { type: "boolean", default: false, description: "Include URLs in items." },
+        includeSummary: { type: "boolean", default: false, description: "Include summaries for RSS/web-search items." },
+        tool: { type: "string", description: "Allowlisted tool name for action=call." },
+        args: { type: "string", description: "JSON object arguments for action=call." },
+      },
+    },
+    rootArg: "path",
+    buildArgs(args, root) {
+      const action = stringArg(args, "action") ?? "status";
+      const cmd = ["radar", action, "--path", root];
+      for (const key of [
+        "query", "topic", "platforms", "feeds", "topics", "range", "range1", "range2",
+        "mode", "extract", "granularity", "source", "channel", "tool", "args",
+      ] as const) {
+        const value = stringArg(args, key);
+        if (value !== undefined) cmd.push(`--${key}`, value);
+      }
+      for (const key of ["limit", "top", "days", "threshold"] as const) {
+        const value = args[key];
+        if (typeof value === "number" && Number.isFinite(value)) cmd.push(`--${key}`, String(value));
+        else if (typeof value === "string" && value.trim() !== "") cmd.push(`--${key}`, value.trim());
+      }
+      if (booleanFlag(args, "includeUrls")) cmd.push("--include-urls");
+      if (booleanFlag(args, "includeSummary")) cmd.push("--include-summary");
       if (wantsJson(args)) cmd.push("--format", "json");
       return cmd;
     },

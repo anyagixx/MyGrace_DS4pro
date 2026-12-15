@@ -4,14 +4,14 @@ MyGRACE is a young project. This page states plainly which surfaces are core,
 which are optional, and which are experimental, so users can decide what to
 depend on. It is the canonical tier list; `mygrace doctor` prints a summary row.
 
-Last reviewed: **v4.17.0** (2026-12-16).
+Last reviewed: **v4.18.0** (2026-12-16).
 
 ## Tiers
 
 | Tier | Meaning | Change policy |
 |---|---|---|
 | **Core** | The enforced methodology: project map, lint/CI gate, trust-gated verification, traceability and onboarding. Covered by the self-governed test suite and release gates. | SemVer: breaking changes require a major release and a migration note (see `docs/migrations/`). |
-| **Optional** | Supported features that are off by default or opt-in per project. They follow the same quality gates but may be limited by the environment (e.g. Node instead of Bun, a private panel package, external tools). | Additive/minor changes; documented limits are part of the contract. |
+| **Optional** | TrendRadar external MCP integration (`mygrace radar`, `mygrace_radar`), Supported features that are off by default or opt-in per project. They follow the same quality gates but may be limited by the environment (e.g. Node instead of Bun, a private panel package, external tools). | Additive/minor changes; documented limits are part of the contract. |
 | **Experimental** | Available for evaluation, disabled by default where possible, and may change or be removed without a major release. Do not build critical workflows on them without pinning a version and reviewing updates. | No compatibility promise; changes are listed in `CHANGELOG.md`. |
 
 ## Core

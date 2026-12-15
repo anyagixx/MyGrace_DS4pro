@@ -45,6 +45,7 @@ import { projectsCommand } from "./grace-projects";
 import { integrationsCommand } from "./grace-integrations";
 import { diagramCommand } from "./grace-diagram";
 import { capsuleCommand } from "./grace-capsule";
+import { radarCommand } from "./grace-radar";
 import { lintCommand } from "./grace-lint";
 import { moduleCommand, phaseCommand, verificationCommand, moduleLifecycleCommand, phaseLifecycleCommand, verificationScaffoldGroup } from "./grace-module";
 import { fileCommand } from "./grace-file";
@@ -154,6 +155,7 @@ export const main = defineCommand({
     integrations: guard(integrationsCommand),
     diagram: guard(diagramCommand),
     capsule: guard(capsuleCommand),
+    radar: guard(radarCommand),
   },
 });
 

@@ -85,6 +85,7 @@ const DOCUMENTED_TOOL_NAMES = [
   "mygrace_diagram",
   "mygrace_capsule_list",
   "mygrace_capsule_run",
+  "mygrace_radar",
 ];
 
 /** Minimal valid arguments per tool, used to prove no `undefined` reaches argv. */
@@ -110,6 +111,7 @@ const MINIMAL_CALL_ARGS: Record<string, Record<string, unknown>> = {
   mygrace_diagram: { path: DEMO },
   mygrace_capsule_list: { path: DEMO },
   mygrace_capsule_run: { name: "daily-check", path: DEMO },
+  mygrace_radar: { action: "status", path: DEMO },
 };
 
 /**

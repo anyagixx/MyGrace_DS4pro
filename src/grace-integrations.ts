@@ -48,7 +48,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { delimiter, isAbsolute, join, resolve } from "node:path";
 import { tryFindProjectRoot } from "./grace-common";
 import { tryLoadConfig } from "./grace-config";
-import type { IntegrationSettings, MyGraceConfig } from "./grace-config";
+import type { IntegrationSettings, MyGraceConfig, TrendRadarIntegrationSettings } from "./grace-config";
 import { EXIT, createEnvelope, finding } from "./grace-errors";
 import type { Finding } from "./grace-errors";
 import { parseOutputFormat, runCommandOutcome } from "./grace-test";
@@ -64,6 +64,11 @@ export const INTEGRATION_ENV = {
   archifyBin: "MYGRACE_ARCHIFY_BIN",
   /** Explicit Modern Web Guidance CLI entry (overrides config and PATH). */
   modernWebGuidanceBin: "MYGRACE_MODERN_WEB_GUIDANCE_BIN",
+  /** TrendRadar kill switch ("off" disables only TrendRadar). */
+  trendradarKillSwitch: "MYGRACE_TRENDRADAR",
+  trendradarRoot: "MYGRACE_TRENDRADAR_ROOT",
+  trendradarBin: "MYGRACE_TRENDRADAR_BIN",
+  trendradarUrl: "MYGRACE_TRENDRADAR_URL",
 } as const;
 
 /** Stable finding codes emitted by the integration layer. */
@@ -74,7 +79,8 @@ export const INTEGRATION_FINDING_CODES = {
   timeout: "INTEGRATION_TIMEOUT",
 } as const;
 
-export type IntegrationId = "octocode" | "archify" | "modern-web-guidance";
+export type IntegrationId = "octocode" | "archify" | "modern-web-guidance" | "trendradar";
+export type ProbedIntegrationId = Exclude<IntegrationId, "trendradar">;
 
 export type IntegrationSource = "config" | "env" | "path";
 
@@ -101,6 +107,12 @@ export interface IntegrationStatus {
   checked: "version" | "exists";
   hint: string | null;
   error: string | null;
+  /** TrendRadar-only fields (ADR-18). */
+  transport?: "stdio" | "http";
+  root?: string | null;
+  url?: string | null;
+  mcpVersion?: string | null;
+  mcpExpectedRange?: string;
 }
 
 /** Payload of `mygrace integrations status`. */
@@ -110,6 +122,7 @@ export interface IntegrationsData {
   octocode: IntegrationStatus;
   archify: IntegrationStatus;
   modernWebGuidance: IntegrationStatus;
+  trendradar: IntegrationStatus;
 }
 // END_BLOCK_TYPES
 
@@ -332,19 +345,19 @@ function modernWebGuidanceHint(settings: IntegrationSettings, error: string | nu
   );
 }
 
-function settingsFor(id: IntegrationId, config: MyGraceConfig): IntegrationSettings {
+function settingsFor(id: ProbedIntegrationId, config: MyGraceConfig): IntegrationSettings {
   if (id === "octocode") return config.integrations.octocode;
   if (id === "archify") return config.integrations.archify;
   return config.integrations.modernWebGuidance;
 }
 
-function envBinFor(id: IntegrationId, env: NodeJS.ProcessEnv): string | undefined {
+function envBinFor(id: ProbedIntegrationId, env: NodeJS.ProcessEnv): string | undefined {
   if (id === "octocode") return env[INTEGRATION_ENV.octocodeBin];
   if (id === "archify") return env[INTEGRATION_ENV.archifyBin];
   return env[INTEGRATION_ENV.modernWebGuidanceBin];
 }
 
-function hintFor(id: IntegrationId, settings: IntegrationSettings, error: string | null): string {
+function hintFor(id: ProbedIntegrationId, settings: IntegrationSettings, error: string | null): string {
   if (id === "octocode") return octocodeHint(settings, error);
   if (id === "archify") return archifyHint(settings);
   return modernWebGuidanceHint(settings, error);
@@ -357,7 +370,7 @@ function hintFor(id: IntegrationId, settings: IntegrationSettings, error: string
  * info/warning findings and keeps the core command working.
  */
 export function resolveIntegration(
-  id: IntegrationId,
+  id: ProbedIntegrationId,
   config: MyGraceConfig,
   root: string,
   env: NodeJS.ProcessEnv = process.env
@@ -467,6 +480,206 @@ export function resolveIntegration(
 }
 // END_BLOCK_DETECTION
 
+function trendRadarKillSwitch(env: NodeJS.ProcessEnv): boolean {
+  const value = env[INTEGRATION_ENV.trendradarKillSwitch]?.trim().toLowerCase();
+  return value === "off" || value === "0" || value === "false" || value === "disabled";
+}
+
+function isLoopbackUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+      (parsed.hostname === "127.0.0.1" || parsed.hostname === "localhost" || parsed.hostname === "::1" || parsed.hostname === "[::1]");
+  } catch {
+    return false;
+  }
+}
+
+function trendradarVersionFile(root: string, file: "version" | "version_mcp"): { text: string | null; version: VersionTuple | null } {
+  try {
+    const text = readFileSync(join(root, file), "utf-8").trim();
+    return { text, version: parseVersionText(text) };
+  } catch {
+    return { text: null, version: null };
+  }
+}
+
+/**
+ * Detect the external TrendRadar MCP server (ADR-18): config/env/root/bin/url,
+ * version files, and tested ranges. Read-only; never spawns a process or opens
+ * a socket. Actual MCP probing happens in `mygrace radar status`.
+ */
+export function resolveTrendRadarIntegration(
+  config: MyGraceConfig,
+  root: string,
+  env: NodeJS.ProcessEnv = process.env
+): IntegrationStatus {
+  const settings: TrendRadarIntegrationSettings = config.integrations.trendradar;
+  const killSwitch = isKillSwitchOn(env);
+  const trendradarOff = trendRadarKillSwitch(env);
+  const enabled = !killSwitch && !trendradarOff && settings.enabled !== false;
+  const required = settings.enabled === true;
+  const base: IntegrationStatus = {
+    id: "trendradar",
+    enabled,
+    required,
+    available: false,
+    supported: false,
+    bin: null,
+    source: null,
+    runner: "bin",
+    version: null,
+    mcpVersion: null,
+    expectedRange: settings.versionRange,
+    mcpExpectedRange: settings.mcpVersionRange,
+    timeoutMs: settings.timeoutMs,
+    checked: "exists",
+    hint: null,
+    error: null,
+    transport: settings.transport,
+    root: null,
+    url: settings.url,
+  };
+  if (!enabled) {
+    return {
+      ...base,
+      hint: killSwitch
+        ? `Integrations are disabled by ${INTEGRATION_ENV.killSwitch}=off.`
+        : trendradarOff
+          ? `TrendRadar is disabled by ${INTEGRATION_ENV.trendradarKillSwitch}=off.`
+          : "Disabled by integrations.trendradar.enabled=false.",
+    };
+  }
+  const installHint =
+    `Optional external integration (GPL-3.0, not bundled): install TrendRadar ${settings.versionRange} ` +
+    `and its MCP server ${settings.mcpVersionRange} (https://github.com/sansan0/TrendRadar), then set ` +
+    `integrations.trendradar.root to the checkout (stdio) or configure transport=http with a loopback URL.`;
+  const envRoot = env[INTEGRATION_ENV.trendradarRoot]?.trim();
+  const rootValue = envRoot !== undefined && envRoot !== "" ? envRoot : settings.root;
+  let resolvedRoot: string | null = null;
+  if (rootValue !== null && rootValue !== "") {
+    resolvedRoot = resolve(root, rootValue);
+    let isDir = false;
+    try {
+      isDir = statSync(resolvedRoot).isDirectory();
+    } catch {
+      isDir = false;
+    }
+    if (!isDir) {
+      return { ...base, error: `TrendRadar root not found: ${resolvedRoot}`, hint: installHint };
+    }
+  }
+  const transport = settings.transport;
+  const envUrl = env[INTEGRATION_ENV.trendradarUrl]?.trim();
+  const urlValue = envUrl !== undefined && envUrl !== "" ? envUrl : settings.url;
+  if (transport === "http") {
+    if (!isLoopbackUrl(urlValue)) {
+      return {
+        ...base,
+        url: urlValue,
+        error: `TrendRadar HTTP URL must be a loopback http(s) URL (127.0.0.1, localhost or ::1): ${urlValue}`,
+        hint: "Use the default http://127.0.0.1:3333/mcp or run transport=stdio.",
+      };
+    }
+    const status: IntegrationStatus = {
+      ...base,
+      available: true,
+      url: urlValue,
+      root: resolvedRoot,
+      checked: "exists",
+    };
+    if (resolvedRoot === null) {
+      return {
+        ...status,
+        supported: false,
+        error: "TrendRadar version cannot be verified without integrations.trendradar.root",
+        hint: "Set integrations.trendradar.root to a TrendRadar checkout so MyGRACE can verify version/version_mcp; queries require a tested version.",
+      };
+    }
+    const app = trendradarVersionFile(resolvedRoot, "version");
+    const mcp = trendradarVersionFile(resolvedRoot, "version_mcp");
+    const supported = versionSatisfies(app.version, settings.versionRange) && versionSatisfies(mcp.version, settings.mcpVersionRange);
+    return {
+      ...status,
+      version: app.version === null ? null : app.version.join("."),
+      mcpVersion: mcp.version === null ? null : mcp.version.join("."),
+      supported,
+      checked: "version",
+      error: supported ? null : "TrendRadar version is missing or outside the tested range",
+      hint: supported ? null : `Expected TrendRadar ${settings.versionRange} and MCP ${settings.mcpVersionRange} (read from version/version_mcp).`,
+    };
+  }
+
+  // stdio: root is required; launcher = config bin -> env bin -> <root>/.venv python -> uv on PATH.
+  if (resolvedRoot === null) {
+    return {
+      ...base,
+      root: null,
+      error: "TrendRadar root is not configured",
+      hint: `${installHint} Set MYGRACE_TRENDRADAR_ROOT or integrations.trendradar.root.`,
+    };
+  }
+  let bin: string | null = null;
+  let source: IntegrationSource | null = null;
+  const configuredBin = settings.bin;
+  if (configuredBin !== null && configuredBin !== "") {
+    bin = configBinPath(configuredBin, root, env);
+    source = "config";
+  }
+  if (bin === null) {
+    const envBin = env[INTEGRATION_ENV.trendradarBin]?.trim();
+    if (envBin !== undefined && envBin !== "") {
+      bin = configBinPath(envBin, root, env);
+      source = "env";
+    }
+  }
+  if (bin === null) {
+    for (const candidate of ["/.venv/bin/python", "/.venv/Scripts/python.exe"]) {
+      const absolute = join(resolvedRoot, candidate);
+      if (existsSync(absolute)) {
+        bin = absolute;
+        source = "path";
+        break;
+      }
+    }
+  }
+  if (bin === null) {
+    const uv = findExecutableOnPath("uv", env);
+    if (uv !== null) {
+      bin = uv;
+      source = "path";
+    }
+  }
+  const app = trendradarVersionFile(resolvedRoot, "version");
+  const mcp = trendradarVersionFile(resolvedRoot, "version_mcp");
+  const supported = versionSatisfies(app.version, settings.versionRange) && versionSatisfies(mcp.version, settings.mcpVersionRange);
+  if (bin === null) {
+    return {
+      ...base,
+      root: resolvedRoot,
+      version: app.version === null ? null : app.version.join("."),
+      mcpVersion: mcp.version === null ? null : mcp.version.join("."),
+      supported,
+      checked: "version",
+      error: "No TrendRadar launcher found (config bin, .venv python, or uv)",
+      hint: `${installHint} Run \`uv sync\` in the checkout, install uv, or set integrations.trendradar.bin.`,
+    };
+  }
+  return {
+    ...base,
+    available: true,
+    supported,
+    bin,
+    source,
+    root: resolvedRoot,
+    version: app.version === null ? null : app.version.join("."),
+    mcpVersion: mcp.version === null ? null : mcp.version.join("."),
+    checked: "version",
+    error: supported ? null : "TrendRadar version is missing or outside the tested range",
+    hint: supported ? null : `Expected TrendRadar ${settings.versionRange} and MCP ${settings.mcpVersionRange} (read from version/version_mcp).`,
+  };
+}
+
 // START_BLOCK_STATUS
 /** Build the status payload used by the CLI, MCP and doctor surfaces. */
 export function buildIntegrationsStatus(
@@ -480,13 +693,14 @@ export function buildIntegrationsStatus(
     octocode: resolveIntegration("octocode", config, root, env),
     archify: resolveIntegration("archify", config, root, env),
     modernWebGuidance: resolveIntegration("modern-web-guidance", config, root, env),
+    trendradar: resolveTrendRadarIntegration(config, root, env),
   };
 }
 
 /** ADR-3 findings for the status payload (info by default, warning when required). */
 export function integrationFindings(data: IntegrationsData): Finding[] {
   const findings: Finding[] = [];
-  for (const entry of [data.octocode, data.archify, data.modernWebGuidance] as const) {
+  for (const entry of [data.octocode, data.archify, data.modernWebGuidance, data.trendradar] as const) {
     if (!entry.enabled) continue;
     if (!entry.available) {
       findings.push(
@@ -512,6 +726,13 @@ export function integrationFindings(data: IntegrationsData): Finding[] {
 
 function describeEntry(entry: IntegrationStatus): string {
   if (!entry.enabled) return `disabled${entry.hint === null ? "" : ` (${entry.hint})`}`;
+  if (entry.id === "trendradar") {
+    if (!entry.available) return `not configured — ${entry.hint ?? "no hint"}`;
+    const app = entry.version ?? "(version unknown)";
+    const mcp = entry.mcpVersion ?? "(mcp unknown)";
+    const mode = entry.transport === "http" ? `HTTP ${entry.url ?? ""}` : `stdio ${entry.bin ?? ""}`;
+    return `${app} / MCP ${mcp} (${mode}) — ${entry.supported ? "supported" : `UNSUPPORTED (expected ${entry.expectedRange} / ${entry.mcpExpectedRange ?? "?"})`}${entry.error === null ? "" : ` — ${entry.error}`}`;
+  }
   if (!entry.available) return `not found — ${entry.hint ?? "no hint"}`;
   const version = entry.version ?? "(version unknown)";
   const source = entry.runner === "npx" ? "npx cache" : entry.source === null ? "unknown" : entry.source;
@@ -524,7 +745,7 @@ export const integrationsCommand = defineCommand({
   meta: {
     name: "integrations",
     description:
-      "Detect optional external tools (Octocode, Archify, Modern Web Guidance), check tested version ranges and print actionable hints (text or json; never fails the core gates)",
+      "Detect optional external tools (Octocode, Archify, Modern Web Guidance, TrendRadar), check tested version ranges and print actionable hints (text or json; never fails the core gates)",
   },
   args: {
     path: { type: "string", default: ".", description: "Project root (optional; defaults to the nearest MyGRACE project)" },
@@ -555,6 +776,7 @@ export const integrationsCommand = defineCommand({
         `octocode  ${describeEntry(data.octocode)}`,
         `archify   ${describeEntry(data.archify)}`,
         `modern-web-guidance  ${describeEntry(data.modernWebGuidance)}`,
+        `trendradar  ${describeEntry(data.trendradar)}`,
       ];
       if (findings.length > 0) {
         lines.push("");

@@ -63,6 +63,25 @@ export interface ArchifyIntegrationSettings extends IntegrationSettings {
   outputDir: string;
 }
 
+export type TrendRadarTransport = "stdio" | "http";
+
+/** Optional external TrendRadar MCP integration (ADR-18); GPL-3.0 tool stays external. */
+export interface TrendRadarIntegrationSettings {
+  enabled: IntegrationEnabled;
+  transport: TrendRadarTransport;
+  /** TrendRadar checkout (stdio cwd + version files); absolute or project-relative; null = env/auto. */
+  root: string | null;
+  /** Executable or wrapper; null = env/auto (<root>/.venv python or uv). */
+  bin: string | null;
+  /** Loopback MCP endpoint for transport=http. */
+  url: string;
+  /** Tested TrendRadar app range (version file). */
+  versionRange: string;
+  /** Tested TrendRadar MCP server range (version_mcp file). */
+  mcpVersionRange: string;
+  timeoutMs: number;
+}
+
 export interface CapsuleIntegrationSettings {
   enabled: IntegrationEnabled;
   /** Directory holding capsule definitions (relative to the project root). */
@@ -77,6 +96,8 @@ export interface IntegrationsConfig {
   capsules: CapsuleIntegrationSettings;
   /** Optional web-platform guidance CLI (Modern Web Guidance); advisory detection only. */
   modernWebGuidance: IntegrationSettings;
+  /** Optional TrendRadar MCP integration (ADR-18); external GPL-3.0 process, read-only allowlist. */
+  trendradar: TrendRadarIntegrationSettings;
 }
 
 /** Provider adapter shape for an external lint scanner (ADR-11). */
@@ -191,6 +212,16 @@ export const DEFAULT_CONFIG: MyGraceConfig = {
     },
     capsules: { enabled: false, dir: "capsules", allowMutatingPrograms: false },
     modernWebGuidance: { enabled: "auto", bin: null, versionRange: ">=1.0 <2", timeoutMs: 20_000 },
+    trendradar: {
+      enabled: "auto",
+      transport: "stdio",
+      root: null,
+      bin: null,
+      url: "http://127.0.0.1:3333/mcp",
+      versionRange: ">=6.12 <6.13",
+      mcpVersionRange: ">=4.2 <4.3",
+      timeoutMs: 15_000,
+    },
   },
   lintProviders: [],
   guidancePacks: [],
@@ -283,6 +314,7 @@ export function cloneDefault(): MyGraceConfig {
       archify: { ...DEFAULT_CONFIG.integrations.archify },
       capsules: { ...DEFAULT_CONFIG.integrations.capsules },
       modernWebGuidance: { ...DEFAULT_CONFIG.integrations.modernWebGuidance },
+      trendradar: { ...DEFAULT_CONFIG.integrations.trendradar },
     },
     lintProviders: [],
     guidancePacks: [],
@@ -386,16 +418,18 @@ function applyTrace(value: unknown, config: MyGraceConfig, issues: string[]): vo
 
 // START_BLOCK_INTEGRATIONS
 const VERSION_RANGE_RE = /^(\s*(>=|<=|>|<|=)?\s*v?\d+(?:\.\d+){0,2})*\s*$/;
-const INTEGRATION_KEYS = new Set(["octocode", "archify", "capsules", "modernWebGuidance"]);
+const INTEGRATION_KEYS = new Set(["octocode", "archify", "capsules", "modernWebGuidance", "trendradar"]);
 const OCTOCODE_KEYS = new Set(["enabled", "bin", "versionRange", "timeoutMs"]);
 const ARCHIFY_KEYS = new Set(["enabled", "bin", "versionRange", "timeoutMs", "outputDir"]);
 const CAPSULE_KEYS = new Set(["enabled", "dir", "allowMutatingPrograms"]);
 const MWG_KEYS = new Set(["enabled", "bin", "versionRange", "timeoutMs"]);
+const TRENDRADAR_KEYS = new Set(["enabled", "transport", "root", "bin", "url", "versionRange", "mcpVersionRange", "timeoutMs"]);
+const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 
 function applyIntegrations(value: unknown, config: MyGraceConfig, issues: string[]): void {
   if (value === undefined) return;
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    issues.push('"integrations" must be an object with octocode/archify/capsules/modernWebGuidance entries');
+    issues.push('"integrations" must be an object with octocode/archify/capsules/modernWebGuidance/trendradar entries');
     return;
   }
   const sections = value as Record<string, unknown>;
@@ -403,7 +437,7 @@ function applyIntegrations(value: unknown, config: MyGraceConfig, issues: string
     if (!INTEGRATION_KEYS.has(key)) issues.push(`unknown integrations key "${key}"`);
   }
   const readSection = (
-    name: "octocode" | "archify" | "capsules" | "modernWebGuidance",
+    name: "octocode" | "archify" | "capsules" | "modernWebGuidance" | "trendradar",
     allowed: Set<string>
   ): Record<string, unknown> | undefined => {
     const entry = sections[name];
@@ -418,13 +452,23 @@ function applyIntegrations(value: unknown, config: MyGraceConfig, issues: string
     return entry as Record<string, unknown>;
   };
 
+  const enabledTargets: Record<string, { enabled: "auto" | boolean }> = {
+    octocode: config.integrations.octocode,
+    archify: config.integrations.archify,
+    modernWebGuidance: config.integrations.modernWebGuidance,
+    trendradar: config.integrations.trendradar,
+    capsules: config.integrations.capsules,
+  };
   const enabledFor = (section: Record<string, unknown>, label: string): void => {
     const enabled = section.enabled;
     if (enabled === undefined) return;
     if (enabled === true || enabled === false || enabled === "auto") {
-      if (label === "archify") config.integrations.archify.enabled = enabled;
-      else if (label === "octocode") config.integrations.octocode.enabled = enabled;
-      else config.integrations.capsules.enabled = enabled;
+      const target = enabledTargets[label];
+      if (target === undefined) {
+        issues.push(`"integrations.${label}" is not a known integration`);
+        return;
+      }
+      target.enabled = enabled;
       return;
     }
     issues.push(`"integrations.${label}.enabled" must be "auto", true or false`);
@@ -461,6 +505,38 @@ function applyIntegrations(value: unknown, config: MyGraceConfig, issues: string
     target.timeoutMs = timeout;
   };
 
+  const rangeForField = (
+    section: Record<string, unknown>,
+    field: "versionRange" | "mcpVersionRange",
+    target: { versionRange: string; mcpVersionRange: string },
+    label: string
+  ): void => {
+    const range = section[field];
+    if (range === undefined) return;
+    if (typeof range !== "string" || !VERSION_RANGE_RE.test(range) || !/\d+/.test(range)) {
+      issues.push(`"integrations.${label}.${field}" must be a range like ">=6.12 <6.13"`);
+      return;
+    }
+    target[field] = range.trim();
+  };
+  const loopbackUrl = (value: unknown, label: string): string | null => {
+    if (typeof value !== "string" || value.trim() === "") {
+      issues.push(`"integrations.${label}.url" must be a non-empty loopback URL`);
+      return null;
+    }
+    try {
+      const parsed = new URL(value.trim());
+      if ((parsed.protocol !== "http:" && parsed.protocol !== "https:") || !LOOPBACK_HOSTS.has(parsed.hostname)) {
+        issues.push(`"integrations.${label}.url" must use http(s) on 127.0.0.1, localhost or ::1`);
+        return null;
+      }
+      return parsed.toString();
+    } catch {
+      issues.push(`"integrations.${label}.url" is not a valid URL`);
+      return null;
+    }
+  };
+
   const octocode = readSection("octocode", OCTOCODE_KEYS);
   if (octocode !== undefined) {
     enabledFor(octocode, "octocode");
@@ -491,6 +567,32 @@ function applyIntegrations(value: unknown, config: MyGraceConfig, issues: string
     binFor(modernWebGuidance, config.integrations.modernWebGuidance, "modernWebGuidance");
     rangeFor(modernWebGuidance, config.integrations.modernWebGuidance, "modernWebGuidance");
     timeoutFor(modernWebGuidance, config.integrations.modernWebGuidance, "modernWebGuidance");
+  }
+
+  const trendradar = readSection("trendradar", TRENDRADAR_KEYS);
+  if (trendradar !== undefined) {
+    enabledFor(trendradar, "trendradar");
+    binFor(trendradar, config.integrations.trendradar, "trendradar");
+    timeoutFor(trendradar, config.integrations.trendradar, "trendradar");
+    rangeForField(trendradar, "versionRange", config.integrations.trendradar, "trendradar");
+    rangeForField(trendradar, "mcpVersionRange", config.integrations.trendradar, "trendradar");
+    if (trendradar.transport !== undefined) {
+      if (trendradar.transport !== "stdio" && trendradar.transport !== "http") {
+        issues.push('"integrations.trendradar.transport" must be "stdio" or "http"');
+      } else {
+        config.integrations.trendradar.transport = trendradar.transport;
+      }
+    }
+    if (trendradar.root !== undefined) {
+      if (trendradar.root === null) config.integrations.trendradar.root = null;
+      else if (typeof trendradar.root !== "string" || trendradar.root.trim() === "") {
+        issues.push('"integrations.trendradar.root" must be a non-empty string or null');
+      } else config.integrations.trendradar.root = trendradar.root.trim();
+    }
+    if (trendradar.url !== undefined) {
+      const url = loopbackUrl(trendradar.url, "trendradar");
+      if (url !== null) config.integrations.trendradar.url = url;
+    }
   }
 
   const capsules = readSection("capsules", CAPSULE_KEYS);

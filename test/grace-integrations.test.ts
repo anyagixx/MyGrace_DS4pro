@@ -23,6 +23,7 @@ import {
   parseVersionRange,
   parseVersionText,
   resolveIntegration,
+  resolveTrendRadarIntegration,
   versionSatisfies,
 } from "../src/grace-integrations";
 import { makeFakeOctocode } from "./fixtures/octocode/fake-octocode";
@@ -158,6 +159,7 @@ describe("resolveIntegration", () => {
         octocode: status,
         archify: resolveIntegration("archify", cloneDefault(), root, emptyEnv()),
         modernWebGuidance: resolveIntegration("modern-web-guidance", cloneDefault(), root, emptyEnv()),
+        trendradar: resolveTrendRadarIntegration(cloneDefault(), root, emptyEnv()),
       });
       expect(findings.some((item) => item.message.includes("octocode"))).toBe(false);
       expect(findings.some((item) => item.message.includes("archify"))).toBe(true);
@@ -180,6 +182,7 @@ describe("resolveIntegration", () => {
         octocode: status,
         archify: resolveIntegration("archify", cloneDefault(), root, emptyEnv()),
         modernWebGuidance: resolveIntegration("modern-web-guidance", cloneDefault(), root, emptyEnv()),
+        trendradar: resolveTrendRadarIntegration(cloneDefault(), root, emptyEnv()),
       });
       expect(findings.map((item) => item.code)).toContain("INTEGRATION_UNSUPPORTED_VERSION");
       expect(findings.find((item) => item.code === "INTEGRATION_UNSUPPORTED_VERSION")?.severity).toBe("warning");
@@ -215,6 +218,7 @@ describe("resolveIntegration", () => {
         octocode: status,
         archify: resolveIntegration("archify", cloneDefault(), root, emptyEnv()),
         modernWebGuidance: resolveIntegration("modern-web-guidance", cloneDefault(), root, emptyEnv()),
+        trendradar: resolveTrendRadarIntegration(cloneDefault(), root, emptyEnv()),
       });
       expect(findings.find((item) => item.code === "INTEGRATION_UNAVAILABLE")?.severity).toBe("warning");
     } finally {
@@ -234,6 +238,7 @@ describe("resolveIntegration", () => {
         octocode: status,
         archify: resolveIntegration("archify", cloneDefault(), root, emptyEnv({ [INTEGRATION_ENV.killSwitch]: "off" })),
         modernWebGuidance: resolveIntegration("modern-web-guidance", cloneDefault(), root, emptyEnv({ [INTEGRATION_ENV.killSwitch]: "off" })),
+        trendradar: resolveTrendRadarIntegration(cloneDefault(), root, emptyEnv({ [INTEGRATION_ENV.killSwitch]: "off" })),
       });
       expect(findings).toEqual([]);
     } finally {

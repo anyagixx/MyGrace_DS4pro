@@ -192,6 +192,25 @@ The implementation lives in `src/grace-paths.ts`; the execution paths
 - never merge a config change from an untrusted pull request without reviewing
   it like code.
 
+## Optional external integrations (TrendRadar, ADR-18)
+
+- **No GPL code is bundled.** TrendRadar is a separately installed GPL-3.0
+  process; MyGRACE communicates only over MCP (stdio or loopback HTTP) and
+  exposes a curated read-only allowlist. `live_web_search`, `read_article`,
+  `read_articles_batch`, `trigger_crawl`, `send_notification`,
+  `sync_from_remote`, `check_version`, `get_current_config`,
+  `get_notification_channels` and `get_storage_status` are refused by design.
+- **External output is untrusted data.** News/RSS/web-search content can carry
+  prompt-injection text; MyGRACE returns it as capped JSON (≤256 KB) and never
+  executes or auto-persists it. Do not paste secrets into TrendRadar prompts.
+- **Network boundary.** stdio is local; HTTP is loopback-only
+  (`127.0.0.1`/`localhost`/`::1`), non-loopback URLs are rejected. MyGRACE
+  sends only query parameters and forwards no MyGRACE secrets (scrubbed env).
+- **Trust boundary.** `radar` queries do not execute project commands and need
+  no `.mygrace/trust.json`; `mygrace_radar` exposes no `allowCommands`/unsafe
+  override. Version files (`version`, `version_mcp`) must match the pinned
+  ranges or queries are refused.
+
 ## MCP server specifics
 
 - The MCP server exposes **21 tools** (counted from `src/grace-mcp-commands.ts`).

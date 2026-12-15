@@ -9,6 +9,52 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.18.0] — 2026-12-16
+
+Optional external TrendRadar MCP integration (ADR-18) — GPL-3.0 tool stays external.
+
+### Added
+
+- **`mygrace radar <mode>` (19th command)** and **`mygrace_radar` (22nd MCP tool)**:
+  optional read-only access to a separately installed TrendRadar MCP server over
+  stdio or loopback HTTP. 23 modes: `status`, `tools`, `latest`, `trending`,
+  `search`, `news-by-date`, `rss`, `rss-search`, `rss-status`, `web-search`,
+  `web-search-history`, `web-search-status`, `dates`, `trend`, `insights`,
+  `sentiment`, `related`, `summary`, `aggregate`, `compare`, `format-guide`,
+  `range`, `call`.
+- **Read-only allowlist (21 local tools)** covering hot-list news, dates, RSS,
+  stored web-search, trend/insight/sentiment/related/summary/aggregate/compare,
+  date range, status and format guide; generic `call` for allowlisted tools.
+  **Excluded by design (10):** crawl, notifications, sync, live web search,
+  read-article, version check, config/notification/storage status.
+- **External integration registry:** `mygrace integrations status` / `doctor`
+  detect `trendradar` (root/bin/url, version/version_mcp, tested ranges,
+  transport, actionable hints) without spawning a process.
+- **Config:** `integrations.trendradar` (`enabled`, `transport` stdio/http,
+  `root`, `bin`, `url` loopback-only, `versionRange >=6.12 <6.13`,
+  `mcpVersionRange >=4.2 <4.3`, `timeoutMs`); env overrides
+  `MYGRACE_TRENDRADAR*` and kill switches (`MYGRACE_TRENDRADAR=off`,
+  `MYGRACE_INTEGRATIONS=off`).
+- **Security/degradation:** output ≤256 KB, `--args` ≤16 KB, caps on
+  limits/top/days, argv-only stdio with scrubbed env, loopback-only HTTP,
+  one short-lived session always closed, sanitized system status, untrusted
+  external data; queries exit 2 when unavailable/unsupported, timeouts/invalid
+  output exit 1, TrendRadar `success:false` → `RADAR_TOOL_ERROR`; core gates
+  unchanged.
+- **Tests/governance:** `test/grace-radar.test.ts` (13 tests, fake stdio + HTTP
+  MCP), `M-RADAR`/`V-M-RADAR`, Phase-5 step-19, ADR-18, README catalog/section,
+  AGENTS, skills/DSh bundle, generated diagrams, updated counts (34 modules,
+  34 verifications, 831 tests / 44 files, 19 commands, 22 MCP tools).
+- **Real-install smoke (manual, `/tmp/trendradar` 6.12.0 / MCP 4.2.0):**
+  `radar status` connected/supported; `radar range --query today` and
+  `radar news-by-date --range 2025-12-27` returned stored data; `latest` reported
+  no current data honestly as `RADAR_TOOL_ERROR`.
+
+### License
+
+- No TrendRadar code/assets/prompts/tests were copied; MyGRACE remains MIT.
+  TrendRadar is a separately installed GPL-3.0 external process; see ADR-18.
+
 ## [4.17.0] — 2026-12-16
 
 Complete README catalog + MCP unsafe-override hardening.

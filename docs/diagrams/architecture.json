@@ -3,7 +3,7 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "MyGRACE — MyGRACE",
-    "subtitle": "33 modules · 140 dependencies · 33 verifications",
+    "subtitle": "34 modules · 145 dependencies · 34 verifications",
     "output": "architecture.html",
     "quality_profile": "standard"
   },
@@ -414,6 +414,21 @@
       ]
     },
     {
+      "id": "M-RADAR",
+      "type": "external",
+      "label": "TrendRadar external integration",
+      "sublabel": "INTEGRATION · done",
+      "tag": "V-M-RADAR",
+      "pos": [
+        2160,
+        940
+      ],
+      "size": [
+        280,
+        72
+      ]
+    },
+    {
       "id": "M-SHARD",
       "type": "backend",
       "label": "Sharded indexes",
@@ -548,7 +563,8 @@
         "M-INTEGRATIONS",
         "M-LINT-PROVIDERS",
         "M-MCP",
-        "M-MCP-COMMANDS"
+        "M-MCP-COMMANDS",
+        "M-RADAR"
       ]
     },
     {
@@ -707,6 +723,11 @@
       "to": "M-CI"
     },
     {
+      "id": "M-RADAR-to-M-INTEGRATIONS",
+      "from": "M-RADAR",
+      "to": "M-INTEGRATIONS"
+    },
+    {
       "id": "M-SHARD-to-M-PATHS",
       "from": "M-SHARD",
       "to": "M-PATHS"
@@ -742,16 +763,16 @@
       "dot": "cyan",
       "title": "Graph",
       "items": [
-        "33 modules · 140 declared dependencies",
-        "32 primary edges drawn · 5 phases · 33 verifications"
+        "34 modules · 145 declared dependencies",
+        "33 primary edges drawn · 5 phases · 34 verifications"
       ]
     },
     {
       "dot": "emerald",
       "title": "Verification",
       "items": [
-        "33/33 modules reference a verification file",
-        "45 declared test files"
+        "34/34 modules reference a verification file",
+        "46 declared test files"
       ]
     },
     {

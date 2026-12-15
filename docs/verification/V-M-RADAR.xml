@@ -1,0 +1,27 @@
+<!-- Canonical verification entry. <module-checks> is read by mygrace verify/verify; commands are trust-gated (run `mygrace trust` after review). -->
+<V-M-RADAR MODULE="M-RADAR" PRIORITY="high" STATUS="done">
+  <test-files>
+    <file>test/grace-radar.test.ts</file>
+  </test-files>
+
+  <module-checks>
+    <check-1>bun test test/grace-radar.test.ts</check-1>
+  </module-checks>
+
+  <scenarios>
+    <scenario-1 kind="success">Allowlist/excluded sets are disjoint; curated modes map to allowlisted tools with caps; call refuses mutating/network/secret tools and invalid JSON args (exit 2).</scenario-1>
+    <scenario-2 kind="success">Detection resolves root/bin/url, reads version/version_mcp, validates both tested ranges, respects env overrides and both kill switches, and never spawns an unsupported version.</scenario-2>
+    <scenario-3 kind="success">Status probes a fake MCP server via stdio and returns sanitized system data (no project_root); queries return normalized source/tool/versions/transport/result.</scenario-3>
+    <scenario-4 kind="failure">Missing root, unsupported version and disabled integration refuse queries with exit 2; tool failure exits 1 with RADAR_TOOL_ERROR; invalid output/timeout are typed errors; forbidden tools are rejected before any session.</scenario-4>
+    <scenario-5 kind="success">Loopback Streamable HTTP MCP works against a fake server; non-loopback URLs are rejected as unavailable.</scenario-5>
+  </scenarios>
+
+  <required-log-markers>
+    <marker-1>No runtime log markers; behavior is asserted through CLI/API envelopes, typed errors and fake MCP fixtures.</marker-1>
+  </required-log-markers>
+
+  <notes>
+    <note-1>Covered by test/grace-radar.test.ts (13 tests): policy, detection, stdio sessions, failure modes and HTTP loopback; fake fixtures are never shipped.</note-1>
+    <note-2>Real-install smoke against TrendRadar 6.12.0 / MCP 4.2.0 is recorded in ADR-18; GPL-3.0 code never enters the repository.</note-2>
+  </notes>
+</V-M-RADAR>
