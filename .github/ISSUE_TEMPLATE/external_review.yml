@@ -1,0 +1,41 @@
+name: External security review
+description: Report a focused review of the MyGRACE trust model or bundles
+labels: ["security", "external-review"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not disclose a vulnerability in a public issue — follow `SECURITY.md`. Use this template for scope/summary reports where no exploitable detail is public.
+  - type: input
+    id: scope
+    attributes:
+      label: Scope
+      description: Release tag, files/areas reviewed (trust hashing, MCP, policy, installer, CI/release, Node bundles)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version / commit
+      placeholder: "v4.7.0 (commit ...)"
+    validations:
+      required: true
+  - type: textarea
+    id: method
+    attributes:
+      label: Method
+      description: How you reviewed (manual, tooling, tests run)
+    validations:
+      required: true
+  - type: textarea
+    id: findings
+    attributes:
+      label: Findings
+      description: Findings with file/line evidence, or "no issue in scope" with the areas checked
+    validations:
+      required: true
+  - type: textarea
+    id: limits
+    attributes:
+      label: Limits of the review
+      description: What you did not cover

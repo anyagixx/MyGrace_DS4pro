@@ -1,0 +1,52 @@
+name: External case study
+description: Report an external MyGRACE evaluation on a real repository
+labels: ["adoption", "case-study"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for evaluating MyGRACE. See `docs/adoption-kit.md` for the protocol and what counts as evidence. Do not include secrets or private source code.
+  - type: input
+    id: version
+    attributes:
+      label: MyGRACE version and runtime
+      placeholder: "v4.7.0, Bun 1.4.5 / Node 26 on Ubuntu 24.04"
+    validations:
+      required: true
+  - type: input
+    id: repo
+    attributes:
+      label: Repository description
+      description: Size, primary language, public link or anonymised description
+    validations:
+      required: true
+  - type: textarea
+    id: draft
+    attributes:
+      label: Draft summary
+      description: Modules, matched tests, modules needing tests, files merged, any skipped source
+    validations:
+      required: true
+  - type: textarea
+    id: timings
+    attributes:
+      label: Timings and results
+      description: Install → first lint-clean draft → first ci result; raw pass/fail and warnings
+    validations:
+      required: true
+  - type: textarea
+    id: feedback
+    attributes:
+      label: What worked, what was wrong, top two fixes
+    validations:
+      required: true
+  - type: dropdown
+    id: attribution
+    attributes:
+      label: Attribution
+      options:
+        - Named with repository link
+        - Anonymised report
+        - Private (not published)
+    validations:
+      required: true

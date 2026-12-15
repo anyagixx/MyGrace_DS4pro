@@ -9,6 +9,42 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.7.0] — 2026-12-15
+
+Maturity, external-validation kit and bus-factor policy for Wave 16.
+
+### Added
+
+- **`docs/MATURITY.md`** — canonical Core / Optional / Experimental tiers with
+  change policy, Node-runtime requirements and the standalone-binary decision
+  (deferred: ~50 MB gzip CLI-only / ~100 MB with MCP per platform).
+- **`mygrace setup doctor`** now reports:
+  - **Node-bundle readiness** (`node bundles: present/absent`) and treats Node
+    22.6+ with `dist/` as a valid runtime for the dev-tools row (Bun no longer
+    strictly required when bundles exist);
+  - an **optional / experimental surface** row: capsules state, lint-provider
+    and guidance-pack counts, Modern Web Guidance setting, status-panel state.
+- **`docs/adoption-kit.md`** — external evaluation protocol, measurements to
+  record, report template, what counts as evidence, known limitations.
+- **Issue templates** for `External case study` and `External security review`.
+- **`MAINTAINERS.md`** (single-maintainer bus factor, review/merge policy,
+  cadence, how to become a reviewer/co-maintainer) and **`SUPPORT.md`**
+  (supported versions, best-effort support, security routing, distribution).
+- README "Maturity and support" section pointing at the tiers, doctor, support
+  and adoption protocol.
+
+### Changed
+
+- Suite: **801 tests / 42 files**; new doctor coverage asserts Node-bundle
+  detail, experimental row defaults and JSON compatibility.
+- `docs/adoption.md`, `M-DOCTOR`/`V-M-DOCTOR`, architecture, ROADMAP updated;
+  external adoption status remains honestly **0 external users**.
+
+### Compatibility
+
+- Additive: no CLI flags, trust semantics, MCP tools or file formats changed;
+  doctor adds one row and richer `devTools` detail.
+
 ## [4.6.0] — 2026-12-15
 
 Python onboarding: `setup init --from-code` now understands a Python repository

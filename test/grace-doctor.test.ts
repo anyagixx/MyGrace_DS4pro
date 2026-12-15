@@ -157,12 +157,28 @@ describe("buildDoctorReport", () => {
     }
   });
 
+  test("reports node-bundle readiness and the optional/experimental surface", () => {
+    const root = makeTempProject([`<M-AUTH NAME="A" TYPE="CORE_LOGIC" STATUS="done" />`], {});
+    try {
+      withFakeDshHome(() => {
+        const report = buildDoctorReport(root);
+        expect(report.devTools.detail).toContain("node bundles:");
+        expect(report.experimental.name).toContain("experimental");
+        expect(report.experimental.ok).toBe(true);
+        expect(report.experimental.detail).toContain("capsules: disabled (experimental)");
+        expect(report.experimental.detail).toContain("status panel:");
+      });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   test("all checks are well-formed; errors/warnings are numbers", () => {
     const root = makeTempProject([`<M-AUTH NAME="A" TYPE="CORE_LOGIC" STATUS="done" />`], {});
     try {
       withFakeDshHome(() => {
         const report = buildDoctorReport(root);
-        for (const key of ["config", "dsh", "rtk", "caveman", "skills", "mcp", "panel", "devTools"] as const) {
+        for (const key of ["config", "dsh", "rtk", "caveman", "skills", "mcp", "panel", "experimental", "devTools"] as const) {
           expect(typeof report[key].name).toBe("string");
           expect(typeof report[key].detail).toBe("string");
           expect(typeof report[key].ok).toBe("boolean");

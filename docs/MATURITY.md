@@ -1,0 +1,66 @@
+# Feature maturity and support tiers
+
+MyGRACE is a young project. This page states plainly which surfaces are core,
+which are optional, and which are experimental, so users can decide what to
+depend on. It is the canonical tier list; `mygrace doctor` prints a summary row.
+
+Last reviewed: **v4.7.0** (2026-12-15).
+
+## Tiers
+
+| Tier | Meaning | Change policy |
+|---|---|---|
+| **Core** | The enforced methodology: project map, lint/CI gate, trust-gated verification, traceability and onboarding. Covered by the self-governed test suite and release gates. | SemVer: breaking changes require a major release and a migration note (see `docs/migrations/`). |
+| **Optional** | Supported features that are off by default or opt-in per project. They follow the same quality gates but may be limited by the environment (e.g. Node instead of Bun, a private panel package, external tools). | Additive/minor changes; documented limits are part of the contract. |
+| **Experimental** | Available for evaluation, disabled by default where possible, and may change or be removed without a major release. Do not build critical workflows on them without pinning a version and reviewing updates. | No compatibility promise; changes are listed in `CHANGELOG.md`. |
+
+## Core
+
+- `mygrace lint`, `mygrace ci`, `mygrace next`, `mygrace status`
+- `mygrace trust`, `mygrace verify`, `mygrace trace`, `mygrace impact`
+- `mygrace module|phase|verification` scaffolding and status transitions
+- `mygrace setup init` (including `--from-code` draft onboarding)
+- `mygrace setup install` (Bun/TS default) and `mygrace setup doctor`
+- `mygrace context packet|focus|cost`, `mygrace inspect ...`, `mygrace projects`
+- `mygrace diagram` JSON/Mermaid IR and `--check`
+- The MCP server's 21 read/verify tools, including the read-only trust check and
+  the CLI-only unsafe-command override (see `SECURITY.md`)
+
+## Optional (opt-in, supported)
+
+| Surface | How it is enabled | Limits |
+|---|---|---|
+| **Node 22.6+ runtime** (`dist/grace.mjs`, `dist/grace-mcp.mjs`) | Release tarball includes `dist/`; source checkouts run `bun run build:node`; `setup install --node` writes the Node MCP row | Tested in CI on Node 26; package `bin` still runs the TS source under Bun. MCP over `dist/grace-mcp.mjs` launches `dist/grace.mjs` through `process.execPath`. |
+| **`setup init --from-code`** | Explicit flag | Draft only; docs-only; never edits source/tests; requires review and `trust` before checks run. Python auto-detection is conservative; Go/Rust runners take packages, not files, so review commands manually. |
+| **LIVE status panel** | `setup install --panel` (+ private `mygrace-status-panel` package) | Requires a package manager; browser card is opt-in; failures render a "not connected" line rather than breaking the GUI. |
+| **External integrations** (Octocode, Archify, Modern Web Guidance) | `integrations` in `mygrace.config.json`; advisory detection | Missing tools are non-fatal unless marked required; tested version ranges are reported honestly. |
+| **Lint providers** | `lintProviders` in config + trusted commands | Runs only when project commands are trusted; audited; warnings by default. |
+| **Guidance packs** | `guidancePacks` in config | Retrieved text is untrusted reference; never executed or persisted automatically. |
+| **Monorepo helpers** | `mygrace projects`, `inspect module shard` | Shards are dry-run first; `--apply` writes shard files + backup. |
+
+## Experimental
+
+| Surface | Default | Notes |
+|---|---|---|
+| **Capsules** (`mygrace capsule list/validate/qualify/run/continue`) | Disabled unless `integrations.capsules.enabled: true` | Allowlisted read-only routines; qualification is hash-pinned; no external capsule registry. |
+| **Compiled standalone binaries** | Not shipped | Evaluated (`bun build --compile`): ~50 MB gzip for the CLI alone and ~100 MB paired with MCP per platform. Deferred as release bloat; use the Node bundles for a no-Bun runtime. |
+
+## What "experimental" does not mean
+
+Experimental code is not untested: it passes the same lint, CI and release gates
+when enabled. It means the **contract may change** and it is not recommended as
+the only path for a production workflow.
+
+## Support
+
+See `SUPPORT.md`. In short: best-effort community support through GitHub
+issues, no SLA, 4.x receives fixes; security reports follow `SECURITY.md`. The
+project currently has a single maintainer; see `MAINTAINERS.md` for the bus
+factor policy and how to become a reviewer.
+
+## External validation status
+
+As of v4.7.0 there is **no external production user or independent audit**.
+Internal measurements and reproducible gates are not market validation; see
+`docs/adoption-kit.md` for the protocol and what would count as external
+evidence.

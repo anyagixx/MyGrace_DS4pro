@@ -24,7 +24,7 @@ self-owned benchmarks.
 4. Record results and limitations in an issue using the "Adoption report"
    template.
 
-## Current evidence (v4.6.0)
+## Current evidence (v4.7.0)
 
 - CLI on real OSS: 105–237 ms / 65–83 MB (express, requests); see
   `analysis/external-benchmark.md`.
@@ -34,7 +34,9 @@ self-owned benchmarks.
   `analysis/web-quality-benchmark.md`.
 - No external production user has adopted MyGRACE yet. Until one does, claims are
   limited to measured benchmarks and reproducible gates — do not present them as
-  market validation.
+  market validation. The protocol and report templates are in
+  [`docs/adoption-kit.md`](adoption-kit.md); contributions are welcome via the
+  External case study / External security review issue templates.
 - v4.1.0–v4.6.0 adds `setup init --from-code` onboarding; it drafts a lint-clean map
   (modules by directory, tests by stem, `Phase-1`; `--max-modules` merges
   adjacent directories rather than dropping source groups; Python projects

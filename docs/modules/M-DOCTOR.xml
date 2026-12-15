@@ -8,7 +8,7 @@
   <annotations>
     <fn-buildDoctorReport PURPOSE="Read-only report construction that never throws for unreadable inputs." />
     <fn-doctorFindings PURPOSE="Map check rows to ADR-3 findings (exit-code source of truth)." />
-    <fn-printDoctorReport PURPOSE="Human text rendering." />
+    <fn-printDoctorReport PURPOSE="Human text rendering, including optional/experimental surface and Node-bundle readiness." />
     <export-doctorCommand PURPOSE="mygrace setup doctor [--format json]." />
     <type-DoctorReport PURPOSE="Typed check rows plus error/warning totals and effective config." />
   </annotations>
@@ -34,5 +34,6 @@
     <note-1>Probes are read-only (execFileSync for versions, readFileSync for config files).</note-1>
     <note-2>Project findings are derived from the same lint engine the gate uses, so doctor cannot disagree with lint.</note-2>
     <note-3>Exit code matches findings in both text and JSON modes.</note-3>
+    <note-4>v4.7.0: dev tools accepts Node 22.6+ when dist/ bundles are present; the report includes an optional/experimental surface row (capsules, lint providers, guidance packs, MWG, panel) with a link to docs/MATURITY.md.</note-4>
   </notes>
 </M-DOCTOR>

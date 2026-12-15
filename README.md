@@ -13,7 +13,7 @@ It is a CLI (`mygrace`, 18 commands) plus an agent methodology (15 skills) and
 an MCP server (21 tools). It does not generate code, call a model, or send telemetry — it
 enforces traceability and context discipline for the agent you already use.
 
-Current version: `4.6.0` (trust hardening + docs truth; see [`docs/migrations/v4.0.md`](docs/migrations/v4.0.md))
+Current version: `4.7.0` (trust hardening + docs truth; see [`docs/migrations/v4.0.md`](docs/migrations/v4.0.md))
 
 > Distribution is **GitHub Releases + source**: there is no npm publication
 > (decision 2026-11-25). `@osovv` is a third-party scope (the project's starting
@@ -103,6 +103,19 @@ Defense in depth beyond trust:
 
 The full threat model and the agent guidance for untrusted repositories are in
 [`SECURITY.md`](SECURITY.md).
+
+## Maturity and support
+
+| Tier | Surfaces |
+|---|---|
+| **Core** | `lint`, `ci`, `next`, `status`, `trust`, `verify`, `trace`, `impact`, module/phase/verification scaffolding, onboarding (`setup init`), `setup install` (Bun default), `doctor`, MCP read/verify tools |
+| **Optional** | Node 22.6+ bundles + `setup install --node`, `setup init --from-code`, LIVE status panel, external integrations (Octocode/Archify/MWG), lint providers, guidance packs, monorepo shards |
+| **Experimental** | Capsules (disabled by default), compiled standalone binaries (deferred) |
+
+`mygrace setup doctor` prints the active optional/experimental surface. Change policy
+and limits: [`docs/MATURITY.md`](docs/MATURITY.md). Support is best-effort with
+no SLA: [`SUPPORT.md`](SUPPORT.md), [`MAINTAINERS.md`](MAINTAINERS.md); external
+validation protocol: [`docs/adoption-kit.md`](docs/adoption-kit.md).
 
 ## Install
 
@@ -622,7 +635,7 @@ index entry.
 
 ```bash
 bun run typecheck               # tsc --noEmit (strict)
-bun test                        # unit/integration tests (800 tests / 42 files); use test:scoped for test/ only
+bun test                        # unit/integration tests (801 tests / 42 files); use test:scoped for test/ only
 bun run test:demo               # demo-store integration tests
 bun run lint:demo               # lint the checked-in demo (must be 0/0)
 bun run validate:marketplace    # packaging/skills/version truth gate

@@ -86,6 +86,8 @@ export interface DoctorReport {
   skills: DoctorCheck;
   mcp: DoctorCheck;
   panel: DoctorCheck;
+  /** Optional/experimental surface summary (capsules, guidance, lint providers, MWG). */
+  experimental: DoctorCheck;
   devTools: DoctorCheck;
   errors: number;
   warnings: number;
@@ -274,16 +276,39 @@ export function buildDoctorReport(startDir: string): DoctorReport {
   } catch {
     // unreadable node_modules is not a doctor failure: report 0
   }
+  const nodeBundlesPresent =
+    existsSync(join(resolve(import.meta.dirname, ".."), "dist", "grace.mjs")) &&
+    existsSync(join(resolve(import.meta.dirname, ".."), "dist", "grace-mcp.mjs"));
+  const runtimeReady = bun.found || (node.found && nodeBundlesPresent);
   const devTools: DoctorCheck = {
     name: "dev tools",
-    ok: bun.found && node.found,
+    ok: runtimeReady,
     detail: [
       bun.found ? `bun ${bun.version}` : "bun missing",
       node.found ? `node ${node.version}` : "node missing",
       pnpm.found ? `pnpm ${pnpm.version}` : "pnpm missing",
+      `node bundles: ${nodeBundlesPresent ? "present (CLI + MCP)" : "not built (optional)"}`,
       `node_modules: ${nodeModules}`,
     ].join(" · "),
+    ...(runtimeReady
+      ? {}
+      : { hint: "Install Bun ≥1.3.8, or use Node 22.6+ with `bun run build:node` (release tarballs ship dist/)." }),
     warning: !pnpm.found,
+  };
+
+  const capsulesEnabled = integrationsConfig.integrations.capsules.enabled === true;
+  const mwgEnabled = integrationsConfig.integrations.modernWebGuidance.enabled;
+  const experimental: DoctorCheck = {
+    name: "experimental / optional surface",
+    ok: true,
+    detail: [
+      `capsules: ${capsulesEnabled ? "enabled (experimental)" : "disabled (experimental)"}`,
+      `lint providers: ${integrationsConfig.lintProviders.length}`,
+      `guidance packs: ${integrationsConfig.guidancePacks.length}`,
+      `modern-web-guidance: ${String(mwgEnabled)}`,
+      `status panel: ${panelOk ? "installed (optional)" : "not installed (optional)"}`,
+    ].join(" · "),
+    hint: "See docs/MATURITY.md for support tiers and change expectations.",
   };
 
   const dshCheck: DoctorCheck = {
@@ -324,6 +349,7 @@ export function buildDoctorReport(startDir: string): DoctorReport {
     skills,
     mcp,
     panel,
+    experimental,
     devTools,
     errors: errorCount,
     warnings: warningCount,
@@ -441,6 +467,9 @@ export function printDoctorReport(report: DoctorReport): void {
   console.log("");
   console.log("Integrations (optional)");
   console.log(fmtCheck(report.integrations));
+  console.log("");
+  console.log("Optional / experimental surface");
+  console.log(fmtCheck(report.experimental));
   console.log("");
   console.log("Dev tools");
   console.log(fmtCheck(report.devTools));
