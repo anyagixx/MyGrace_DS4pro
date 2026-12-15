@@ -13,7 +13,7 @@ It is a CLI (`mygrace`, 18 commands) plus an agent methodology (15 skills) and
 an MCP server (21 tools). It does not generate code, call a model, or send telemetry — it
 enforces traceability and context discipline for the agent you already use.
 
-Current version: `4.13.0` (trust hardening + docs truth; see [`docs/migrations/v4.0.md`](docs/migrations/v4.0.md))
+Current version: `4.14.0` (trust hardening + docs truth; see [`docs/migrations/v4.0.md`](docs/migrations/v4.0.md))
 
 > Distribution is **GitHub Releases + source**: there is no npm publication
 > (decision 2026-11-25). `@osovv` is a third-party scope (the project's starting
@@ -657,11 +657,11 @@ index entry.
 
 ```bash
 bun run typecheck               # tsc --noEmit (strict)
-bun test                        # unit/integration tests (816 tests / 42 files); use test:scoped for test/ only
+bun test                        # unit/integration tests (818 tests / 43 files); use test:scoped for test/ only
 bun run test:demo               # demo-store integration tests
 bun run lint:demo               # lint the checked-in demo (must be 0/0)
 bun run validate:marketplace    # packaging/skills/version truth gate
-bun run validate:docs           # documented commands/flags/MCP names/counts vs code
+bun run validate:skills && bun run validate:docs           # documented commands/flags/MCP names/counts vs code
 bun run pack:smoke              # pack + install the tarball in a temp dir, run the packaged CLI
 bun run publish:dry             # release-artifact gate: pack, import completeness, offline install, CLI smoke
 bun run release:check           # release:check == ci (what a tag must pass before publish)

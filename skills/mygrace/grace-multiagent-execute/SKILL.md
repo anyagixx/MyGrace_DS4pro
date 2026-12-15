@@ -6,6 +6,15 @@ whenToUse: "Multiple pending modules have disjoint write scopes and their depend
 
 # Parallel execution with subagents
 
+## Safety rules (Wave 20)
+
+- **One writer per file/module:** assign disjoint write scopes in the shared task before starting; never edit another agent's files or the controller-owned indexes (`docs/graph-index.xml`, `plan-index.xml`, `verification-index.xml`) without reassignment.
+- **Controller owns truth:** the lead integrates diffs, updates indexes/contracts, runs `mygrace lint --strict`, `mygrace ci`, trust and verification after merging; worker reports are claims until reproduced on the merged tree.
+- **No concurrent global writes:** no parallel `trust`, `setup install/hooks/guard/ci`, freeze/refreeze or index edits; serialize them on the lead.
+- **Stop/steer explicitly:** if scope overlaps or blockers appear, stop affected workers, record the decision, and re-partition before continuing. Never force-push or rewrite shared history.
+- **Hygiene:** workers never commit `.mygrace/`, `dist/` or untracked scratch files; no secrets in prompts/logs; keep evidence local unless explicitly requested.
+- **Review after integration:** the lead reviews the combined diff and runs the relevant checks; do not mark complete from worker summaries alone.
+
 ## Core principle
 
 Parallelize **module implementation**, not architectural truth:

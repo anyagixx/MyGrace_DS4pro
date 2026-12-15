@@ -6,7 +6,7 @@ Decisions and their rationale live in [`ROADMAP.md`](../ROADMAP.md) §4 (ADR-1 �
 ADR-8); the change workflow lives in [`CONTRIBUTING.md`](../CONTRIBUTING.md); the
 trust boundary lives in [`SECURITY.md`](../SECURITY.md).
 
-> **Snapshot:** **v4.13.0** source tree after the trust-hardening pass: strict XML
+> **Snapshot:** **v4.14.0** source tree after the trust-hardening pass: strict XML
 > layer, typed errors/exit codes, safe ids/paths, project config (including
 > `trace`), lint teeth with incremental `--changed`, trust-gated argv execution
 > with command-level hashes, hardened read-only MCP trust surface, atomic
@@ -16,7 +16,7 @@ trust boundary lives in [`SECURITY.md`](../SECURITY.md).
 > hardening (no write-capable trust or unsafe override over MCP).
 > **The repository governs itself:** `mygrace ci --path .` passes on `docs/`
 > (33 modules, 5 phases with 4 done and 1 wip, 33 verifications, 45 declared test
-> files, lint 0/0) and the suite is **816 tests across 42 files**. The opt-in DSH
+> files, lint 0/0) and the suite is **818 tests across 43 files**. The opt-in DSH
 > status panel is LIVE (not exercised in a live GUI session in CI), and
 > distribution is tag-driven GitHub Releases (no npm). The CLI exposes **18
 > top-level commands**; the MCP server exposes **21 tools**. The enforcement
@@ -362,7 +362,8 @@ The tool's credibility depends on this table being true.
 | The LIVE panel reads real data | The host route shells out to `mygrace status --format json` (never parses `docs/` itself), has a 5 s timeout, sets `cache-control: no-store`, and degrades to `{ok:false,error}`/“not connected” instead of throwing | `packages/mygrace-status-panel/lib/index.js`, `status-payload.js`, `client.js`; `test/grace-panel.test.ts` | **enforced** (route/payload/install tests against the real DSH loader; live GUI session is a documented gap) |
 | One-command gate agrees with the individual checks | `mygrace ci` runs the same strict-lint/status/coverage logic (and the same trust-gated test runner) and must return the same verdict as the individual commands | `grace-ci.ts` (`runCiGate`, `collectCoverage`), composed from `grace-lint.ts`, `grace-status.ts`, `grace-test.ts`/`grace-verify.ts` | **enforced** (unit-tested gate + self-check on this repo: `mygrace ci --path .` PASS) |
 | The packaged CLI works | Every runtime file is in the tarball and the packaged CLI starts | `scripts/pack-smoke.ts` via `bun run pack:smoke` (`ci`, `release:check`) | **enforced** |
-| Documented surface matches the code | Counts, commands, flags and MCP names checked against source in CI | `scripts/validate-docs.ts`, `scripts/validate-marketplace.ts`, `.github/workflows/ci.yml` | **enforced** by CI — both validators pass; counted claims come from source (18 commands, 21 MCP tools, 15 skills) |
+| Documented surface matches the code | Counts, commands, flags and MCP names checked against source in CI | `scripts/validate-skills.ts` | Skill truth check: frontmatter, catalog counts/names, CLI refs, generated bundle | `scripts/lib/docs-scan.ts`, `src/grace.ts` |
+| `scripts/validate-docs.ts`, `scripts/validate-marketplace.ts`, `.github/workflows/ci.yml` | **enforced** by CI — both validators pass; counted claims come from source (18 commands, 21 MCP tools, 15 skills) |
 
 ## 7. Where to change things
 

@@ -6,6 +6,10 @@ whenToUse: "Before merging a wave, after a refactor, at a phase boundary, or whe
 
 # Integrity review
 
+## Review rules (Wave 20)
+
+Follow [`docs/review-rules.md`](../../docs/review-rules.md) for the full checklist: scope/diff, contract↔code, verification quality, evidence/freeze/decisions/reviews honesty, trust/guard/CI, multi-agent safety, and pass/fail/partial verdicts. Never convert an unverified claim or missing second model family into a pass.
+
 ## First pass — automated (do this first)
 
 Run `mygrace ci --format json --path <root>` first — the umbrella gate that runs

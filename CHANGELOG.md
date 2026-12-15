@@ -9,6 +9,33 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.14.0] — 2026-12-15
+
+Wave 20: skills truth check + review and multi-agent safety rules.
+
+### Added
+
+- **`bun run validate:skills`** (`scripts/validate-skills.ts`): validates every
+  `skills/mygrace/*/SKILL.md` (frontmatter name/description/whenToUse, body
+  heading), AGENTS.md/README.md catalog counts and names, live CLI command/flag
+  references (via `scripts/lib/docs-scan.ts`), and generated DSH bundle skill
+  set/files. Wired into `ci`/`release:check` and the CI truth-checks job.
+- **`docs/review-rules.md`**: review checklist (scope/diff, contract↔code,
+  verification quality, evidence/freeze/decisions/reviews honesty, trust/guard/CI,
+  multi-agent safety, pass/fail/partial verdicts); referenced from
+  `grace-reviewer`.
+- **Multi-agent safety rules** in `grace-multiagent-execute`: disjoint write
+  scopes, controller-owned indexes, serialized global writes, explicit
+  stop/steer, hygiene, post-integration review.
+- Tests: repo skills valid (15, generated bundle match) + fixture catches
+  frontmatter/catalog/unknown command/unknown flag; suite **818 tests /
+  43 files**.
+
+### Notes
+
+- `validate:skills` and review rules are process checks, not runtime enforcement.
+- Optional visual work and the Wave 18 manual booted-session pilot remain.
+
 ## [4.13.0] — 2026-12-15
 
 Wave 19: cross-review ledger and second-family honesty.

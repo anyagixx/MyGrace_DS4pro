@@ -114,6 +114,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run validate:marketplace
       - run: bun run validate:docs
+      - run: bun run validate:skills
       - name: Negative tests for the marketplace validator (sabotage)
         run: bun run scripts/validate-marketplace.ts --self-test
 
