@@ -37,5 +37,6 @@
     <note-2>The launcher works from a plain checkout without a global mygrace binary or PATH entry.</note-2>
     <note-3>Failure details are returned with isError instead of a stack trace.</note-3>
     <note-4>v4.0: trust is read-only over MCP and unsafe-command overrides are CLI-only; the server never authorizes commands on a model's behalf.</note-4>
+    <note-5>v4.4.0: dist/grace-mcp.mjs runs under Node 22.6+ and launches dist/grace.mjs through process.execPath; the release tarball includes both bundles.</note-5>
   </notes>
 </M-MCP>

@@ -6,7 +6,7 @@ Decisions and their rationale live in [`ROADMAP.md`](../ROADMAP.md) §4 (ADR-1 �
 ADR-8); the change workflow lives in [`CONTRIBUTING.md`](../CONTRIBUTING.md); the
 trust boundary lives in [`SECURITY.md`](../SECURITY.md).
 
-> **Snapshot:** **v4.3.0** source tree after the trust-hardening pass: strict XML
+> **Snapshot:** **v4.4.0** source tree after the trust-hardening pass: strict XML
 > layer, typed errors/exit codes, safe ids/paths, project config (including
 > `trace`), lint teeth with incremental `--changed`, trust-gated argv execution
 > with command-level hashes, hardened read-only MCP trust surface, atomic
@@ -22,6 +22,12 @@ trust boundary lives in [`SECURITY.md`](../SECURITY.md).
 > top-level commands**; the MCP server exposes **21 tools**. The enforcement
 > table in §6 states the current truth for every invariant — update it whenever a
 > wave lands.
+
+Runtime: Bun ≥1.3.8 is the primary CLI runtime. CI and the release pipeline
+also build `dist/grace.mjs` (CLI) and `dist/grace-mcp.mjs` (MCP) with
+`bun build --target=node`; `node:check` smokes both under Node 26, and the
+release tarball includes `dist/`. The Node MCP bundle launches `dist/grace.mjs`
+through `process.execPath`, so no Bun/PATH is needed at runtime.
 
 ## 1. Layering
 

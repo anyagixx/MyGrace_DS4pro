@@ -17,6 +17,10 @@ calls pass `--path <workspace>`. The server remembers the last valid project, so
 an omitted root falls back to it (then `MYGRACE_PROJECT_ROOT`, then server cwd),
 but explicit paths are required for correctness across multiple projects.
 
+## Runtime
+
+Bun ≥1.3.8 is primary. Node.js 22.6+ can run the bundled `dist/grace.mjs` (CLI) and `dist/grace-mcp.mjs` (MCP); the release tarball includes both. `bun run node:check` builds and smokes them. `bin` still points at the Bun/TS source.
+
 ## Contract
 
 - Exit codes: `0` ok · `1` findings/failed tests/drift · `2` usage/config/trust

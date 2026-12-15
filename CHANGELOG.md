@@ -9,6 +9,40 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.4.0] — 2026-12-15
+
+Node.js runtime support without changing the Bun-first source install.
+
+### Added
+
+- **Node-compatible single-file bundles:** `bun run build:node` produces
+  `dist/grace.mjs` (CLI) and `dist/grace-mcp.mjs` (MCP server) with
+  `bun build --target=node --minify`; both start with a `node` shebang.
+- **Node smoke gate:** `bun run node:check` builds and runs the CLI (`--version`,
+  `status --format json`) and a real MCP `mygrace_status` call over stdio with
+  Node 26 — no Bun at runtime. The MCP bundle auto-discovers
+  `dist/grace.mjs` and launches it through `process.execPath` (no PATH,
+  `MYGRACE_BIN`, or Bun needed).
+- **CI job `node-bundle`** runs the Node smoke on every push/PR; the release
+  workflow pins Node 26 and runs `node:check` as part of `release:check`.
+- **Release tarball includes `dist/`** (`files`), so Node-only users can run
+  `node dist/grace.mjs` / `node dist/grace-mcp.mjs` from the same artifact.
+- README/quickstart/`mygrace-cli` skill/architecture/M-CLI/M-MCP document the
+  Node path and the DSH MCP row (`command: node`, `args: [dist/grace-mcp.mjs]`).
+
+### Changed
+
+- `ci` runs `node:check` before `pack:smoke`; `publish:dry` builds the Node
+  bundles first.
+- Suite remains **798 tests / 42 files**; Node behavior is covered by the
+  runtime smoke script and CI job. Bun ≥1.3.8 remains the primary runtime and
+  the package `bin` entry.
+
+### Compatibility
+
+- Additive: existing Bun/source/Tarball installs and MCP rows are unchanged.
+  Node users opt into `dist/`; no trust/CLI semantics changed.
+
 ## [4.3.0] — 2026-12-15
 
 Large-repository onboarding hardening for `--from-code`.

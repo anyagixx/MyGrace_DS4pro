@@ -1,6 +1,6 @@
 {
   "name": "mygrace-cli",
-  "version": "4.3.0",
+  "version": "4.4.0",
   "description": "MyGRACE — index-first engineering harness for AI coding agents: enforced contracts, lazy-loading knowledge graph, verification traceability, MCP/skills integration.",
   "license": "MIT",
   "homepage": "https://github.com/anyagixx/MyGrace_DS4pro#readme",
@@ -41,7 +41,8 @@
     "SECURITY.md",
     "CHANGELOG.md",
     "LICENSE",
-    "THIRD_PARTY_NOTICES.md"
+    "THIRD_PARTY_NOTICES.md",
+    "dist"
   ],
   "type": "module",
   "packageManager": "bun@1.3.8",
@@ -62,20 +63,24 @@
     "audit:prod": "bun audit --production --audit-level=high",
     "coverage:check": "bun run scripts/check-coverage.ts",
     "validate:marketplace": "bun run ./scripts/validate-marketplace.ts",
-    "ci": "bun run typecheck && bun run audit:prod && bun run coverage:check && bun run test:all && bun run lint:demo && bun run check && bun run check:generated && bun run diagram:check && bun run capsule:validate && bun run validate:marketplace && bun run validate:docs && bun run pack:smoke",
+    "ci": "bun run typecheck && bun run audit:prod && bun run coverage:check && bun run test:all && bun run lint:demo && bun run check && bun run check:generated && bun run diagram:check && bun run capsule:validate && bun run validate:marketplace && bun run validate:docs && bun run node:check && bun run pack:smoke",
     "release:check": "bun run ci",
     "validate:docs": "bun run ./scripts/validate-docs.ts --all",
     "test:demo": "cd examples/demo-store && bun test",
     "test:all": "bun test && bun run test:demo",
     "lint:self": "bun run ./src/grace.ts lint --path . --strict",
     "check": "bun run ./src/grace.ts ci --path .",
-    "publish:dry": "bun run ./scripts/publish-dry-run.ts",
+    "publish:dry": "bun run build:node && bun run scripts/publish-dry-run.ts",
     "release:full": "bun run release:check && bun run publish:dry",
     "test:integrations": "bun run ./scripts/integration-octocode-smoke.ts",
     "diagram": "bun run ./src/grace.ts diagram",
     "diagram:check": "bun run ./src/grace.ts diagram --check",
     "test:integrations:archify": "bun run ./scripts/integration-archify-smoke.ts",
-    "capsule:validate": "bun run ./src/grace.ts capsule validate"
+    "capsule:validate": "bun run ./src/grace.ts capsule validate",
+    "build:node": "bun run scripts/build-node.ts",
+    "node:smoke": "bun run scripts/node-smoke.ts",
+    "node:check": "bun run build:node && bun run node:smoke",
+    "test:node": "bun run node:check"
   },
   "bin": {
     "mygrace": "src/grace.ts"

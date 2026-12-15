@@ -13,7 +13,7 @@ It is a CLI (`mygrace`, 18 commands) plus an agent methodology (15 skills) and
 an MCP server (21 tools). It does not generate code, call a model, or send telemetry — it
 enforces traceability and context discipline for the agent you already use.
 
-Current version: `4.3.0` (trust hardening + docs truth; see [`docs/migrations/v4.0.md`](docs/migrations/v4.0.md))
+Current version: `4.4.0` (trust hardening + docs truth; see [`docs/migrations/v4.0.md`](docs/migrations/v4.0.md))
 
 > Distribution is **GitHub Releases + source**: there is no npm publication
 > (decision 2026-11-25). `@osovv` is a third-party scope (the project's starting
@@ -106,8 +106,12 @@ The full threat model and the agent guidance for untrusted repositories are in
 
 ## Install
 
-Requirements: **Bun ≥ 1.3.8** (`engines.bun`). Node.js support is a roadmap
-target (Node ≥ 22.6 native type stripping) and is not declared in `engines` yet.
+Requirements: **Bun ≥ 1.3.8** is the primary runtime (`engines.bun`). Node.js
+**22.6+** is supported through the optional single-file bundles generated in
+`dist/` (`grace.mjs`, `grace-mcp.mjs`); the package `bin` entry still runs the
+TypeScript source with Bun. Build/smoke them with `bun run node:check`; run
+`node dist/grace.mjs --version` or `node dist/grace-mcp.mjs` for MCP. The
+release tarball includes the Node bundles.
 
 From a source checkout:
 
@@ -148,6 +152,17 @@ state in `$DSH_HOME/mygrace/state.json`, and generates an MCP row with absolute
 command/args plus `env.MYGRACE_BIN`, so MCP calls work even with `PATH=""`. A
 failed step exits non-zero — no silent success. Restart the harness (or open a
 new session) so the MCP row loads; skills are picked up from the skills root.
+
+For a Node-only deployment, point the MCP row at the bundled server instead of
+`bun run src/grace-mcp.ts`:
+
+```yaml
+command: node
+args: ["/path/to/package/dist/grace-mcp.mjs"]
+```
+
+The bundled server launches `dist/grace.mjs` through `process.execPath`; no Bun
+or PATH entry is required.
 
 The `--panel` component is a **LIVE status card**, not a placeholder. The host
 plugin registers `GET /api/mygrace.status` (disposed with the plugin, `cache-control:

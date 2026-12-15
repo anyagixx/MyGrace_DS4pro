@@ -117,6 +117,21 @@ jobs:
       - name: Negative tests for the marketplace validator (sabotage)
         run: bun run scripts/validate-marketplace.ts --self-test
 
+  node-bundle:
+    name: node bundle (CLI + MCP)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+      - run: bun install --frozen-lockfile
+      - name: Build Node bundles and smoke CLI + MCP under node
+        run: bun run node:check
+
   release:
     name: packaged CLI and generated assets
     runs-on: ubuntu-latest
@@ -125,7 +140,12 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: "1.4.5"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
       - run: bun install --frozen-lockfile
+      - name: Build Node bundles for the release tarball
+        run: bun run build:node
       - name: pack-smoke (pack tarball, install, init-dsh, lint, install-dsh --dry-run)
         run: bun run pack:smoke
       - name: generated demo is in sync

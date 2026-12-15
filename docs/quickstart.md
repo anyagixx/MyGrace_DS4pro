@@ -5,6 +5,8 @@ line-capped XML indexes, one contract per module and verification files that
 connect intent → modules → tests. It is not another model; it is the **contract
 layer** around the agent you already use.
 
+> Node.js 22.6+ alternative: release tarballs include `dist/grace.mjs` and `dist/grace-mcp.mjs`; run `node dist/grace.mjs --version` (no Bun required at runtime). Build them locally with `bun run node:check`.
+
 ## The two commands that matter
 
 ```bash
