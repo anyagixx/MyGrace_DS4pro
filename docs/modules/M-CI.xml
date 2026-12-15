@@ -36,6 +36,7 @@
   </contract>
 
   <notes>
+    <note-1>v4.11.0: --require-independent and --implementer-family forward the opt-in verifier-provenance check to the CI gate.</note-1>
     <note-0>v4.9.3: optional --require-counterexamples forwards the opt-in counterexample check to the CI gate; default behavior unchanged.</note-0>
     <note-1>Default mode is read-only: lint strict + status + verification coverage. Project commands run only with --tests and a valid trust record or opt-in.</note-1>
     <note-2>Coverage closes the question lint cannot answer: does each module's verification declare existing test files?</note-2>

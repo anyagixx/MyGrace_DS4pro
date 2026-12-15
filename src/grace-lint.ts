@@ -811,6 +811,19 @@ function lintVerificationEntry(
     if (block.children.filter((child) => typeof child === "string" ? child.trim() !== "" : true).length === 0) {
       issues.push(finding("warning", "EVIDENCE_EMPTY", `${tag}: <evidence> has no items`, { file: verificationFile }));
     }
+    const verdict = (block.attrs.verdict ?? "").trim();
+    const head = (block.attrs.head ?? "").trim();
+    const verifierModel = (block.attrs.verifierModel ?? "").trim();
+    const verifierFamily = (block.attrs.verifierFamily ?? "").trim();
+    if (verdict !== "" && !["pass", "fail", "partial"].includes(verdict)) {
+      issues.push(finding("error", "EVIDENCE_VERDICT_INVALID", `${tag}: <evidence verdict="${verdict}"> must be pass, fail or partial`, { file: verificationFile }));
+    }
+    if (head !== "" && !/^[0-9a-f]{7,40}$/iu.test(head)) {
+      issues.push(finding("error", "EVIDENCE_HEAD_INVALID", `${tag}: <evidence head="${head}"> must be a 7-40 hex commit`, { file: verificationFile }));
+    }
+    if ((verifierModel !== "") !== (verifierFamily !== "")) {
+      issues.push(finding("warning", "VERIFIER_PROVENANCE_INCOMPLETE", `${tag}: <evidence> should declare both verifierModel and verifierFamily`, { file: verificationFile }));
+    }
   }
 
   // v4.9.0 verification readiness: blind spots must name a substitute check;
@@ -1522,6 +1535,69 @@ export function lintCounterexampleRequirement(root: string): LintIssue[] {
   return issues;
 }
 
+/**
+ * Opt-in independent-evidence check (--require-independent): each V-M must have
+ * a passing <evidence> block naming verifierModel and verifierFamily. When
+ * implementerFamily is supplied, a verifier from the same family is flagged.
+ * This is provenance discipline, not proof that a different human/model ran.
+ */
+export function lintIndependentEvidence(root: string, options: { implementerFamily?: string } = {}): LintIssue[] {
+  const issues: LintIssue[] = [];
+  const dir = join(root, "docs", "verification");
+  if (!existsSync(dir)) return issues;
+  const implementer = (options.implementerFamily ?? "").trim().toLowerCase();
+  for (const file of readdirSync(dir).filter((name) => /^V-M-.*\.xml$/u.test(name)).sort()) {
+    const rel = `docs/verification/${file}`;
+    let content: string;
+    try {
+      content = readFileSync(join(dir, file), "utf-8");
+    } catch {
+      continue;
+    }
+    const parsed = tryParseXml(content, rel);
+    if (!parsed.ok) continue;
+    const evidence = findElements(parsed.document, (element) => element.tag === "evidence");
+    if (evidence.length === 0) {
+      issues.push(
+        finding("warning", "VERIFIER_EVIDENCE_MISSING", `${file}: no <evidence> block for independent verification`, {
+          file: rel,
+          hint: "Record evidence with verifierModel, verifierFamily and verdict=pass (and optional head) after an independent check.",
+        })
+      );
+      continue;
+    }
+    const block = evidence[0] as XmlElement;
+    const model = (block.attrs.verifierModel ?? "").trim();
+    const family = (block.attrs.verifierFamily ?? "").trim();
+    const verdict = (block.attrs.verdict ?? "").trim();
+    if (model === "" || family === "") {
+      issues.push(
+        finding("warning", "VERIFIER_PROVENANCE_MISSING", `${file}: <evidence> must declare verifierModel and verifierFamily`, {
+          file: rel,
+          hint: "Add verifierModel=\"...\" verifierFamily=\"...\" verdict=\"pass\" to the evidence block.",
+        })
+      );
+    }
+    if (verdict !== "pass") {
+      issues.push(
+        finding("warning", "VERIFIER_NOT_PASS", `${file}: <evidence> verdict is ${verdict === "" ? "missing" : `"${verdict}"`}, not "pass"`, {
+          file: rel,
+          hint: "Only a passing independent verification satisfies --require-independent; record failures honestly and fix them.",
+        })
+      );
+    }
+    if (implementer !== "" && family !== "" && family.toLowerCase() === implementer) {
+      issues.push(
+        finding("warning", "VERIFIER_NOT_INDEPENDENT", `${file}: verifierFamily "${family}" matches implementerFamily "${options.implementerFamily}"`, {
+          file: rel,
+          hint: "Use a verifier from another model family, or report that independent verification was not available.",
+        })
+      );
+    }
+  }
+  return issues;
+}
+
 export function collectLintIssues(
   root: string,
   allowMissingDocs: boolean,
@@ -1759,6 +1835,15 @@ export const lintCommand = defineCommand({
       default: false,
       description: "Require every V-M with <scenario-*> to declare at least one <counterexample> (opt-in)",
     },
+    requireIndependent: {
+      type: "boolean",
+      default: false,
+      description: "Require every V-M evidence block to name verifierModel/verifierFamily with verdict=pass (opt-in)",
+    },
+    implementerFamily: {
+      type: "string",
+      description: "Implementer model family for --require-independent comparison (or MYGRACE_IMPLEMENTER_FAMILY)",
+    },
   },
   run: async ({ args }) => {
     const startedAt = Date.now();
@@ -1815,6 +1900,9 @@ export const lintCommand = defineCommand({
       }
       if (providerReport !== null) issues.push(...providerReport.findings);
       if (args.requireCounterexamples === true) issues.push(...lintCounterexampleRequirement(root));
+      if (args.requireIndependent === true) {
+        issues.push(...lintIndependentEvidence(root, { implementerFamily: String(args.implementerFamily ?? process.env.MYGRACE_IMPLEMENTER_FAMILY ?? "") }));
+      }
     } catch (error) {
       const typed = asTypedError(error);
       if (format === "json") {

@@ -10,6 +10,7 @@
   </module-checks>
 
   <scenarios>
+    <scenario-5 kind="success">--require-independent flags missing provenance, non-pass verdict and same-family verifier; a passing other-family evidence block satisfies it; default lint stays unchanged.</scenario-5>
     <scenario-4 kind="success">--require-counterexamples flags a V-M with scenarios but no counterexample, and passes once a valid counterexample is added; default lint/ci remain unchanged.</scenario-4>
     <scenario-1 kind="success">A conforming project passes --strict with 0 errors and 0 warnings.</scenario-1>
     <scenario-3 kind="success">Optional blind-spots/counterexamples validate structurally (substitute + scenario/baseline/evidence); feature maps validate map id, criteria, scenario existence and Not covered, with warnings for unscripted criteria.</scenario-3>

@@ -445,6 +445,46 @@ describe("setup init", () => {
     });
   }, 60_000);
 
+  test("--require-independent checks verifier provenance and implementer family", () => {
+    withTempDir((project) => {
+      mkdirSync(join(project, "src"), { recursive: true });
+      mkdirSync(join(project, "test"), { recursive: true });
+      writeFileSync(join(project, "src", "app.js"), "export const x = 1;\n");
+      writeFileSync(join(project, "test", "app.test.js"), 'test("x", () => {});\n');
+      expect(runInit(project, ["--from-code", "--name", "Independent"]).status).toBe(0);
+      const vPath = join(project, "docs", "verification", "V-M-001.xml");
+      const original = readFileSync(vPath, "utf-8");
+      const runLint = (extra: string[]): { status: number; output: string } => {
+        try {
+          const stdout = execFileSync(process.execPath, ["run", CLI, "lint", "--path", project, "--strict", ...extra], { encoding: "utf-8", env: { ...process.env }, stdio: ["ignore", "pipe", "pipe"] });
+          return { status: 0, output: stdout };
+        } catch (error) {
+          const details = error as { status?: number; stdout?: string; stderr?: string };
+          return { status: details.status ?? 1, output: `${details.stdout ?? ""}${details.stderr ?? ""}` };
+        }
+      };
+      // Opt-in only: default lint is clean; --require-independent flags missing evidence.
+      expect(runLint([]).status).toBe(0);
+      const missing = runLint(["--require-independent", "--implementer-family", "deepseek"]);
+      expect(missing.status).toBe(1);
+      expect(missing.output).toContain("VERIFIER_EVIDENCE_MISSING");
+      // Passing evidence from another family satisfies the check.
+      const evidence = (family: string): string => `  <evidence source="independent review" generatedAt="${new Date().toISOString()}" verifierModel="reviewer-x" verifierFamily="${family}" verdict="pass" head="1234567">\n    <item>Reviewed the module chain.</item>\n  </evidence>\n</V-M-001>`;
+      writeFileSync(vPath, original.replace("</V-M-001>", evidence("anthropic")));
+      const independent = runLint(["--require-independent", "--implementer-family", "deepseek"]);
+      expect(independent.status).toBe(0);
+      // Same family as the implementer is flagged; an invalid verdict is an error.
+      writeFileSync(vPath, original.replace("</V-M-001>", evidence("deepseek")));
+      const same = runLint(["--require-independent", "--implementer-family", "deepseek"]);
+      expect(same.status).toBe(1);
+      expect(same.output).toContain("VERIFIER_NOT_INDEPENDENT");
+      writeFileSync(vPath, original.replace("</V-M-001>", evidence("anthropic").replace('verdict="pass"', 'verdict="maybe"')));
+      const invalid = runLint([]);
+      expect(invalid.status).toBe(1);
+      expect(invalid.output).toContain("EVIDENCE_VERDICT_INVALID");
+    });
+  }, 60_000);
+
   test("--from-code fails cleanly when no source files are present", () => {
     withTempDir((project) => {
       const result = runInit(project, ["--from-code", "--name", "Empty"]);

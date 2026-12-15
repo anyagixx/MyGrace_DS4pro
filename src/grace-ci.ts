@@ -40,7 +40,7 @@ import type { MyGraceConfig } from "./grace-config";
 import { EXIT, MyGraceError, TrustError, UsageError, createEnvelope, exitCodeForFindings, finding, printJson } from "./grace-errors";
 import type { ExitCode, Finding } from "./grace-errors";
 import { listEntityFiles, readFileOrNull, readIndexFileSafe, tryFindProjectRoot } from "./grace-common";
-import { collectLintIssues, lintCounterexampleRequirement } from "./grace-lint";
+import { collectLintIssues, lintCounterexampleRequirement, lintIndependentEvidence } from "./grace-lint";
 import { runLintProviders } from "./grace-lint-providers";
 import { loadGraphIndex } from "./grace-shard";
 import { buildStatusSnapshot, statusFindings } from "./grace-status";
@@ -263,6 +263,10 @@ export interface CiOptions {
   allowUnsafeCommands?: boolean;
   /** Require every V-M with <scenario-*> to declare a <counterexample> (opt-in). */
   requireCounterexamples?: boolean;
+  /** Require every V-M evidence block to name verifier model/family with verdict=pass (opt-in). */
+  requireIndependent?: boolean;
+  /** Implementer model family compared against verifierFamily for --require-independent. */
+  implementerFamily?: string;
 }
 
 export interface CiResult {
@@ -285,6 +289,9 @@ export function runCiGate(root: string, options: CiOptions = {}): CiResult {
   const findings: Finding[] = [];
   findings.push(...collectLintIssues(root, false, config));
   if (options.requireCounterexamples === true) findings.push(...lintCounterexampleRequirement(root));
+  if (options.requireIndependent === true) {
+    findings.push(...lintIndependentEvidence(root, { implementerFamily: options.implementerFamily ?? process.env.MYGRACE_IMPLEMENTER_FAMILY ?? "" }));
+  }
 
   if (config.lintProviders.length > 0) {
     const providerReport = runLintProviders(root, config, {
@@ -414,6 +421,15 @@ export const ciCommand = defineCommand({
       default: false,
       description: "Require every V-M with <scenario-*> to declare at least one <counterexample> (opt-in)",
     },
+    requireIndependent: {
+      type: "boolean",
+      default: false,
+      description: "Require every V-M evidence block to name verifierModel/verifierFamily with verdict=pass (opt-in)",
+    },
+    implementerFamily: {
+      type: "string",
+      description: "Implementer model family for --require-independent comparison (or MYGRACE_IMPLEMENTER_FAMILY)",
+    },
   },
   run: async ({ args }) => {
     const root = tryFindProjectRoot(args.path);
@@ -430,6 +446,8 @@ export const ciCommand = defineCommand({
       allowCommands: args.allowCommands === true,
       allowUnsafeCommands: args.allowUnsafeCommands === true,
       requireCounterexamples: args.requireCounterexamples === true,
+      requireIndependent: args.requireIndependent === true,
+      ...(typeof args.implementerFamily === "string" ? { implementerFamily: args.implementerFamily } : {}),
     });
 
     if (format === "json") {

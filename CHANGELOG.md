@@ -9,6 +9,33 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.11.0] — 2026-12-15
+
+Wave 19 start: independent verifier evidence.
+
+### Added
+
+- **Optional evidence provenance attrs** on `<evidence>`: `verifierModel`,
+  `verifierFamily`, `verdict` (`pass|fail|partial`), `head` (7–40 hex commit).
+  Existing evidence blocks remain valid; invalid `verdict`/`head` are errors,
+  half-declared model/family warns `VERIFIER_PROVENANCE_INCOMPLETE`.
+- **`mygrace lint/ci --require-independent [--implementer-family <family>]`**
+  (opt-in; env `MYGRACE_IMPLEMENTER_FAMILY` fallback): warns
+  `VERIFIER_EVIDENCE_MISSING`, `VERIFIER_PROVENANCE_MISSING`,
+  `VERIFIER_NOT_PASS`, and `VERIFIER_NOT_INDEPENDENT` when the verifier family
+  matches the implementer family. Default lint/ci are unchanged.
+- Test covers opt-in missing evidence, passing other-family evidence, same-family
+  flag, and invalid verdict error; suite **815 tests / 42 files**.
+- README/MATURITY/architecture/skills/M-LINT/M-CI/V-M-LINT/ROADMAP/CHANGELOG
+  updated; Wave 19 started (Wave 18 live pilot still pending).
+
+### Notes
+
+- Provenance is recorded metadata, not cryptographic proof; an agent can write a
+  claim, so `--require-independent` is a discipline gate, not attestation.
+- Independent verification should be performed by a different model family or a
+  human when available; absence is reported honestly rather than faked.
+
 ## [4.10.3] — 2026-12-15
 
 Wave 18: local guard metrics and the pilot protocol.
