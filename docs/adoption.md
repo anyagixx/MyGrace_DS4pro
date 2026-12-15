@@ -36,7 +36,8 @@ self-owned benchmarks.
   limited to measured benchmarks and reproducible gates — do not present them as
   market validation.
 - v4.1.0 adds `setup init --from-code` onboarding; it drafts a lint-clean map
-  (modules by directory, tests by stem, `Phase-1`) and never edits source code.
+  (modules by directory, tests by stem, `Phase-1`; `--max-modules` merges
+  adjacent directories rather than dropping source groups) and never edits source code.
 
 ## What to report
 

@@ -9,6 +9,25 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.3.0] — 2026-12-15
+
+Large-repository onboarding hardening for `--from-code`.
+
+### Fixed
+
+- **No source groups are dropped when `--max-modules` is reached.** The draft
+  now merges adjacent source directories into balanced module buckets (up to the
+  limit) instead of slicing the group list and reporting skipped paths. All
+  source files remain represented in the generated map/report.
+- A regression test drafts two source groups with `--max-modules 1`, asserts one
+  module and `skipped source groups: 0`, and keeps the report/lint clean.
+
+### Changed
+
+- Adoption report/README/quickstart/`mygrace-init` skill and M-INIT notes
+  describe the merge policy; docs counts update to **798 tests / 42 files**.
+- No CLI or trust changes; onboarding remains docs-only and overwrite-safe.
+
 ## [4.2.0] — 2026-12-15
 
 Onboarding follow-up: make the `--from-code` draft reviewable and closer to

@@ -125,6 +125,21 @@ describe("setup init", () => {
     });
   }, 60_000);
 
+  test("--from-code merges groups instead of dropping files when max-modules is low", () => {
+    withTempDir((project) => {
+      mkdirSync(join(project, "src", "a"), { recursive: true });
+      mkdirSync(join(project, "src", "b"), { recursive: true });
+      writeFileSync(join(project, "src", "a", "a.ts"), "export const a = 1;\n");
+      writeFileSync(join(project, "src", "b", "b.ts"), "export const b = 1;\n");
+      expect(runInit(project, ["--from-code", "--max-modules", "1", "--name", "Merged"]).status).toBe(0);
+      const graph = readFileSync(join(project, "docs", "graph-index.xml"), "utf-8");
+      expect(graph).toContain("M-001");
+      expect(graph).not.toContain("M-002");
+      const report = readFileSync(join(project, "docs", "adoption-report.md"), "utf-8");
+      expect(report).toContain("skipped source groups: **0**");
+    });
+  }, 60_000);
+
   test("--from-code fails cleanly when no source files are present", () => {
     withTempDir((project) => {
       const result = runInit(project, ["--from-code", "--name", "Empty"]);

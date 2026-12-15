@@ -33,7 +33,7 @@
   <notes>
     <note-1>Never overwrites existing files without --force; the repository AGENTS.md is preserved by design.</note-1>
     <note-2>Generated scaffold is lint-clean; scripts/pack-smoke.ts verifies this end-to-end on the packaged CLI.</note-2>
-    <note-5>v4.1.0: --from-code drafts modules by source directory, maps test files by stem, and writes Phase-1; draft output is lint-clean and refuses to overwrite existing modules without --force. It never edits source code. v4.2.0 adds docs/adoption-report.md with per-module matched tests, missing-test suggestions and skipped groups.</note-5>
+    <note-5>v4.1.0: --from-code drafts modules by source directory, maps test files by stem, and writes Phase-1; draft output is lint-clean and refuses to overwrite existing modules without --force. It never edits source code. v4.2.0 adds docs/adoption-report.md with per-module matched tests and missing-test suggestions; v4.3.0 merges adjacent source directories when --max-modules is reached instead of dropping groups.</note-5>
     <note-4>Also ensures .mygrace/ is gitignored (ADR-1); an existing .gitignore is never rewritten, only annotated.</note-4>
     <note-3>The interactive, question-driven bootstrap remains the mygrace-init skill.</note-3>
   </notes>

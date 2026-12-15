@@ -170,20 +170,27 @@ function buildDraftGroups(root: string, config: MyGraceConfig, maxModules: numbe
     byDir.set(dir, list);
   }
   let entries = [...byDir.entries()].map(([dir, files]) => ({ path: dir === "." ? files[0]! : dir, files }));
+  // Never drop source groups: merge adjacent directories into balanced buckets
+  // when the directory count exceeds --max-modules. The report notes the
+  // merged boundaries so a reviewer can split them later.
   if (entries.length > maxModules) {
-    const byTop = new Map<string, string[]>();
-    for (const entry of entries) {
-      const top = entry.files[0]!.includes("/") ? entry.files[0]!.split("/")[0]! : ".";
-      const list = byTop.get(top) ?? [];
-      list.push(...entry.files);
-      byTop.set(top, list);
+    entries = [...byDir.entries()]
+      .map(([dir, files]) => ({ path: dir === "." ? files[0]! : dir, files }))
+      .sort((a, b) => a.path.localeCompare(b.path));
+    const buckets: Array<{ path: string; files: string[] }> = [];
+    for (let bucket = 0; bucket < maxModules; bucket += 1) {
+      const start = Math.floor((bucket * entries.length) / maxModules);
+      const end = Math.floor(((bucket + 1) * entries.length) / maxModules);
+      const slice = entries.slice(start, end);
+      if (slice.length === 0) continue;
+      const prefix = slice[0]!.path.split("/")[0]!;
+      const path = slice.every((entry) => entry.path.split("/")[0] === prefix) ? prefix : slice[0]!.path;
+      buckets.push({ path, files: slice.flatMap((entry) => entry.files) });
     }
-    entries = [...byTop.entries()].map(([top, files]) => ({ path: top === "." ? files[0]! : top, files })).sort((a, b) => a.path.localeCompare(b.path));
+    entries = buckets;
   }
-  const skippedEntries = entries.slice(maxModules);
-  const skipped = skippedEntries.length;
-  const skippedPaths = skippedEntries.map((entry) => entry.path);
-  entries = entries.slice(0, maxModules);
+  const skipped = 0;
+  const skippedPaths: string[] = [];
   const testFiles = scanTestFiles(root, config);
   const groups: DraftGroup[] = entries.map((entry, index) => {
     const id = `M-${String(index + 1).padStart(3, "0")}`;
