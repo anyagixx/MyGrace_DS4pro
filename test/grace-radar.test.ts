@@ -297,6 +297,23 @@ describe("radar CLI end-to-end", () => {
       expect(status.stdout).toContain("MyGRACE TrendRadar");
       expect(status.stdout).toContain("Connected:  yes");
 
+      const auto = spawnSync(process.execPath, ["run", "src/grace.ts", "radar", "status", "--format", "json", "--path", REPO], {
+        cwd: REPO,
+        env: {
+          ...process.env,
+          HOME: fake.root,
+          MYGRACE_TRENDRADAR_ROOT: "",
+          MYGRACE_TRENDRADAR_INSTALL_DIR: fake.root,
+          MYGRACE_TRENDRADAR_BIN: fake.bin,
+        },
+        encoding: "utf-8",
+      });
+      expect(auto.status).toBe(0);
+      const autoParsed = JSON.parse(auto.stdout) as { data: { integration: { managed: boolean; root: string }; connected: boolean } };
+      expect(autoParsed.data.integration.managed).toBe(true);
+      expect(autoParsed.data.integration.root).toBe(fake.root);
+      expect(autoParsed.data.connected).toBe(true);
+
       const tools = spawnSync(process.execPath, ["run", "src/grace.ts", "radar", "tools", "--format", "json", "--path", REPO], {
         cwd: REPO,
         env,
@@ -309,7 +326,13 @@ describe("radar CLI end-to-end", () => {
 
       const unavailable = spawnSync(process.execPath, ["run", "src/grace.ts", "radar", "latest", "--format", "json", "--path", REPO], {
         cwd: REPO,
-        env: { ...process.env, MYGRACE_TRENDRADAR_ROOT: "", MYGRACE_TRENDRADAR_BIN: "" },
+        env: {
+          ...process.env,
+          MYGRACE_TRENDRADAR_ROOT: "",
+          MYGRACE_TRENDRADAR_BIN: "",
+          MYGRACE_TRENDRADAR_INSTALL_DIR: join(fake.root, "no-managed-install"),
+          HOME: fake.root,
+        },
         encoding: "utf-8",
       });
       expect(unavailable.status).toBe(2);

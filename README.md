@@ -13,7 +13,7 @@ It is a CLI (`mygrace`, 19 commands) plus an agent methodology (15 skills) and
 an MCP server (22 tools). It does not generate code, call a model, or send telemetry — it
 enforces traceability and context discipline for the agent you already use.
 
-Current version: `4.19.0` (review-feedback fixes: honest `next`/`ci` wording, planned test files, blind-spot validation, safer `--from-code`; optional external TrendRadar MCP integration — see [Optional TrendRadar integration](#optional-trendradar-integration-external-gpl-30))
+Current version: `4.20.0` (managed external TrendRadar lifecycle: explicit `radar install/update/uninstall`, compatible-tag selection, config/output preservation, atomic swap + backup, update checks; read-only queries and `mygrace_radar` never download or auto-update — see [Optional TrendRadar integration](#optional-trendradar-integration-external-gpl-30))
 
 > Distribution is **GitHub Releases + source**: there is no npm publication
 > (decision 2026-11-25). `@osovv` is a third-party scope (the project's starting
@@ -74,13 +74,13 @@ agent skills are in [Skills](#skills-15-shared-from-skillsmygrace).
 | **Independent evidence and acceptance freeze** | evidence provenance attrs, `--require-independent`, `phase freeze`/`--frozen`, `docs/freeze.json`, decision and cross-review ledgers, review rules | [Verification readiness](#verification-readiness-provenance-and-freeze), [`docs/review-rules.md`](docs/review-rules.md) |
 | **Guardrails and adoption** | `setup hooks` (pre-commit/pre-push), `setup guard` (DSH guard, advisory/strict, audit events, `stats`), `setup ci` (GitHub Actions gate), `docs/guard-pilot.md` | [Setup](#setup-guardrails-and-adoption-tooling), [`docs/guard-pilot.md`](docs/guard-pilot.md) |
 | **Context and token control** | `context packet/focus/cost`, measured context model, 15 skills, 22 MCP tools, evidence/report digests | [Skills](#skills-15-shared-from-skillsmygrace), [Measured context](#measured-context-tokenizer--linebyte-model) |
-| **Optional external extensions** | Octocode code graph, Archify diagrams, Modern Web Guidance, **TrendRadar read-only news/trend intel** (external GPL-3.0 MCP, stdio/loopback HTTP), trust-gated lint providers, guidance packs (lock/sign/registry), capsules, sharded indexes, monorepo projects, Node bundles, status panel, DSH skill bundle | [Optional integrations](#optional-integrations-adr-9) and [TrendRadar](#optional-trendradar-integration-external-gpl-30) |
+| **Optional external extensions** | Octocode code graph, Archify diagrams, Modern Web Guidance, **TrendRadar read-only news/trend intel with managed installer/update** (external GPL-3.0 MCP, stdio/loopback HTTP), trust-gated lint providers, guidance packs (lock/sign/registry), capsules, sharded indexes, monorepo projects, Node bundles, status panel, DSH skill bundle | [Optional integrations](#optional-integrations-adr-9) and [TrendRadar](#optional-trendradar-integration-external-gpl-30) |
 | **Distribution and release** | Bun/Node runtime, packed tarball, SHA-256 + build-provenance attestation, GitHub Releases, MCP stdio server, DSH skills, plugin manifests, README/docs/scorecard/visuals/case studies | [Install](#install), [Release engineering](#release-engineering-and-distribution), [`docs/scorecard.md`](docs/scorecard.md) |
-| **Project truth and release gates** | 845-test suite + OS matrix CI, `validate:docs`, `validate:skills`, `check:generated`, `diagram:check`, `capsule:validate`, `pack:smoke`, `node:check`, `audit:prod`, `release:check`, `publish:dry` | [Development](#development), [Release engineering](#release-engineering-and-distribution) |
+| **Project truth and release gates** | 856-test suite + OS matrix CI, `validate:docs`, `validate:skills`, `check:generated`, `diagram:check`, `capsule:validate`, `pack:smoke`, `node:check`, `audit:prod`, `release:check`, `publish:dry` | [Development](#development), [Release engineering](#release-engineering-and-distribution) |
 
-**At a glance:** 19 CLI commands, 22 MCP tools, 15 skills, 34 modules / 5 phases /
-34 verifications in this repository, 845 tests / 44 files, 89-file release
-tarball (869 KB). Limits and honest evidence status are in
+**At a glance:** 19 CLI commands, 22 MCP tools, 15 skills, 35 modules / 5 phases /
+35 verifications in this repository, 856 tests / 45 files, 90-file release
+tarball (891 KB). Limits and honest evidence status are in
 [`docs/MATURITY.md`](docs/MATURITY.md) and [`docs/scorecard.md`](docs/scorecard.md).
 
 ## Trust model (security)
@@ -318,7 +318,7 @@ Every command supports `--help`; JSON commands return the envelope
 | `mygrace integrations` | Detect optional tools (Octocode, Archify, Modern Web Guidance), versions and ranges. Flags: `--format`, `--path`. |
 | `mygrace diagram` | Deterministic Archify IR: `--kind architecture\|workflow\|tree`, `--format text\|json\|html\|mermaid`, `--out`, `--quality standard\|showcase`, `--check`, `--path`. |
 | `mygrace capsule` | Allowlisted routines: `list`, `show`, `validate`, `qualify <name> --fixture <path>`, `run <name> [--module --files --allow-unqualified]`, `continue <run-id>`; disabled unless `integrations.capsules.enabled=true`. |
-| `mygrace radar` | Optional external TrendRadar MCP: `status`, `tools`, `latest`, `trending`, `search`, `news-by-date`, `rss`, `rss-search`, `rss-status`, `web-search`, `web-search-history`, `web-search-status`, `dates`, `trend`, `insights`, `sentiment`, `related`, `summary`, `aggregate`, `compare`, `format-guide`, `range`, `call`. Flags: `--path`, `--format`, `--query`, `--topic`, `--platforms`, `--feeds`, `--topics`, `--limit`, `--top`, `--days`, `--range`, `--range1`, `--range2`, `--mode`, `--extract`, `--granularity`, `--source`, `--channel`, `--threshold`, `--include-urls`, `--include-summary`, `--tool`, `--args`. See [Optional TrendRadar integration](#optional-trendradar-integration-external-gpl-30). |
+| `mygrace radar` | Optional external TrendRadar MCP: 23 read-only modes (`status`, `tools`, `latest`, `trending`, `search`, `news-by-date`, `rss`, `rss-search`, `rss-status`, `web-search`, `web-search-history`, `web-search-status`, `dates`, `trend`, `insights`, `sentiment`, `related`, `summary`, `aggregate`, `compare`, `format-guide`, `range`, `call`) plus explicit CLI-only lifecycle actions `install`, `update` (`--check`), `uninstall` and update-aware `status --check-updates`. Query flags: `--path`, `--format`, `--query`, `--topic`, `--platforms`, `--feeds`, `--topics`, `--limit`, `--top`, `--days`, `--range`, `--range1`, `--range2`, `--mode`, `--extract`, `--granularity`, `--source`, `--channel`, `--threshold`, `--include-urls`, `--include-summary`, `--tool`, `--args`; lifecycle flags: `--version`, `--check`, `--check-updates`, `--force`. See [Optional TrendRadar integration](#optional-trendradar-integration-external-gpl-30). |
 
 Exit-code contract: `0` ok · `1` findings · `2` usage/config/trust refusal · `3`
 internal error. `lint --changed` prints `Scope: N changed file(s)`.
@@ -353,7 +353,7 @@ absolute project root.
 | `mygrace_diagram` | Deterministic diagram IR/JSON/Mermaid/HTML or `--check`. |
 | `mygrace_capsule_list` | List/validate capsule definitions and qualification state. |
 | `mygrace_capsule_run` | Run a qualified allowlisted capsule; stops at judgment and returns a run id. |
-| `mygrace_radar` | Optional external TrendRadar MCP integration: read-only `status`/local-data queries/allowlisted `call`; stdio or loopback HTTP; no trust/unsafe flags. |
+| `mygrace_radar` | Optional external TrendRadar MCP integration: read-only `status`/local-data queries/allowlisted `call`; stdio or loopback HTTP; never installs or updates; no trust/unsafe flags. |
 
 ### Optional integrations (ADR-9)
 
@@ -497,9 +497,61 @@ MyGRACE can use a **separately installed** [TrendRadar](https://github.com/sansa
 MCP server as an optional read-only "radar" for current hot-list news, RSS,
 stored web-search results, trend/insight/sentiment analysis and summaries.
 TrendRadar is **GPL-3.0 and is not bundled, copied or relicensed by MyGRACE**;
-MyGRACE (MIT) only speaks MCP to its external process. See
-[ADR-18](docs/adr/ADR-18-trendradar-external-integration.md) for the full
-decision, allowlist, real-install smoke and honest limits.
+MyGRACE (MIT) only manages an external install and speaks MCP to its external
+process. See [ADR-18](docs/adr/ADR-18-trendradar-external-integration.md) for
+the full decision, allowlist, managed-install policy, real-install smoke and
+honest limits.
+
+### Managed install and updates (explicit only)
+
+MyGRACE can manage TrendRadar for you in a dedicated user folder
+(`~/.mygrace/integrations/trendradar` by default), so it does not live in `/tmp`
+or become stale silently:
+
+```bash
+mygrace radar install                       # latest tag compatible with tested ranges
+mygrace radar install --version v6.12.0     # explicit tested tag (or --force to reinstall)
+mygrace radar update --check                # no writes/network download; report availability
+mygrace radar update                        # atomic update to newest compatible tested tag
+mygrace radar status --check-updates        # status + latest compatible tag check
+mygrace radar uninstall                     # remove only the managed install
+```
+
+What the managed lifecycle does:
+
+- **Explicit actions only.** Read-only `mygrace radar …` queries and the MCP
+  `mygrace_radar` tool never download, install or update anything. There is no
+  automatic per-call download; run `radar update` (or `update --check` first)
+  when you want a newer tested release.
+- **Official source + tested ranges.** It lists tags from `sansan0/TrendRadar`
+  (GitHub Releases has no binary assets), reads `version` and `version_mcp` from
+  the tag, and picks the newest tag satisfying `versionRange` /
+  `mcpVersionRange` (`>=6.12 <6.13` / `>=4.2 <4.3` currently). A newer
+  out-of-range tag is refused with `RADAR_VERSION_UNSUPPORTED` until MyGRACE's
+  tested ranges are updated deliberately.
+- **Verified staging.** The official tag tarball is extracted after rejecting
+  absolute/`..` entries; `version`, `version_mcp` and `mcp_server/` must exist
+  and match; `uv sync` installs Python dependencies (`uv` from `PATH` or
+  `MYGRACE_TRENDRADAR_UV`; missing `uv` fails with exit 2 before download).
+- **User data preserved.** On install/update, existing `config/`, `output/` and
+  `.env` are copied into the new staged tree before the atomic swap; the old
+  install is kept as a `.trendradar-backup-*` sibling (the returned `backup`
+  path). MyGRACE refuses to touch a pre-existing folder that it does not manage
+  (no `state.json`), and refuses the filesystem root or project root.
+- **Install state.** `<installDir>/state.json` records tag, app/MCP versions,
+  commit, source, installedAt and installedBy. `integrations.trendradar.root`
+  can point elsewhere; when `root` is unset, the read-only integration resolver
+  auto-detects the managed folder (so `mygrace_radar` works without config
+  changes after install).
+- **Config/env:** build the folder under `integrations.trendradar.installDir`
+  (null means the home default) or override with `MYGRACE_TRENDRADAR_INSTALL_DIR`.
+  Relative paths resolve from the project root; `~/…` expands to home.
+- **Data freshness:** managed updates refresh code/dependencies, not news data.
+  TrendRadar's own crawler/RSS/web-search collection (its config and schedule)
+  must populate `output/`; demo data may only cover old dates. MyGRACE never
+  crawls or auto-fetches news on query. A successful real install of
+  6.12.0/4.2.0 on 2026-12-16 verified status, update check and a stored-data
+  query (`news-by-date` for 2025-12-27 returned 2 items).
 
 ```
 mygrace radar status
@@ -536,8 +588,9 @@ mygrace radar call --tool search_news --args '{"query":"AI","limit":5}'
   "trendradar": {
     "enabled": "auto",
     "transport": "stdio",
-    "root": "/path/to/TrendRadar",
+    "root": null,
     "bin": null,
+    "installDir": null,
     "url": "http://127.0.0.1:3333/mcp",
     "versionRange": ">=6.12 <6.13",
     "mcpVersionRange": ">=4.2 <4.3",
@@ -554,8 +607,8 @@ mygrace radar call --tool search_news --args '{"query":"AI","limit":5}'
   `localhost`, `::1`); `root` is still required to verify `version` /
   `version_mcp`. Non-loopback URLs are rejected.
 - **Env:** `MYGRACE_TRENDRADAR=off`, `MYGRACE_TRENDRADAR_ROOT`,
-  `MYGRACE_TRENDRADAR_BIN`, `MYGRACE_TRENDRADAR_URL`; global
-  `MYGRACE_INTEGRATIONS=off` disables all optional integrations.
+  `MYGRACE_TRENDRADAR_BIN`, `MYGRACE_TRENDRADAR_URL`, `MYGRACE_TRENDRADAR_INSTALL_DIR`,
+  `MYGRACE_TRENDRADAR_UV`; global `MYGRACE_INTEGRATIONS=off` disables all optional integrations.
 - **Read-only allowlist (21):** `resolve_date_range`, `get_latest_news`,
   `get_trending_topics`, `get_latest_rss`, `search_rss`,
   `get_rss_feeds_status`, `get_latest_web_search`, `search_web_history`,
@@ -578,12 +631,15 @@ mygrace radar call --tool search_news --args '{"query":"AI","limit":5}'
 - **Tested against:** TrendRadar 6.12.0 / MCP 4.2.0 — `bun run test:integrations:trendradar`
   with `MYGRACE_TRENDRADAR_ROOT=/path/to/TrendRadar` runs the real stdio smoke
   (`status`, `range`, `news-by-date` with stored 2025-12-27 demo data; `latest`
-  reported no current data as `RADAR_TOOL_ERROR`). CI uses 14 fake stdio/HTTP/CLI
-  E2E tests; no real TrendRadar or network in CI.
-- **Not included in Phase 1:** live web search/read-article, notifications,
-  crawling/sync, remote storage, config inspection, non-loopback HTTP, HTTP
-  authentication, or a bundled TrendRadar install. Those need a new ADR and
-  explicit opt-in.
+  reported no current data as `RADAR_TOOL_ERROR`). The managed installer was
+  also exercised end-to-end on 2026-12-16 (`radar install` → `status --check-updates`
+  → `update --check` → `news-by-date`). CI uses 14 fake stdio/HTTP/CLI E2E tests
+  for the adapter and 11 injected-side-effect tests for the installer (one tiny
+  real tar fixture); no real GitHub/uv/TrendRadar or network in CI.
+- **Not included:** live web search/read-article, notifications, crawling/sync,
+  remote storage, config inspection, non-loopback HTTP, HTTP authentication,
+  vendored/bundled TrendRadar code, or automatic download/update on each query.
+  Those need a new ADR and explicit opt-in.
 - **License note:** TrendRadar remains GPL-3.0 with its own source/license;
   MyGRACE's MIT release artifacts contain only independently written adapter
   code and MCP protocol calls. No TrendRadar code, prompts, assets or tests are
@@ -791,7 +847,7 @@ once; defaults reproduce the classic layout.
 | `language` | `"typescript"` | generated docs and diagnostics |
 | `lintProviders` | `[]` | optional trust-gated external scanners (ADR-11) |
 | `guidancePacks` | `[]` | optional local/CLI guidance packs (ADR-12) |
-| `integrations` | octocode/archify/MWG `auto`; capsules `enabled: false`; trendradar `enabled: auto`, `transport: stdio`, ranges 6.12.x/4.2.x | optional external adapters, allowlisted routines and external TrendRadar MCP (ADR-9/10/18) |
+| `integrations` | octocode/archify/MWG `auto`; capsules `enabled: false`; trendradar `enabled: auto`, `transport: stdio`, `installDir: null` (managed home folder auto-detected), ranges 6.12.x/4.2.x | optional external adapters, allowlisted routines, managed TrendRadar install and external TrendRadar MCP (ADR-9/10/18) |
 | `trace` | requirement/phase gaps `info` | traceability-gap severity |
 
 Semantics that matter when adapting MyGRACE to another layout:
@@ -845,7 +901,7 @@ mygrace inspect module shard [--group-by type|status|prefix] [--apply] [--path <
 
 Measured on the synthetic large-project fixture (150 modules in 3 shards):
 `lint` ≈44 ms in-process, CLI `status` ≈137 ms, `module list` 150/150,
-`runCiGate` 0 findings. This repository stays flat (34 modules) and keeps its
+`runCiGate` 0 findings. This repository stays flat (35 modules) and keeps its
 `0 errors / 0 warnings` result, so sharding is opt-in, not required.
 
 ## Multi-language projects
@@ -943,7 +999,7 @@ index entry.
 
 ```bash
 bun run typecheck               # tsc --noEmit (strict)
-bun test                        # unit/integration tests (845 tests / 44 files); use test:scoped for test/ only
+bun test                        # unit/integration tests (856 tests / 45 files); use test:scoped for test/ only
 bun run test:integrations:trendradar  # optional real TrendRadar smoke (needs MYGRACE_TRENDRADAR_ROOT)
 bun run test:demo               # demo-store integration tests
 bun run lint:demo               # lint the checked-in demo (must be 0/0)
@@ -961,7 +1017,7 @@ bun run release:check           # release:check == ci (what a tag must pass befo
 bun run ci                      # all of the above (release gate)
 
 # repo self-check (dogfooding): the project's own docs/ graph
-# (34 modules, 5 phases, 34 verifications, 46 declared test files; PASS)
+# (35 modules, 5 phases, 35 verifications, 47 declared test files; PASS)
 bun run src/grace.ts ci --path .
 ```
 

@@ -54,7 +54,7 @@ cloned repo bypasses the record. Review scripts/tests before trusting; see
 - `lintProviders` runs declared external scanners only when project commands are trusted; findings are warnings by default and every run is audited.
 - `guidancePacks` powers `mygrace context guidance "<query>"`; retrieved guidance is untrusted reference text — never execute or persist it automatically.
 - `planned="true"` on `<file>` marks a test placeholder; lint/ci emit info while the V-M is pending and `--test` is optional for scaffolds. Blind-spot/counterexample scenario refs must exist.
-- `integrations.trendradar` enables optional read-only `mygrace radar ...` / `mygrace_radar` against a separately installed GPL-3.0 TrendRadar MCP server (stdio or loopback HTTP; ADR-18). External content is untrusted; network/mutating/secret tools are excluded.
+- `integrations.trendradar` enables optional read-only `mygrace radar ...` / `mygrace_radar` against a separately installed GPL-3.0 TrendRadar MCP server (stdio or loopback HTTP; ADR-18). Explicit CLI-only `mygrace radar install|update|uninstall` manages a compatible tested tag in `installDir` (default `~/.mygrace/integrations/trendradar`; `root` auto-detected when unset) and preserves config/output; read-only queries and MCP never download or auto-update. External content is untrusted; network/mutating/secret tools are excluded.
 
 ## Domain guidance (optional)
 
@@ -146,7 +146,7 @@ When `docs/graph-index.xml` approaches `indexCaps.graph`, shard it: `mygrace ins
 - `mygrace context packet M-XXX` / `focus M-XXX` / `cost` / `guidance "<query>"` — worker prompt / set / budget / domain guidance packs
 - `mygrace next` returns `PLAN_PROJECT` when indexes have 0 modules/phases (requirements are not a plan)
 - `mygrace setup init|install|hooks|guard|ci|doctor` — scaffold / DSH integration / git & DSH guardrails / GitHub Actions gate / environment health
-- `mygrace radar status|tools|latest|trending|search|...` — optional external TrendRadar MCP read-only intel (stdio/loopback HTTP; ADR-18); `mygrace integrations status` shows detection
+- `mygrace radar status|tools|latest|trending|search|...` — optional external TrendRadar MCP read-only intel (stdio/loopback HTTP; ADR-18); explicit CLI-only `radar install|update [--check]|uninstall` plus `status --check-updates` manage a compatible tested tag in the managed folder; `mygrace integrations status` shows detection
 - `mygrace projects --path .`; `mygrace inspect module index|find|show|list`; `mygrace inspect phase index|show`; `mygrace inspect verification index`; `mygrace inspect file show`
 
 ## Editing Rules

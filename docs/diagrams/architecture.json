@@ -3,7 +3,7 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "MyGRACE — MyGRACE",
-    "subtitle": "34 modules · 145 dependencies · 34 verifications",
+    "subtitle": "35 modules · 149 dependencies · 35 verifications",
     "output": "architecture.html",
     "quality_profile": "standard"
   },
@@ -420,6 +420,21 @@
       "sublabel": "INTEGRATION · done",
       "tag": "V-M-RADAR",
       "pos": [
+        2560,
+        636
+      ],
+      "size": [
+        280,
+        72
+      ]
+    },
+    {
+      "id": "M-RADAR-INSTALL",
+      "type": "external",
+      "label": "Managed TrendRadar installer",
+      "sublabel": "INTEGRATION · done",
+      "tag": "V-M-RADAR-INSTALL",
+      "pos": [
         2160,
         940
       ],
@@ -481,7 +496,7 @@
       "tag": "V-M-TRACE",
       "pos": [
         2560,
-        636
+        788
       ],
       "size": [
         280,
@@ -564,7 +579,8 @@
         "M-LINT-PROVIDERS",
         "M-MCP",
         "M-MCP-COMMANDS",
-        "M-RADAR"
+        "M-RADAR",
+        "M-RADAR-INSTALL"
       ]
     },
     {
@@ -723,8 +739,13 @@
       "to": "M-CI"
     },
     {
-      "id": "M-RADAR-to-M-INTEGRATIONS",
+      "id": "M-RADAR-to-M-RADAR-INSTALL",
       "from": "M-RADAR",
+      "to": "M-RADAR-INSTALL"
+    },
+    {
+      "id": "M-RADAR-INSTALL-to-M-INTEGRATIONS",
+      "from": "M-RADAR-INSTALL",
       "to": "M-INTEGRATIONS"
     },
     {
@@ -763,16 +784,16 @@
       "dot": "cyan",
       "title": "Graph",
       "items": [
-        "34 modules · 145 declared dependencies",
-        "33 primary edges drawn · 5 phases · 34 verifications"
+        "35 modules · 149 declared dependencies",
+        "34 primary edges drawn · 5 phases · 35 verifications"
       ]
     },
     {
       "dot": "emerald",
       "title": "Verification",
       "items": [
-        "34/34 modules reference a verification file",
-        "46 declared test files"
+        "35/35 modules reference a verification file",
+        "47 declared test files"
       ]
     },
     {

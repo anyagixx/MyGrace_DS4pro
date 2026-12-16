@@ -49,6 +49,7 @@ import { delimiter, isAbsolute, join, resolve } from "node:path";
 import { tryFindProjectRoot } from "./grace-common";
 import { tryLoadConfig } from "./grace-config";
 import type { IntegrationSettings, MyGraceConfig, TrendRadarIntegrationSettings } from "./grace-config";
+import { resolveRadarInstallDir } from "./grace-config";
 import { EXIT, createEnvelope, finding } from "./grace-errors";
 import type { Finding } from "./grace-errors";
 import { parseOutputFormat, runCommandOutcome } from "./grace-test";
@@ -110,6 +111,8 @@ export interface IntegrationStatus {
   /** TrendRadar-only fields (ADR-18). */
   transport?: "stdio" | "http";
   root?: string | null;
+  installDir?: string | null;
+  managed?: boolean;
   url?: string | null;
   mcpVersion?: string | null;
   mcpExpectedRange?: string;
@@ -538,6 +541,8 @@ export function resolveTrendRadarIntegration(
     error: null,
     transport: settings.transport,
     root: null,
+    installDir: resolveRadarInstallDir(config, root, env),
+    managed: false,
     url: settings.url,
   };
   if (!enabled) {
@@ -551,12 +556,13 @@ export function resolveTrendRadarIntegration(
     };
   }
   const installHint =
-    `Optional external integration (GPL-3.0, not bundled): install TrendRadar ${settings.versionRange} ` +
-    `and its MCP server ${settings.mcpVersionRange} (https://github.com/sansan0/TrendRadar), then set ` +
-    `integrations.trendradar.root to the checkout (stdio) or configure transport=http with a loopback URL.`;
+    `Optional external integration (GPL-3.0, not bundled): run \`mygrace radar install\` to install TrendRadar ` +
+    `${settings.versionRange} / MCP ${settings.mcpVersionRange} into the managed folder (${base.installDir}), ` +
+    `or install it separately (https://github.com/sansan0/TrendRadar) and set integrations.trendradar.root.`;
   const envRoot = env[INTEGRATION_ENV.trendradarRoot]?.trim();
   const rootValue = envRoot !== undefined && envRoot !== "" ? envRoot : settings.root;
   let resolvedRoot: string | null = null;
+  let managedRoot = false;
   if (rootValue !== null && rootValue !== "") {
     resolvedRoot = resolve(root, rootValue);
     let isDir = false;
@@ -568,32 +574,41 @@ export function resolveTrendRadarIntegration(
     if (!isDir) {
       return { ...base, error: `TrendRadar root not found: ${resolvedRoot}`, hint: installHint };
     }
+  } else if (base.installDir !== null && base.installDir !== undefined && existsSync(base.installDir)) {
+    try {
+      if (statSync(base.installDir).isDirectory()) {
+        resolvedRoot = base.installDir;
+        managedRoot = true;
+      }
+    } catch {
+      // ignore unreadable managed dir; status will report it unavailable
+    }
   }
   const transport = settings.transport;
+  const baseWithRoot: IntegrationStatus = { ...base, root: resolvedRoot, managed: managedRoot };
   const envUrl = env[INTEGRATION_ENV.trendradarUrl]?.trim();
   const urlValue = envUrl !== undefined && envUrl !== "" ? envUrl : settings.url;
   if (transport === "http") {
     if (!isLoopbackUrl(urlValue)) {
       return {
-        ...base,
+        ...baseWithRoot,
         url: urlValue,
         error: `TrendRadar HTTP URL must be a loopback http(s) URL (127.0.0.1, localhost or ::1): ${urlValue}`,
         hint: "Use the default http://127.0.0.1:3333/mcp or run transport=stdio.",
       };
     }
     const status: IntegrationStatus = {
-      ...base,
+      ...baseWithRoot,
       available: true,
       url: urlValue,
-      root: resolvedRoot,
       checked: "exists",
     };
     if (resolvedRoot === null) {
       return {
         ...status,
         supported: false,
-        error: "TrendRadar version cannot be verified without integrations.trendradar.root",
-        hint: "Set integrations.trendradar.root to a TrendRadar checkout so MyGRACE can verify version/version_mcp; queries require a tested version.",
+        error: "TrendRadar version cannot be verified without a TrendRadar checkout",
+        hint: "Run `mygrace radar install` or set integrations.trendradar.root to a TrendRadar checkout so MyGRACE can verify version/version_mcp; queries require a tested version.",
       };
     }
     const app = trendradarVersionFile(resolvedRoot, "version");
@@ -613,8 +628,7 @@ export function resolveTrendRadarIntegration(
   // stdio: root is required; launcher = config bin -> env bin -> <root>/.venv python -> uv on PATH.
   if (resolvedRoot === null) {
     return {
-      ...base,
-      root: null,
+      ...baseWithRoot,
       error: "TrendRadar root is not configured",
       hint: `${installHint} Set MYGRACE_TRENDRADAR_ROOT or integrations.trendradar.root.`,
     };
@@ -655,8 +669,7 @@ export function resolveTrendRadarIntegration(
   const supported = versionSatisfies(app.version, settings.versionRange) && versionSatisfies(mcp.version, settings.mcpVersionRange);
   if (bin === null) {
     return {
-      ...base,
-      root: resolvedRoot,
+      ...baseWithRoot,
       version: app.version === null ? null : app.version.join("."),
       mcpVersion: mcp.version === null ? null : mcp.version.join("."),
       supported,
@@ -666,12 +679,11 @@ export function resolveTrendRadarIntegration(
     };
   }
   return {
-    ...base,
+    ...baseWithRoot,
     available: true,
     supported,
     bin,
     source,
-    root: resolvedRoot,
     version: app.version === null ? null : app.version.join("."),
     mcpVersion: mcp.version === null ? null : mcp.version.join("."),
     checked: "version",

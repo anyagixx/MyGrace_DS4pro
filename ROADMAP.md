@@ -1,15 +1,15 @@
 # MyGRACE Roadmap — from audit findings to a professional agent engineering harness
 
-> Status: **v4.19.0 shipped 2026-12-16** — Wave 18 closed: guard live pilot in booted DSH sessions (advisory + strict + trust-gated hooks), M1 accounting fix, decision to remain **advisory by default** (`docs/guard-pilot.md`). CLI 18 commands / 21 MCP tools / 15 skills. Phase-5 stays wip for external adoption; remaining gaps are external evaluators/users, a second security reviewer and a second maintainer. Baseline: v1.0.1 as audited on 2026-11-22
+> Status: **v4.20.0 shipped 2026-12-16** — managed external TrendRadar lifecycle added (explicit install/update/uninstall, tested-tag selection, config/output preservation, backup, update checks; read-only queries/MCP never auto-download). CLI 19 commands / 22 MCP tools / 15 skills. Phase-5 stays wip for external adoption; remaining gaps are external evaluators/users, a second security reviewer and a second maintainer. Baseline: v1.0.1 as audited on 2026-11-22
 > (see `analysis/00-EXECUTIVE-ASSESSMENT.md` and appendices 01–04).
 > Target: a tool that AI coding agents can use with confidence on software of **any complexity** —
 > from a 3-module script to a 500-module monorepo, on repos you do not fully trust.
-> **v4.19.0 shipped evidence:** `bun run release:check` green (typecheck 0,
-> **831 tests / 44 files**, coverage 90.54% functions / 85.71% lines (gate thresholds 90/85), demo lint,
+> **v4.20.0 shipped evidence:** `bun run release:check` green (typecheck 0,
+> **856 tests / 45 files**, coverage 90.31% functions / 85.64% lines (gate thresholds 90/85), demo lint,
 > doc-truth gates, pack-smoke, diagram IR freshness, capsule validation),
-> `mygrace ci --path .` PASS on this repository (**34 modules / 5 phases /
-> 34 verifications / 46 declared test files**), and `bun run publish:dry` proves
-> the publish artifact (89 files, 869 KB, 19 commands, Node bundles + guard included). TrendRadar external integration is covered
+> `mygrace ci --path .` PASS on this repository (**35 modules / 5 phases /
+> 35 verifications / 47 declared test files**), and `bun run publish:dry` proves
+> the publish artifact. TrendRadar external integration and managed installer are covered
 > by security regression tests; `validate:docs --all` passes across README,
 > AGENTS, SECURITY, architecture, skills, templates, rules and extensions.
 > Surface: **19 CLI commands · 22 MCP tools · 15 skills** (v2.0 breaking consolidation; migration guides in `docs/migrations/v2.0.md` and `docs/migrations/v4.0.md`; quickstart keeps the daily path to `next` + `ci`). Committed deterministic diagram IRs for
@@ -366,6 +366,7 @@ not code changes to the core.
 - ✅ v4.12.0: `mygrace phase freeze <Phase-N>` writes committed `docs/freeze.json` (requirements + all V-M files + optional decisions hash); `lint/ci --frozen` warns FREEZE_MISSING/FREEZE_DRIFT/FREEZE_DECISIONS_DRIFT/FREEZE_INVALID; `--force` refreezes after review; decision-ledger template `docs/decisions/README.md`.
 - ✅ v4.13.0: cross-review ledger template/rules (`docs/reviews/README.md`, honest `NOT PERFORMED` path when no second family/human exists); `phase freeze` hashes `docs/reviews/<Phase>.md` and `--frozen` reports `FREEZE_REVIEWS_DRIFT`; test extended. Wave 19 code scope complete.
 - v4.16.1: CRLF-safe `validate:skills`/generator frontmatter parsing (Windows CI fix; fixture covers CRLF).
+- v4.20.0: managed external TrendRadar lifecycle (M-RADAR-INSTALL/V-M-RADAR-INSTALL; CLI-only install/update/uninstall + status --check-updates; tested-tag selection, verified staging, uv sync, config/output/.env preservation, atomic swap + backup; read-only queries and MCP never download/auto-update; installDir auto-detection; real install/status/query smoke).
 - v4.19.0: review-feedback fixes with regression tests — `next` returns PLAN_PROJECT for empty plans; honest `ci` wording (covered/checks not executed, no 'verified' without execution, planned counts); blind-spot/counterexample scenario refs and short descriptions validated; planned test files (`planned="true"`, optional `--test` scaffolds), lint/ci alignment and dedupe; `--from-code` JS/TS runner detection, route-name cleanup, inferred deps and planned placeholders; radar CLI E2E + MCP mapping + real smoke script `test:integrations:trendradar` (845 tests / 44 files).
 - v4.18.0: optional external TrendRadar MCP integration (ADR-18; 19th command `mygrace radar`, 22nd MCP tool `mygrace_radar`, 21-tool read-only allowlist, 10 excluded tools, stdio + loopback HTTP, pinned 6.12.x/4.2.x, fake MCP + real-install smoke; new M-RADAR/V-M-RADAR; 34 modules/verifications, 831 tests/44 files); README/AGENTS/skills/ADR-18 updated.
 - v4.17.0: complete README tool/feature catalog (18 CLI commands with flags/subcommands, 21 MCP tools, 15 skills, setup/guardrails/verification/provenance/freeze, optional extensions, release gates); **security hardening**: removed `allowUnsafeCommands` from MCP `mygrace_ci` so unsafe overrides are CLI-only, matching SECURITY/AGENTS; config/structure tables updated. Wave 18 closed with advisory decision; external adoption/independent review remain open (Phase-5 wip).

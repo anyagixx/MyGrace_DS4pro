@@ -50,6 +50,14 @@ import {
 import type { IntegrationStatus } from "./grace-integrations";
 import { EXIT, MyGraceError, UsageError, createEnvelope, finding } from "./grace-errors";
 import { parseOutputFormat, runCommandOutcome } from "./grace-test";
+import {
+  RADAR_MANAGED_ACTIONS,
+  checkRadarUpdatesSafe,
+  installRadar,
+  uninstallRadar,
+  updateRadar,
+} from "./grace-radar-install";
+import type { RadarInstallResult, RadarInstallDeps, RadarUpdateResult } from "./grace-radar-install";
 
 // START_BLOCK_POLICY
 /** Read-only local TrendRadar tools (ADR-18 allowlist; no network, mutation, or secret-bearing tools). */
@@ -222,6 +230,7 @@ export interface RadarStatusData {
   reportedVersion: string | null;
   system: unknown;
   error: string | null;
+  updates?: unknown;
 }
 
 /** Build the tool arguments for a curated mode; validates required flags and caps. */
@@ -576,7 +585,8 @@ function sanitizeSystemStatus(value: unknown): unknown {
 export async function runRadarStatus(
   root: string,
   config: MyGraceConfig,
-  env: NodeJS.ProcessEnv = process.env
+  env: NodeJS.ProcessEnv = process.env,
+  options: { checkUpdates?: boolean; deps?: RadarInstallDeps } = {}
 ): Promise<{ envelope: ReturnType<typeof createEnvelope<RadarStatusData>>; data: RadarStatusData }> {
   const status = resolveTrendRadarIntegration(config, root, env);
   let connected = false;
@@ -618,6 +628,9 @@ export async function runRadarStatus(
     system,
     error,
   };
+  if (options.checkUpdates === true) {
+    data.updates = await checkRadarUpdatesSafe({ root, config, env, deps: options.deps });
+  }
   const findings = [];
   if (!status.enabled) {
     findings.push(finding("info", INTEGRATION_FINDING_CODES.unavailable, "TrendRadar integration is disabled.", { hint: status.hint ?? undefined }));
@@ -679,6 +692,7 @@ function toolsPayload(): Record<string, unknown> {
     modes: Object.entries(RADAR_MODES).map(([name, info]) => ({ mode: name, tool: info.tool || null, description: info.description })),
     allowedTools: [...RADAR_ALLOWED_TOOLS],
     excludedTools: [...RADAR_EXCLUDED_TOOLS],
+    managedActions: [...RADAR_MANAGED_ACTIONS],
   };
 }
 
@@ -699,17 +713,27 @@ function printStatus(data: RadarStatusData, root: string): void {
     `Reported:   ${data.reportedVersion ?? "(none)"}`,
   ];
   if (data.system !== null) lines.push(`System:     ${JSON.stringify(data.system)}`);
+  if (data.updates !== undefined) lines.push(`Updates:    ${JSON.stringify(data.updates)}`);
   if (data.error !== null) lines.push(`Note:       ${data.error}`);
   if (status.hint !== null) lines.push(`Hint:       ${status.hint}`);
   lines.push("", "Status is advisory; queries require a configured, available, version-verified TrendRadar.");
   console.log(lines.join("\n"));
 }
 
+function printManaged(data: RadarInstallResult | RadarUpdateResult): void {
+  console.log(data.message);
+  console.log(`  dir:     ${data.installDir}`);
+  if (data.version !== null) console.log(`  installed: TrendRadar ${data.version} / MCP ${data.mcpVersion ?? "?"} (${data.tag ?? "?"})`);
+  if (data.previousVersion !== null && data.changed) console.log(`  previous: ${data.previousVersion}`);
+  if (data.backup !== null) console.log(`  backup:  ${data.backup}`);
+  if (data.changed) console.log("  next:    mygrace radar status --path . --format json");
+}
+
 export const radarCommand = defineCommand({
   meta: {
     name: "radar",
     description:
-      "Optional external TrendRadar MCP integration (ADR-18): read-only status, local-data queries and allowlisted calls over stdio or loopback HTTP; GPL-3.0 tool stays external",
+      "Optional external TrendRadar MCP integration (ADR-18): read-only status, local-data queries and allowlisted calls over stdio or loopback HTTP; explicit CLI-only managed install/update/uninstall; GPL-3.0 tool stays external",
   },
   args: {
     action: { type: "positional", description: "Radar mode (status, tools, latest, trending, search, ...)", default: "status" },
@@ -736,12 +760,16 @@ export const radarCommand = defineCommand({
     "include-summary": { type: "boolean", default: false, description: "Include summaries for RSS/web-search items" },
     tool: { type: "string", description: "Tool name for call mode (must be allowlisted)" },
     args: { type: "string", description: "JSON object arguments for call mode" },
+    version: { type: "string", description: "TrendRadar tag/version for install/update (e.g. v6.12.0; must satisfy tested ranges)" },
+    check: { type: "boolean", default: false, description: "With update: only check whether a compatible update is available (no writes)" },
+    "check-updates": { type: "boolean", default: false, description: "With status: also check the latest compatible tag on GitHub (network)" },
+    force: { type: "boolean", default: false, description: "With install: reinstall an existing managed install (preserves config/output)" },
   },
   run: async ({ args }) => {
     const format = parseOutputFormat(args.format);
     const raw = args as Record<string, unknown>;
     const input = typeof raw.path === "string" ? raw.path : ".";
-    await runCommandOutcome<RadarData | RadarStatusData | Record<string, unknown>>(format, { command: "radar" }, async () => {
+    await runCommandOutcome<RadarData | RadarStatusData | RadarInstallResult | RadarUpdateResult | Record<string, unknown>>(format, { command: "radar" }, async () => {
       const root = tryFindProjectRoot(input) ?? resolve(input);
       const loaded = tryLoadConfig(root);
       if (!loaded.ok) throw loaded.error;
@@ -757,11 +785,40 @@ export const radarCommand = defineCommand({
             }
             console.log(`\nAllowed tools (${RADAR_ALLOWED_TOOLS.length}): ${RADAR_ALLOWED_TOOLS.join(", ")}`);
             console.log(`Excluded by design: ${RADAR_EXCLUDED_TOOLS.join(", ")}`);
+            console.log(`Managed actions (CLI only, never downloads on query): ${RADAR_MANAGED_ACTIONS.join(", ")}`);
           },
         };
       }
+      if (action === "install" || action === "update" || action === "uninstall") {
+        if (action === "install" && raw.check === true) {
+          throw new UsageError("--check is only valid with `mygrace radar update`.");
+        }
+        const releaseVersion = typeof raw.version === "string" && raw.version.trim() !== "" ? raw.version.trim() : undefined;
+        const force = raw.force === true;
+        if (action === "install") {
+          const data = await installRadar({ root, config: loaded.result.config, env: process.env, version: releaseVersion, force });
+          return {
+            envelope: createEnvelope({ data, meta: { command: "radar", root } }),
+            print: () => printManaged(data),
+          };
+        }
+        if (action === "update") {
+          const data = await updateRadar({ root, config: loaded.result.config, env: process.env, version: releaseVersion, force, check: raw.check === true });
+          return {
+            envelope: createEnvelope({ data, meta: { command: "radar", root } }),
+            print: () => printManaged(data),
+          };
+        }
+        const data = uninstallRadar({ root, config: loaded.result.config, env: process.env });
+        return {
+          envelope: createEnvelope({ data, meta: { command: "radar", root } }),
+          print: () => printManaged(data),
+        };
+      }
       if (action === "status") {
-        const { envelope, data } = await runRadarStatus(root, loaded.result.config);
+        const { envelope, data } = await runRadarStatus(root, loaded.result.config, process.env, {
+          checkUpdates: raw["check-updates"] === true,
+        });
         return { envelope, print: () => printStatus(data, root) };
       }
       const { data, envelope } = await runRadar(action, raw, { root, config: loaded.result.config });

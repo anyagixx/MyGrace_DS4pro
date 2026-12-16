@@ -148,10 +148,13 @@ denial-of-service tests against other people's projects or infrastructure.
 ### What MyGRACE never does
 
 - **No telemetry and no analytics.** No usage data is collected or sent.
-- **No network requests of its own.** The CLI and MCP server contain no HTTP
-  client and the MCP transport is stdio. Network access can only happen
-  indirectly through the explicit install command or through a project command
-  you approved.
+- **No unsolicited network requests.** The CLI/MCP server send no telemetry and
+  read-only commands do not access the network. Explicit opt-in network paths
+  are: `context guidance --registry`, `radar install`, `radar update [--check]`,
+  `radar status --check-updates` (official GitHub API/raw/codeload for the
+  external TrendRadar, then `uv sync` to PyPI), the explicit DSH install
+  command, and project commands you approved. The MCP `mygrace_radar` tool is
+  read-only and never installs or updates external code.
 - **No shell interpolation.** Commands are executed with
   `spawnSync(file, args)` / `execFile(file, args)` — arguments are passed as an
   array, never through `sh -c` and never string-concatenated.
@@ -247,7 +250,7 @@ Explicit by design; update it when a wave lands.
 | `<test-files>` / id / path guards (traversal, flag injection, NUL) | **enforced** | `src/grace-paths.ts`, `src/grace-test.ts` |
 | MCP argument validation and no-PATH launcher | **enforced** | `src/grace-mcp.ts`, `src/grace-mcp-commands.ts` |
 | MCP `mygrace_trust` is read-only; `allowUnsafeCommands` is not exposed to MCP | **enforced** (regression tests) | `src/grace-mcp-commands.ts`, `test/grace-mcp-runtime.test.ts` |
-| No telemetry / no network code in the CLI | **enforced** (no network imports in `src/`) | whole tree |
+| No telemetry / no unsolicited network; explicit opt-in network paths only | **enforced** (no telemetry; MCP `mygrace_radar` has no install/update actions; installer is CLI-only, explicit-tag, staged/verified) | `src/grace-radar.ts`, `src/grace-radar-install.ts`, `SECURITY.md` |
 | Exit codes `0/1/2/3` + JSON envelope | **enforced** for `lint`, `test`, `verify`, `trust`, `packet`, `doctor`, `status`, `context-cost` | `src/grace-errors.ts` + command modules |
 | Packaged tarball contains every runtime file | **enforced** (`bun run pack:smoke`) | `scripts/pack-smoke.ts` |
 | `trust` is registered in the CLI entry point | **enforced** (`mygrace trust --help`; `trust --check/--diff/--revoke`) | `src/grace.ts`, `src/grace-test.ts` |

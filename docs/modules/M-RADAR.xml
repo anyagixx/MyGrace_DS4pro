@@ -2,7 +2,7 @@
 <M-RADAR NAME="TrendRadar external integration" TYPE="INTEGRATION" STATUS="done">
   <purpose>Talk to a separately installed, GPL-3.0 TrendRadar MCP server over stdio or loopback HTTP for read-only local-data queries (news, RSS, stored web-search, trends, summaries), without bundling/copying TrendRadar or changing the core gates (ADR-18).</purpose>
   <path>src/grace-radar.ts</path>
-  <depends>M-CONFIG,M-INTEGRATIONS,M-ERRORS,M-TEST,M-COMMON</depends>
+  <depends>M-CONFIG,M-INTEGRATIONS,M-ERRORS,M-TEST,M-COMMON,M-RADAR-INSTALL</depends>
   <verification-ref>V-M-RADAR</verification-ref>
 
   <annotations>
@@ -17,14 +17,15 @@
 
   <CrossLink to="M-INTEGRATIONS" relation="TrendRadar detection/version ranges/root/bin/url and kill switches live in the ADR-9 registry extension." />
   <CrossLink to="M-CONFIG" relation="integrations.trendradar validation (transport, loopback URL, ranges, timeout)." />
-  <CrossLink to="M-MCP-COMMANDS" relation="`mygrace_radar` (22nd tool) maps JSON arguments to the radar CLI." />
+  <CrossLink to="M-MCP-COMMANDS" relation="`mygrace_radar` (22nd tool) maps JSON arguments to the radar query CLI; never installs/updates." />
+  <CrossLink to="M-RADAR-INSTALL" relation="Explicit CLI-only managed install/update/uninstall and update checks; read-only queries never download/update." />
   <CrossLink to="M-DOCTOR" relation="doctor surfaces TrendRadar detection findings." />
 
   <contract>
     <purpose>Bring TrendRadar's local hot-news/RSS/web-search/trend intelligence into MyGRACE as an opt-in, read-only external context source.</purpose>
     <inputs>
       <param name="root" type="string" description="MyGRACE project root." />
-      <param name="config" type="MyGraceConfig" description="integrations.trendradar: enabled, transport, root, bin, url, versionRange, mcpVersionRange, timeoutMs." />
+      <param name="config" type="MyGraceConfig" description="integrations.trendradar: enabled, transport, root, bin, installDir, url, versionRange, mcpVersionRange, timeoutMs." />
       <param name="mode" type="string" description="Curated radar mode or call + allowlisted tool + JSON args." />
       <param name="env" type="NodeJS.ProcessEnv" description="Optional env overrides/kill switches (MYGRACE_TRENDRADAR*, MYGRACE_INTEGRATIONS)." />
     </inputs>
@@ -43,7 +44,7 @@
   </contract>
 
   <notes>
-    <note-1>External optional integration (ADR-18): TrendRadar is GPL-3.0 and is not bundled or copied; MyGRACE communicates only over MCP. Queries use local TrendRadar data; network tools are excluded in Phase 1.</note-1>
+    <note-1>External optional integration (ADR-18): TrendRadar is GPL-3.0 and is not bundled or copied; MyGRACE communicates only over MCP. Queries use local TrendRadar data; network tools are excluded. Explicit CLI lifecycle (install/update/uninstall) lives in M-RADAR-INSTALL; normal queries never download/update.</note-1>
     <note-2>Session policy: argv-only stdio with shell:false, scrubbed env, cwd=root; loopback-only HTTP (127.0.0.1/localhost/::1); one short-lived session, always closed; timeouts and 256 KB output cap; no trust/unsafe flags.</note-2>
     <note-3>Pinned tested ranges: TrendRadar >=6.12 &lt;6.13, MCP >=4.2 &lt;4.3; version files version/version_mcp; both must match or queries are refused.</note-3>
     <note-4>Tests use fake stdio/HTTP MCP servers + CLI E2E (no real TrendRadar in CI); re-runnable real smoke: `MYGRACE_TRENDRADAR_ROOT=... bun run test:integrations:trendradar` (recorded in ADR-18/README).</note-4>

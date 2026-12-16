@@ -9,6 +9,67 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.20.0] — 2026-12-16
+
+Managed external TrendRadar lifecycle: explicit, verified install/update/uninstall with tested-tag selection and user-data preservation; read-only queries and MCP never download or auto-update.
+
+### Added
+
+- **`M-RADAR-INSTALL`** (`src/grace-radar-install.ts`, `V-M-RADAR-INSTALL`,
+  `test/grace-radar-install.test.ts`): managed external TrendRadar lifecycle
+  with injectable network/uv/tar side effects and one tiny real tar fixture.
+- **CLI lifecycle actions:** `mygrace radar install [--version <tag>] [--force]`,
+  `mygrace radar update [--check] [--version <tag>]`, `mygrace radar uninstall`,
+  and `mygrace radar status --check-updates`. Managed actions are CLI-only;
+  `mygrace_radar` remains read-only.
+- **Tested-tag selection:** GitHub tags → raw `version`/`version_mcp` →
+  newest tag satisfying both configured ranges; explicit out-of-range tags
+  fail with `RADAR_VERSION_UNSUPPORTED`.
+- **Verified staging install:** official tag tarball (128 MB cap), tar entry
+  guard + `--strip-components=1`, required `version`/`version_mcp`/`mcp_server`,
+  `uv sync` (configured `MYGRACE_TRENDRADAR_UV` or PATH), atomic swap and
+  `.trendradar-backup-*` backup; `state.json` records source/version/commit.
+- **Data preservation:** existing `config/`, `output/` and `.env` survive
+  install/update; the installer refuses pre-existing unmanaged directories, the
+  filesystem root and the project root.
+- **Managed folder resolution:** `integrations.trendradar.installDir` (default
+  `~/.mygrace/integrations/trendradar`), `MYGRACE_TRENDRADAR_INSTALL_DIR`
+  override, `~/`/relative resolution; detection auto-uses the managed folder
+  when `root` is unset (`installDir`/`managed` fields in status).
+- **Update visibility:** `update --check` (no writes) returns installed/latest/
+  updateAvailable/latest*; `status --check-updates` attaches an update check
+  and reports network errors as data. Installer tests cover selection,
+  install/update/uninstall, preservation/backup, unmanaged/unsafe dirs, missing
+  uv, network/archive errors, auto-detection and tar extraction (11 tests).
+
+### Changed
+
+- **Config:** `integrations.trendradar.installDir` (null default) validated and
+  serialized; `resolveRadarInstallDir()` exported from `M-CONFIG`.
+- **Docs/evidence:** README managed-install/update section and config/CLI
+  tables; ADR-18 amended; SECURITY network claims now distinguish explicit
+  opt-in paths from read-only/no-telemetry behavior; new module/verification/
+  plan step and requirement link; counts updated (35 modules/verifications,
+  856 tests / 45 files, 47 declared test files).
+- **Docs accuracy:** `radar status` `updates` data and CLI text mention the new
+  lifecycle; read-only query behavior and allowlist are unchanged.
+
+### Security
+
+- Read-only `radar` queries, MCP `mygrace_radar`, integration detection and all
+  core gates never download, install, update or auto-fetch external code; no
+  per-call automatic update. Network occurs only in explicit CLI actions
+  (GitHub API/raw/codeload + `uv sync` to PyPI), with bounded timeouts and
+  archive size.
+- Only official `sansan0/TrendRadar` tags inside tested ranges are installed;
+  `master`/unreviewed code is never downloaded; no TrendRadar code is vendored
+  (GPL-3.0 stays external).
+- Real-install smoke on 2026-12-16: `radar install` installed TrendRadar
+  6.12.0 / MCP 4.2.0 into `~/.mygrace/integrations/trendradar`; managed status
+  connected, `update --check` up to date, `news-by-date --range 2025-12-27
+  --limit 2` returned 2 stored items. Code/dependency refresh does not refresh
+  news data — TrendRadar's own crawler/RSS/web-search schedule remains required.
+
 ## [4.19.0] — 2026-12-16
 
 Review-feedback fixes with regression tests + stronger TrendRadar tests.

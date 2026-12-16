@@ -1,0 +1,62 @@
+<!-- Module contract for M-RADAR-INSTALL. Target 30-80 lines (sizeBudgets.module); keep it a contract, not an implementation log. -->
+<M-RADAR-INSTALL NAME="Managed TrendRadar installer" TYPE="INTEGRATION" STATUS="done">
+  <purpose>Explicitly install, update and uninstall the separately distributed GPL-3.0 TrendRadar application into a managed user folder (~/.mygrace/integrations/trendradar by default), choosing only tags whose version/version_mcp satisfy MyGRACE's tested ranges, preserving user config/output and keeping the previous install as a backup (ADR-18).</purpose>
+  <path>src/grace-radar-install.ts</path>
+  <depends>M-CONFIG,M-INTEGRATIONS,M-ERRORS</depends>
+  <verification-ref>V-M-RADAR-INSTALL</verification-ref>
+
+  <annotations>
+    <export-RADAR_MANAGED_ACTIONS PURPOSE="Explicit CLI-only lifecycle actions (install, update, uninstall); never part of MCP mygrace_radar or read-only queries." />
+    <export-readRadarInstallState PURPOSE="Defensive state.json parser in the managed install folder; null means not managed (installer never touches unmanaged folders)." />
+    <export-normalizeRadarTag PURPOSE="Accept 6.12.0/v6.12.0/refs/tags/v6.12.0 and reject non-semver or unsafe input with USAGE." />
+    <export-selectRadarRelease PURPOSE="Resolve tags from the official sansan0/TrendRadar repo, read version/version_mcp raw files, and pick the newest tag compatible with both configured ranges; explicit out-of-range tags are refused." />
+    <export-installRadar PURPOSE="Download the selected official tag tarball into a staging folder, verify version/version_mcp/mcp_server, preserve config/output/.env from an existing managed install, run uv sync, atomically swap and keep a backup." />
+    <export-updateRadar PURPOSE="Check (no writes) or update to the newest compatible tag; preserve user data, record previous version/backup, and no-op when already up to date." />
+    <export-uninstallRadar PURPOSE="Remove only a managed install (state.json present); refuse unmanaged directories." />
+    <export-checkRadarUpdates PURPOSE="Read-only installed-vs-latest-compatible check used by update --check and status --check-updates (network; never auto-installs)." />
+    <export-checkRadarUpdatesSafe PURPOSE="Best-effort update check for status, reporting network errors as data instead of failing the status command." />
+    <export-extractTarGz PURPOSE="Reject absolute/.. tar entries, then extract with strip-components=1 via argv-only tar." />
+  </annotations>
+
+  <CrossLink to="M-CONFIG" relation="integrations.trendradar.installDir plus resolveRadarInstallDir precedence (env → config → home default, ~ and relative resolution)." />
+  <CrossLink to="M-INTEGRATIONS" relation="Read-only resolver auto-detects the managed folder when root is unset; status reports installDir/managed; version ranges are shared." />
+  <CrossLink to="M-RADAR" relation="CLI `mygrace radar install|update|uninstall` plus `status --check-updates`; MCP mygrace_radar stays read-only and never downloads/updates." />
+  <CrossLink to="M-ERRORS" relation="Typed RADAR_INSTALL_* / RADAR_* codes and exit codes 1/2 via MyGraceError." />
+
+  <contract>
+    <purpose>Keep TrendRadar current without silent per-call downloads: explicit, verified, reversible management of a separate external install.</purpose>
+    <inputs>
+      <param name="root" type="string" description="MyGRACE project root (config + installDir resolution; never the install destination)." />
+      <param name="config" type="MyGraceConfig" description="integrations.trendradar ranges, installDir, transport/root/bin/url." />
+      <param name="env" type="NodeJS.ProcessEnv" description="MYGRACE_TRENDRADAR_INSTALL_DIR, MYGRACE_TRENDRADAR_UV, HOME, PATH; kill switches honored by detection." />
+      <param name="version" type="string|undefined" description="Optional explicit tag; must be an existing tag inside the tested ranges." />
+      <param name="check" type="boolean" description="For update: compare only; never write or download." />
+      <param name="force" type="boolean" description="For install/update: reinstall/redo even when already current; still preserves config/output." />
+    </inputs>
+    <outputs>
+      <param name="data" type="RadarInstallResult|RadarUpdateResult" description="action, installDir, changed, tag/version/mcpVersion, previousVersion, backup, message, source; update also reports updateAvailable/latest*." />
+      <param name="envelope" type="ResultEnvelope" description="Standard ADR-8 JSON envelope; changed false for no-op/check; text summary for CLI." />
+      <param name="status.updates" type="RadarUpdateCheck" description="With radar status --check-updates: installed/latest/updateAvailable or error." />
+    </outputs>
+    <errors>
+      <error code="RADAR_INSTALL_NETWORK" description="GitHub tags/version/archive request failed, malformed metadata, or no tags — exit 1; no existing install modified." />
+      <error code="RADAR_INSTALL_ARCHIVE" description="Unsafe/incomplete archive or mismatched version files — exit 1; staging cleaned." />
+      <error code="RADAR_INSTALL_UV" description="uv missing or uv sync failed/timed out — exit 2 when missing, 1 on failure; previous install intact." />
+      <error code="RADAR_INSTALL_DIR_UNSAFE" description="Install dir is filesystem root or the project root — exit 2." />
+      <error code="RADAR_INSTALL_UNMANAGED" description="Target exists without manageable state.json; refuse to clobber — exit 2." />
+      <error code="RADAR_ALREADY_INSTALLED" description="install without --force on an existing managed dir — exit 2; use update or --force." />
+      <error code="RADAR_NOT_INSTALLED" description="update/uninstall without a managed install — exit 2." />
+      <error code="RADAR_VERSION_NOT_FOUND" description="Requested tag missing — exit 2." />
+      <error code="RADAR_VERSION_UNSUPPORTED" description="Requested tag outside tested version ranges — exit 2." />
+      <error code="RADAR_NO_COMPATIBLE_VERSION" description="No tag satisfies both tested ranges — exit 1; no files changed." />
+      <error code="USAGE" description="Invalid tag format or flag combination — exit 2." />
+    </errors>
+  </contract>
+
+  <notes>
+    <note-1>Network is explicit only: `radar install/update [--check]` and `status --check-updates` (GitHub API/raw/codeload; uv sync to PyPI). Normal queries and MCP mygrace_radar never download or update; no automatic per-call update.</note-1>
+    <note-2>Managed layout: installDir is the TrendRadar root for the read-only adapter; state.json records schema/tag/version/mcpVersion/commit/source/installedAt/installedBy. Backups `.trendradar-backup-*` stay next to installDir; config/, output/ and .env survive install/update.</note-2>
+    <note-3>Version policy: only tags whose version/version_mcp satisfy settings.versionRange/mcpVersionRange; newest such tag is selected. Newer incompatible releases require a MyGRACE release with updated tested ranges, not silent execution.</note-3>
+    <note-4>Dependencies: uv must be on PATH or MYGRACE_TRENDRADAR_UV; tar must exist. No code is vendored; GPL-3.0 TrendRadar is fetched from its official repository and keeps its own license/config/data.</note-4>
+  </notes>
+</M-RADAR-INSTALL>

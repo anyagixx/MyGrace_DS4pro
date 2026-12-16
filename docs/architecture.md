@@ -6,7 +6,7 @@ Decisions and their rationale live in [`ROADMAP.md`](../ROADMAP.md) §4 (ADR-1 �
 ADR-8); the change workflow lives in [`CONTRIBUTING.md`](../CONTRIBUTING.md); the
 trust boundary lives in [`SECURITY.md`](../SECURITY.md).
 
-> **Snapshot:** **v4.19.0** source tree after the trust-hardening pass: strict XML
+> **Snapshot:** **v4.20.0** source tree after the managed-TrendRadar installer pass: strict XML
 > layer, typed errors/exit codes, safe ids/paths, project config (including
 > `trace`), lint teeth with incremental `--changed`, trust-gated argv execution
 > with command-level hashes, hardened read-only MCP trust surface, atomic
@@ -15,8 +15,8 @@ trust boundary lives in [`SECURITY.md`](../SECURITY.md).
 > lifecycle and scaffold commands, structured `<evidence>`, and the v4 MCP
 > hardening (no write-capable trust or unsafe override over MCP).
 > **The repository governs itself:** `mygrace ci --path .` passes on `docs/`
-> (34 modules, 5 phases with 4 done and 1 wip, 34 verifications, 46 declared test
-> files, lint 0/0) and the suite is **845 tests across 44 files**. The opt-in DSH
+> (35 modules, 5 phases with 4 done and 1 wip, 35 verifications, 47 declared test
+> files, lint 0/0) and the suite is **856 tests across 45 files**. The opt-in DSH
 > status panel is LIVE (not exercised in a live GUI session in CI), and
 > distribution is tag-driven GitHub Releases (no npm). The CLI exposes **18
 > top-level commands**; the MCP server exposes **22 tools**. The enforcement
@@ -350,7 +350,7 @@ The tool's credibility depends on this table being true.
 | No shell interpolation | Commands run argv-only; shell-style commands additionally need explicit opt-in | `grace-test.ts` (`tokenizeCommand`, `inspectCheckCommand`, `spawnSync(..., { shell: false })`) | **enforced** |
 | Layout and budgets are configurable | No hardcoded `src/` in new code; caps/budgets/runner from config | `grace-config.ts`; lint caps/budgets detectors; doctor/status/context/test/verify | **enforced** |
 | Index caps and size budgets are enforced | Index line caps = errors (per shard: `indexCaps.graph`), entity size ranges = warnings, both from config | `grace-lint.ts` (`lintIndexCaps`, `lintEntityBudgets`), `grace-shard.ts` | **enforced** |
-| Sharded indexes stay valid and transparent | Root references resolve inside `docs/`, declared counts match actual entries, ids are unique across shards, every shard respects the cap; `list`/`find`/`status`/`ci`/`test`/`verify` read the same union; `module show` reads the entity directly | `grace-shard.ts` (`loadGraphIndex*`, `resolveShardPath`), `grace-lint.ts`, `grace-module.ts`; scale test `test/grace-shard.test.ts` (150 modules / 3 shards) | **enforced** (unit + synthetic-scale test; repo flat 34 modules 0/0) |
+| Sharded indexes stay valid and transparent | Root references resolve inside `docs/`, declared counts match actual entries, ids are unique across shards, every shard respects the cap; `list`/`find`/`status`/`ci`/`test`/`verify` read the same union; `module show` reads the entity directly | `grace-shard.ts` (`loadGraphIndex*`, `resolveShardPath`), `grace-lint.ts`, `grace-module.ts`; scale test `test/grace-shard.test.ts` (150 modules / 3 shards) | **enforced** (unit + synthetic-scale test; repo flat 35 modules 0/0) |
 | Any configured language works | Layout, extensions, ignores and fallback runner come from config; a non-TS module `PATH` resolves; Python `#` / Go `//` dialects are understood | `grace-config.ts`, `grace-lint.ts`, `grace-status.ts`, `grace-ci.ts`, `grace-test.ts`; `test/grace-language.test.ts` + CI `language-matrix` job | **enforced** (Python/Go fixtures) |
 | MCP catalog cannot drift | One catalog for names, schemas and mappings; arguments validated | `grace-mcp-commands.ts` (`TOOLS`, `TOOL_NAMES`, `validateToolArgs`), `grace-mcp.ts` | **enforced**: 22 tools, including `mygrace_trust` (read-only check), `mygrace_trust`, `mygrace_ci`, `mygrace_trace`, `mygrace_impact`, `mygrace_next`, `mygrace_projects`, `mygrace_integrations`, `mygrace_diagram` |
 | External integrations cannot break the core | Integrations are optional: missing/disabled/unsupported tools yield `INTEGRATION_*` findings and the command keeps its output and exit code; out-of-range versions are never used; the adapter allowlist is read-only | `grace-integrations.ts` (`resolveIntegration`, `integrationFindings`), `grace-code-graph.ts` (allowlist, timeouts), `test/grace-integrations.test.ts`, `test/grace-code-graph.test.ts`, `test/grace-diagram.test.ts` | **enforced** (unit + fake-Octocode/fake-Archify contracts; real-binary smoke stays manual — Octocode 0.29.2 MCP startup on our host, Archify 3.2/3.3 verified manually) |

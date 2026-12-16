@@ -709,7 +709,8 @@ export const TOOLS: readonly ToolDefinition[] = [
       "Optional external TrendRadar MCP integration (ADR-18): read-only status, curated local-data queries " +
       "(latest/trending/search/rss/web-search/trend/insights/sentiment/related/summary/aggregate/compare/dates/range/format-guide) " +
       "or a generic allowlisted `call`. TrendRadar is a separately installed GPL-3.0 tool (stdio or loopback HTTP); " +
-      "queries require a configured, version-verified installation; no write/network/secret-bearing tools. " +
+      "this MCP tool is read-only and never installs/updates — manage the managed folder with the CLI `mygrace radar install|update|uninstall` " +
+      "or configure a version-verified installation (the managed folder is auto-detected when root is unset); no write/network/secret-bearing tools. " +
       ROOT_NOTE,
     inputSchema: {
       type: "object",

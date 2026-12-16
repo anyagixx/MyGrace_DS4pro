@@ -391,5 +391,8 @@ describe("loadConfig() integrations", () => {
     expectConfigError(JSON.stringify({ integrations: { trendradar: { mcpVersionRange: "latest" } } }), [
       '"integrations.trendradar.mcpVersionRange" must be a range like ">=6.12 <6.13"',
     ]);
+    expectConfigError(JSON.stringify({ integrations: { trendradar: { installDir: "" } } }), [
+      '"integrations.trendradar.installDir" must be a non-empty string or null',
+    ]);
   });
 });

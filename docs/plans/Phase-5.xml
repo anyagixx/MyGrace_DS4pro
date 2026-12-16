@@ -20,6 +20,7 @@
   <step-17 module="M-INSTALL-FS" description="Installer filesystem/backup helpers extracted and verified." status="done" />
   <step-18 module="M-LINT-GIT" description="Lint changed-scope resolver extracted and verified." status="done" />
   <step-19 module="M-RADAR" description="External TrendRadar MCP integration (ADR-18): read-only local-data radar over stdio/loopback HTTP, pinned versions, typed degradation." status="done" />
+  <step-20 module="M-RADAR-INSTALL" description="Managed external TrendRadar lifecycle (ADR-18): explicit install/update/uninstall, compatible-tag selection, verified staging, config/output preservation, atomic swap/backup, update check; read-only queries never auto-download." status="done" />
   <step-16 module="M-CODE-GRAPH" description="Octocode code-graph adapter remains optional, trust-gated and scoped." status="done" />
 
   <outcome>

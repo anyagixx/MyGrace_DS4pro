@@ -27,7 +27,8 @@
 // END_MODULE_MAP
 
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { homedir } from "node:os";
+import { isAbsolute, join, resolve } from "node:path";
 import { ConfigError } from "./grace-errors";
 
 export const CONFIG_FILENAME = "mygrace.config.json";
@@ -73,6 +74,8 @@ export interface TrendRadarIntegrationSettings {
   root: string | null;
   /** Executable or wrapper; null = env/auto (<root>/.venv python or uv). */
   bin: string | null;
+  /** Managed install directory; null = ~/.mygrace/integrations/trendradar (env MYGRACE_TRENDRADAR_INSTALL_DIR overrides). */
+  installDir: string | null;
   /** Loopback MCP endpoint for transport=http. */
   url: string;
   /** Tested TrendRadar app range (version file). */
@@ -217,6 +220,7 @@ export const DEFAULT_CONFIG: MyGraceConfig = {
       transport: "stdio",
       root: null,
       bin: null,
+      installDir: null,
       url: "http://127.0.0.1:3333/mcp",
       versionRange: ">=6.12 <6.13",
       mcpVersionRange: ">=4.2 <4.3",
@@ -231,6 +235,31 @@ export const DEFAULT_CONFIG: MyGraceConfig = {
 /** Absolute path of the config file for a project root. */
 export function configPath(projectRoot: string): string {
   return join(projectRoot, CONFIG_FILENAME);
+}
+
+/**
+ * Resolve the managed TrendRadar install directory (v4.20.0).
+ *
+ * Precedence: env `MYGRACE_TRENDRADAR_INSTALL_DIR` → config
+ * `integrations.trendradar.installDir` → `$HOME/.mygrace/integrations/trendradar`.
+ * `~` expands to the home directory; a relative configured path resolves against
+ * the project root. Used for auto-detection when `root` is unset and by the
+ * explicit `mygrace radar install/update/uninstall` commands.
+ */
+export function resolveRadarInstallDir(
+  config: MyGraceConfig,
+  projectRoot: string,
+  env: NodeJS.ProcessEnv = process.env
+): string {
+  const home = (env.HOME ?? env.USERPROFILE ?? homedir()).trim() || homedir();
+  const settings = config.integrations.trendradar;
+  const envDir = env.MYGRACE_TRENDRADAR_INSTALL_DIR?.trim();
+  let candidate = envDir !== undefined && envDir !== "" ? envDir : settings.installDir?.trim() ?? "";
+  if (candidate === "") candidate = join(home, ".mygrace", "integrations", "trendradar");
+  if (candidate === "~") candidate = home;
+  else if (candidate.startsWith("~/") || candidate.startsWith("~\\")) candidate = join(home, candidate.slice(2));
+  else if (!isAbsolute(candidate)) candidate = resolve(projectRoot, candidate);
+  return resolve(candidate);
 }
 
 export interface ConfigLoadResult {
@@ -423,7 +452,7 @@ const OCTOCODE_KEYS = new Set(["enabled", "bin", "versionRange", "timeoutMs"]);
 const ARCHIFY_KEYS = new Set(["enabled", "bin", "versionRange", "timeoutMs", "outputDir"]);
 const CAPSULE_KEYS = new Set(["enabled", "dir", "allowMutatingPrograms"]);
 const MWG_KEYS = new Set(["enabled", "bin", "versionRange", "timeoutMs"]);
-const TRENDRADAR_KEYS = new Set(["enabled", "transport", "root", "bin", "url", "versionRange", "mcpVersionRange", "timeoutMs"]);
+const TRENDRADAR_KEYS = new Set(["enabled", "transport", "root", "bin", "installDir", "url", "versionRange", "mcpVersionRange", "timeoutMs"]);
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 
 function applyIntegrations(value: unknown, config: MyGraceConfig, issues: string[]): void {
@@ -588,6 +617,12 @@ function applyIntegrations(value: unknown, config: MyGraceConfig, issues: string
       else if (typeof trendradar.root !== "string" || trendradar.root.trim() === "") {
         issues.push('"integrations.trendradar.root" must be a non-empty string or null');
       } else config.integrations.trendradar.root = trendradar.root.trim();
+    }
+    if (trendradar.installDir !== undefined) {
+      if (trendradar.installDir === null) config.integrations.trendradar.installDir = null;
+      else if (typeof trendradar.installDir !== "string" || trendradar.installDir.trim() === "") {
+        issues.push('"integrations.trendradar.installDir" must be a non-empty string or null');
+      } else config.integrations.trendradar.installDir = trendradar.installDir.trim();
     }
     if (trendradar.url !== undefined) {
       const url = loopbackUrl(trendradar.url, "trendradar");

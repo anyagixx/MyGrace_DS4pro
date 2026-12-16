@@ -1,0 +1,28 @@
+<!-- Canonical verification entry. <module-checks> is read by mygrace verify/verify; commands are trust-gated (run `mygrace trust` after review). -->
+<V-M-RADAR-INSTALL MODULE="M-RADAR-INSTALL" PRIORITY="high" STATUS="done">
+  <test-files>
+    <file>test/grace-radar-install.test.ts</file>
+  </test-files>
+
+  <module-checks>
+    <check-1>bun test test/grace-radar-install.test.ts</check-1>
+  </module-checks>
+
+  <scenarios>
+    <scenario-1 kind="success">Install dir resolution follows env → config → home default, expands ~ and relative paths; tag normalization accepts 6.12.0/v6.12.0 and rejects unsafe input; managed root is auto-detected when root is unset.</scenario-1>
+    <scenario-2 kind="success">Release selection picks the newest tag satisfying both tested ranges, honors an explicit compatible tag, and reports commit/version/version_mcp.</scenario-2>
+    <scenario-3 kind="success">install downloads the selected tag, verifies version files/mcp_server, runs uv sync (injected), records state.json and preserves config/output/.env across update.</scenario-3>
+    <scenario-4 kind="success">update --check performs no writes and reports updateAvailable/latest*; update swaps atomically, keeps a backup with the old version, and is a no-op when current; uninstall removes only managed installs.</scenario-4>
+    <scenario-5 kind="failure">Unsupported/missing tags, no compatible tag, network/metadata failures, malformed archives, missing uv, unsafe install dirs, unmanaged dirs and already-installed/non-installed misuse all produce typed errors; user files stay intact.</scenario-5>
+    <scenario-6 kind="success">checkRadarUpdatesSafe returns missing-install/network-error data without throwing; real tar extraction with strip-components=1 succeeds.</scenario-6>
+  </scenarios>
+
+  <required-log-markers>
+    <marker-1>No runtime log markers; behavior is asserted through typed errors, data envelopes and filesystem state.</marker-1>
+  </required-log-markers>
+
+  <notes>
+    <note-1>Covered by test/grace-radar-install.test.ts (11 tests; all network/uv/tar side effects injected except one tiny tar fixture; no real GitHub/uv in CI).</note-1>
+    <note-2>Real-install smoke on 2026-12-16: `mygrace radar install` installed TrendRadar 6.12.0 / MCP 4.2.0 into ~/.mygrace/integrations/trendradar; status connected, update --check no-op, news-by-date returned 2 items; recorded in ADR-18.</note-2>
+  </notes>
+</V-M-RADAR-INSTALL>

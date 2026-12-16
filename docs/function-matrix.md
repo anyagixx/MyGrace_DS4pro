@@ -1,6 +1,6 @@
 # MyGRACE — матрица функций: что делает, как вызывать, кому
 
-**Версия:** v4.19.0 · **Актуальный справочник:** [README — Complete tool and feature catalog](../README.md#complete-tool-and-feature-catalog)
+**Версия:** v4.20.0 · **Актуальный справочник:** [README — Complete tool and feature catalog](../README.md#complete-tool-and-feature-catalog)
 
 Это практическая карта всех поверхностей MyGRACE: CLI (19 команд), MCP (22 инструмента),
 15 навыков (skills), git/DSH/CI guardrails, опциональные интеграции и служебные
@@ -132,7 +132,7 @@
 | **`guidancePacks`** | Локальные/CLI-пакеты для `context guidance` с lockfile, подписью Ed25519 и registry provenance. | `mygrace context guidance "<query>" --path .`; `--lock`, `--check-lock`, `--keygen`, `--sign`, `--registry` | CLI-пакеты trust-gated; результат — untrusted reference; drift пакета при наличии lockfile пропускается. | **H** (настраивает/lock), **A** (использует) |
 | **`capsule list` / `show` / `validate`** | Просмотр и валидация allowlisted-рутин (capsules) и их qualification. | `mygrace capsule list --path .`<br>`mygrace capsule show <name> --path .`<br>`mygrace capsule validate --path .`<br>MCP: `mygrace_capsule_list` | Capsules отключены по умолчанию (`integrations.capsules.enabled=false`); read-only allowlist; schema/allowlist/bindings проверяются. | **B / A** |
 | **`capsule qualify` / `run` / `continue`** | Квалифицирует капсулу на fixture, запускает квалифицированную рутину, останавливается на judgment-шаге и продолжает по run-id. | `mygrace capsule qualify daily-check --fixture <path> --path .`<br>`mygrace capsule run daily-check --module M-LINT --path .`<br>`mygrace capsule continue <run-id> --path .`<br>MCP: `mygrace_capsule_run` | Экспериментально; `--allow-unqualified` только для разработки. Run останавливается на решении и печатает команду продолжения; не мутирующие программы по умолчанию. | **A** (эксперим.), **H** (включает) |
-| **`radar`** | Опциональный внешний read-only доступ к TrendRadar MCP: новости/тренды/RSS/сохранённый web-search/аналитика. 23 режима + `call`. | `mygrace radar status --path .`<br>`mygrace radar latest --limit 20 --path .`<br>`mygrace radar news-by-date --range 2025-12-27 --path .`<br>`mygrace radar search --query "AI" --range "today" --path .`<br>`mygrace radar call --tool search_news --args '{"query":"AI"}' --path .`<br>MCP: `mygrace_radar` | **Внешний GPL-3.0 TrendRadar** (не входит в MyGRACE); настройка `integrations.trendradar` (stdio через `root`/`bin`/`.venv`/`uv` или HTTP loopback), pinned `6.12.x`/`4.2.x`; 21 read-only tool разрешён, 10 (сеть/мутации/секреты) исключены. Нет/несовместим — exit 2 для запросов, `status` advisory exit 0. См. [ADR-18](adr/ADR-18-trendradar-external-integration.md). | **B / A** (опционально) |
+| **`radar`** | Опциональный внешний read-only доступ к TrendRadar MCP: новости/тренды/RSS/сохранённый web-search/аналитика. 23 режима + `call`. Плюс явные CLI-only действия `install`/`update`/`uninstall` и `status --check-updates`. | `mygrace radar status --path .`<br>`mygrace radar status --check-updates --path .`<br>`mygrace radar install --path .`<br>`mygrace radar update --check --path .`<br>`mygrace radar update --path .`<br>`mygrace radar news-by-date --range 2025-12-27 --path .`<br>MCP: `mygrace_radar` (только read-only запросы/статус) | **Внешний GPL-3.0 TrendRadar** (не входит в MyGRACE); `integrations.trendradar.installDir` (по умолчанию `~/.mygrace/integrations/trendradar`, root определяется автоматически) или `root`/`bin`; pinned `6.12.x`/`4.2.x`. `install/update` скачивают только совместимый тег из официального репо, проверяют `version`/`version_mcp`, запускают `uv sync`, сохраняют `config/`/`output/`/`.env`, делают backup и атомарную замену; `update --check` ничего не пишет; MCP и обычные запросы **никогда не скачивают и не обновляют**. Нет/несовместим — exit 2 для запросов, `status` advisory exit 0. См. [ADR-18](adr/ADR-18-trendradar-external-integration.md). | **B / A** (опционально) |
 | **`skills` (15)** | Готовые процессы для агента: init, plan, verification, execute, multiagent-execute, refactor, reviewer, fix, status, ask, cli, explainer, grilling, domain-modeling, show-me. | DSH: инструмент `skill` с именем `mygrace-*` | Агент загружает подходящий навык до работы; `mygrace-show-me` — по запросу человека. См. таблицу навыков ниже. | **A** |
 | **MCP server (22 tools)** | Стандартный stdio MCP-доступ к функциям MyGRACE; аргументы валидируются схемой, CLI-ошибки сохраняются. | DSH: `mcp__mygrace__<tool>`; настройка — `setup install` | Используй MCP в DSH-агенте; `path` — абсолютный корень; trust-gated verify/ci соблюдают те же правила; `mygrace_trust` read-only. | **A** |
 | **Плагины/расширения DSH** | Пакет `packages/dsh-skill-mygrace`, status panel (`--panel`) и guard (`setup guard`) — preview/opt-in. | `mygrace setup install --panel`; `mygrace setup guard install` | Статус-панель — LIVE, opt-in/private; bundle `mygrace-dsh` — unpublished preview. Проверяй `setup doctor`. | **H** (ставит) |
@@ -164,7 +164,7 @@
 | `mygrace_diagram` | `diagram` | IR/Mermaid/HTML/check. | A |
 | `mygrace_capsule_list` | `capsule list` / `validate` | Список/валидация capsules. | A |
 | `mygrace_capsule_run` | `capsule run <name>` | Run квалифицированной капсулы; остановка на решении. | A |
-| `mygrace_radar` | `radar <mode>` | Опциональный внешний TrendRadar (read-only). | A |
+| `mygrace_radar` | `radar <mode>` | Опциональный внешний TrendRadar (read-only; установка/обновление только явной CLI-командой). | A |
 
 **Важно:** MCP не заменяет человеческие checkpoints. `mygrace_trust` только проверяет; `verify`/`ci --tests` требуют trust, записанный человеком (или `allowCommands`). MCP-схемы `verify`/`ci` не имеют `allowUnsafeCommands`.
 
@@ -247,10 +247,10 @@
 
 ### 9.5. Опциональный TrendRadar
 
-1. Человек отдельно устанавливает TrendRadar (GPL-3.0; не в MyGRACE) и запускает его MCP-сервер (stdio или loopback HTTP).
-2. Настраивает `integrations.trendradar` в `mygrace.config.json` (root/bin или transport=http/url; pinned версии).
-3. `mygrace radar status` → проверить `connected/supported`; `mygrace radar latest`/`search`/... → read-only данные; `radar tools` — список 23 режимов и allowlist; `mygrace_radar` — MCP-вариант.
-4. Реальный smoke: `MYGRACE_TRENDRADAR_ROOT=<path> bun run test:integrations:trendradar`.
+1. Человек устанавливает TrendRadar (GPL-3.0; не в MyGRACE) — проще всего явной CLI-командой `mygrace radar install` (в `~/.mygrace/integrations/trendradar` или `integrations.trendradar.installDir`), либо отдельно и указывает `root`/HTTP.
+2. `mygrace radar update --check` / `update` — проверить и обновить до последнего **совместимого** тега; `status --check-updates` — статус + доступность обновления. Обычные запросы и `mygrace_radar` никогда не скачивают код; автообновления на каждый вызов нет.
+3. `mygrace radar status` → `connected/supported/managed`; `latest`/`search`/... → read-only данные; `radar tools` — 23 режима и allowlist; `mygrace_radar` — MCP-вариант (только чтение).
+4. Реальный smoke: `MYGRACE_TRENDRADAR_ROOT=<path> bun run test:integrations:trendradar`; свежесть данных зависит от сборщика самого TrendRadar (обновление кода не обновляет новости).
 
 ---
 
@@ -261,7 +261,7 @@
 | Команда | Что делает | Кому |
 |---|---|---|
 | `bun run typecheck` | `tsc --noEmit` (strict). | CI / H / A |
-| `bun test` | Полный тестовый набор (845 тестов / 44 файла на v4.19.0). | CI / H / A |
+| `bun test` | Полный тестовый набор (856 тестов / 45 файлов на v4.20.0). | CI / H / A |
 | `bun run test:scoped` | Тесты `test/` (без demo). | H / A |
 | `bun run test:demo` | Интеграционные тесты `examples/demo-store`. | H / CI |
 | `bun run coverage:check` | Coverage gate (90% functions / 85% lines). | CI |
@@ -294,4 +294,4 @@
 - **Freeze — дисциплина дрейфа, а не неизменяемый ledger:** `--force` перезаписывает после ревью.
 - **Провенанс evidence — метаданные**, не криптографическое доказательство независимого ревью.
 - **TrendRadar — внешний GPL-3.0 процесс:** не входит в MIT-артефакты MyGRACE; 21 read-only инструмент разрешён, 10 сетевых/мутирующих/секретных исключены; промпт-инъекции из внешних новостей рассматриваются как untrusted data.
-- **Счётчики v4.19.0:** 19 CLI-команд, 22 MCP-инструмента, 15 skills, 34 модуля, 5 фаз (4 done, 1 wip), 34 верификации, 845 тестов / 44 файла.
+- **Счётчики v4.19.0:** 19 CLI-команд, 22 MCP-инструмента, 15 skills, 35 модулей, 5 фаз (4 done, 1 wip), 34 верификации, 845 тестов / 44 файла.
