@@ -7,7 +7,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { cloneDefault, resolveRadarInstallDir } from "../src/grace-config";
 import { resolveTrendRadarIntegration } from "../src/grace-integrations";
@@ -143,12 +143,13 @@ describe("managed install directory + tags", () => {
   test("resolveRadarInstallDir uses env/config/default with ~ and relative expansion", () => {
     const config = cloneDefault();
     const root = "/project";
-    expect(resolveRadarInstallDir(config, root, { HOME: "/home/u", PATH: "" })).toBe("/home/u/.mygrace/integrations/trendradar");
+    const home = "/home/u";
+    expect(resolveRadarInstallDir(config, root, { HOME: home, PATH: "" })).toBe(join(home, ".mygrace", "integrations", "trendradar"));
     config.integrations.trendradar.installDir = "~/tools/trendradar";
-    expect(resolveRadarInstallDir(config, root, { HOME: "/home/u", PATH: "" })).toBe("/home/u/tools/trendradar");
+    expect(resolveRadarInstallDir(config, root, { HOME: home, PATH: "" })).toBe(join(home, "tools", "trendradar"));
     config.integrations.trendradar.installDir = "local/trendradar";
-    expect(resolveRadarInstallDir(config, root, { HOME: "/home/u", PATH: "" })).toBe("/project/local/trendradar");
-    expect(resolveRadarInstallDir(config, root, { HOME: "/home/u", MYGRACE_TRENDRADAR_INSTALL_DIR: "/opt/tr", PATH: "" })).toBe("/opt/tr");
+    expect(resolveRadarInstallDir(config, root, { HOME: home, PATH: "" })).toBe(resolve(root, "local/trendradar"));
+    expect(resolveRadarInstallDir(config, root, { HOME: home, MYGRACE_TRENDRADAR_INSTALL_DIR: "/opt/tr", PATH: "" })).toBe(resolve("/opt/tr"));
   });
 
   test("normalizeRadarTag accepts 6.12.0/v6.12.0 and rejects unsafe input", () => {

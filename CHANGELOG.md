@@ -9,6 +9,19 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.20.1] — 2026-12-16
+
+Windows CI test-path fix for the managed installer tests; no runtime behavior change.
+
+### Fixed
+
+- `test/grace-radar-install.test.ts` now builds expected managed paths with
+  `node:path` `join()`/`resolve()` instead of POSIX string literals, so
+  `resolveRadarInstallDir` checks pass on Windows. The v4.20.0 Windows CI unit
+  job failed only this test; Linux, macOS, release, typecheck, docs, skill and
+  artifact gates were green. Version manifests and current-version docs bumped
+  to 4.20.1.
+
 ## [4.20.0] — 2026-12-16
 
 Managed external TrendRadar lifecycle: explicit, verified install/update/uninstall with tested-tag selection and user-data preservation; read-only queries and MCP never download or auto-update.
