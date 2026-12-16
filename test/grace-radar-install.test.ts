@@ -142,14 +142,16 @@ function expectSyncCode(fn: () => unknown, code: string): MyGraceError {
 describe("managed install directory + tags", () => {
   test("resolveRadarInstallDir uses env/config/default with ~ and relative expansion", () => {
     const config = cloneDefault();
-    const root = "/project";
-    const home = "/home/u";
-    expect(resolveRadarInstallDir(config, root, { HOME: home, PATH: "" })).toBe(join(home, ".mygrace", "integrations", "trendradar"));
+    const base = join(tmpdir(), "mygrace-radar-paths-");
+    const root = join(base, "project");
+    const home = join(base, "home");
+    const envDir = join(base, "opt-tr");
+    expect(resolveRadarInstallDir(config, root, { HOME: home, PATH: "" })).toBe(resolve(home, ".mygrace", "integrations", "trendradar"));
     config.integrations.trendradar.installDir = "~/tools/trendradar";
-    expect(resolveRadarInstallDir(config, root, { HOME: home, PATH: "" })).toBe(join(home, "tools", "trendradar"));
+    expect(resolveRadarInstallDir(config, root, { HOME: home, PATH: "" })).toBe(resolve(home, "tools", "trendradar"));
     config.integrations.trendradar.installDir = "local/trendradar";
     expect(resolveRadarInstallDir(config, root, { HOME: home, PATH: "" })).toBe(resolve(root, "local/trendradar"));
-    expect(resolveRadarInstallDir(config, root, { HOME: home, MYGRACE_TRENDRADAR_INSTALL_DIR: "/opt/tr", PATH: "" })).toBe(resolve("/opt/tr"));
+    expect(resolveRadarInstallDir(config, root, { HOME: home, MYGRACE_TRENDRADAR_INSTALL_DIR: envDir, PATH: "" })).toBe(resolve(envDir));
   });
 
   test("normalizeRadarTag accepts 6.12.0/v6.12.0 and rejects unsafe input", () => {

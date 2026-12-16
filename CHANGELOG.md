@@ -9,6 +9,18 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.20.2] — 2026-12-16
+
+Second Windows CI test-path fix for the managed installer; no runtime behavior change.
+
+### Fixed
+
+- The installer path test now uses platform temp paths and `resolve()` for all
+  expected values, matching the resolver's Windows drive semantics (the 4.20.1
+  expectations still used root-relative literals, and `resolve()` added the
+  current drive on Windows). Windows CI is the verification; release artifacts
+  were already green in 4.20.0/4.20.1.
+
 ## [4.20.1] — 2026-12-16
 
 Windows CI test-path fix for the managed installer tests; no runtime behavior change.

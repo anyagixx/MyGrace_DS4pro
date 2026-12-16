@@ -1,6 +1,6 @@
 # MyGRACE — матрица функций: что делает, как вызывать, кому
 
-**Версия:** v4.20.1 · **Актуальный справочник:** [README — Complete tool and feature catalog](../README.md#complete-tool-and-feature-catalog)
+**Версия:** v4.20.2 · **Актуальный справочник:** [README — Complete tool and feature catalog](../README.md#complete-tool-and-feature-catalog)
 
 Это практическая карта всех поверхностей MyGRACE: CLI (19 команд), MCP (22 инструмента),
 15 навыков (skills), git/DSH/CI guardrails, опциональные интеграции и служебные
@@ -261,7 +261,7 @@
 | Команда | Что делает | Кому |
 |---|---|---|
 | `bun run typecheck` | `tsc --noEmit` (strict). | CI / H / A |
-| `bun test` | Полный тестовый набор (856 тестов / 45 файлов на v4.20.1). | CI / H / A |
+| `bun test` | Полный тестовый набор (856 тестов / 45 файлов на v4.20.2). | CI / H / A |
 | `bun run test:scoped` | Тесты `test/` (без demo). | H / A |
 | `bun run test:demo` | Интеграционные тесты `examples/demo-store`. | H / CI |
 | `bun run coverage:check` | Coverage gate (90% functions / 85% lines). | CI |

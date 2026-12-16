@@ -1,6 +1,6 @@
 # MyGRACE product scorecard (Big Tech lens)
 
-**Snapshot:** v4.20.1 · 2026-12-16 · **Method:** evidence-based self-assessment.
+**Snapshot:** v4.20.2 · 2026-12-16 · **Method:** evidence-based self-assessment.
 **Independent review:** NOT PERFORMED (no second model family or human reviewer
 available); this is an internal review, not an external audit.
 

@@ -13,7 +13,7 @@ It is a CLI (`mygrace`, 19 commands) plus an agent methodology (15 skills) and
 an MCP server (22 tools). It does not generate code, call a model, or send telemetry — it
 enforces traceability and context discipline for the agent you already use.
 
-Current version: `4.20.1` (Windows-safe installer test paths; managed external TrendRadar lifecycle: explicit `radar install/update/uninstall`, compatible-tag selection, config/output preservation, atomic swap + backup, update checks; read-only queries and `mygrace_radar` never download or auto-update — see [Optional TrendRadar integration](#optional-trendradar-integration-external-gpl-30))
+Current version: `4.20.2` (Windows-safe installer test paths; managed external TrendRadar lifecycle: explicit `radar install/update/uninstall`, compatible-tag selection, config/output preservation, atomic swap + backup, update checks; read-only queries and `mygrace_radar` never download or auto-update — see [Optional TrendRadar integration](#optional-trendradar-integration-external-gpl-30))
 
 > Distribution is **GitHub Releases + source**: there is no npm publication
 > (decision 2026-11-25). `@osovv` is a third-party scope (the project's starting
