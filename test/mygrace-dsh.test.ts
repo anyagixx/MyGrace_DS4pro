@@ -112,7 +112,10 @@ describe("mygrace-status-panel (LIVE card, opt-in/private)", () => {
     expect(client).toContain('id: "mygrace-status-panel"');
     expect(client).toContain("ctx.slots.inject(\"sidebar.footer.action\"");
     expect(client).toContain("/api/mygrace.status");
-    expect(client).toContain("fetch(STATUS_ROUTE");
+    expect(client).toContain("useSessions");
+    expect(client).toContain("selectActiveSessionCwd");
+    expect(client).toContain("fetch(url");
+    expect(client).toContain("?path=");
     expect(client).toContain("not connected");
     expect(client).not.toContain("Decorative placeholder");
     expect(client).not.toContain("Graph-first workflow is active in this workspace.");

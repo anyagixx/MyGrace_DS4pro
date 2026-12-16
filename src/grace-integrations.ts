@@ -14,7 +14,7 @@
  */
 
 // START_MODULE_CONTRACT
-//   PURPOSE: Detect, version-check and describe optional external tools (Octocode, Archify, Modern Web Guidance) for the CLI, MCP and doctor surfaces.
+//   PURPOSE: Detect, version-check and describe optional external tools (Octocode, Archify, Modern Web Guidance, TrendRadar, Agent-Reach) for the CLI, MCP and doctor surfaces.
 //   SCOPE: read-only probes — PATH scan, `<bin> --version`; no project writes, no network, no execution of integration features.
 //   DEPENDS: grace-config, grace-common, grace-errors, grace-test (output format/run outcome), node:child_process, node:fs, node:path
 //   LINKS: ROADMAP.md (ADR-9), INTEGRATION-PLAN.md (Wave 5/6)
@@ -23,7 +23,7 @@
 // START_MODULE_MAP
 //   INTEGRATION_ENV          — env var names (bins, global kill switch)
 //   INTEGRATION_FINDING_CODES — stable finding codes for unavailable/unsupported tools
-//   IntegrationId            — "octocode" | "archify"
+//   IntegrationId            — "octocode" | "archify" | "modern-web-guidance" | "trendradar" | "agentReach"
 //   IntegrationStatus        — detection result for one tool (available/supported/source/hint)
 //   IntegrationsData         — payload of `mygrace integrations status`
 //   parseVersionText()       — first semver in a --version output
@@ -70,6 +70,10 @@ export const INTEGRATION_ENV = {
   trendradarRoot: "MYGRACE_TRENDRADAR_ROOT",
   trendradarBin: "MYGRACE_TRENDRADAR_BIN",
   trendradarUrl: "MYGRACE_TRENDRADAR_URL",
+  /** Explicit Agent-Reach executable (overrides config and PATH). */
+  agentReachBin: "MYGRACE_AGENT_REACH_BIN",
+  /** Agent-Reach kill switch ("off" disables only Agent-Reach). */
+  agentReachKillSwitch: "MYGRACE_AGENT_REACH",
 } as const;
 
 /** Stable finding codes emitted by the integration layer. */
@@ -80,7 +84,7 @@ export const INTEGRATION_FINDING_CODES = {
   timeout: "INTEGRATION_TIMEOUT",
 } as const;
 
-export type IntegrationId = "octocode" | "archify" | "modern-web-guidance" | "trendradar";
+export type IntegrationId = "octocode" | "archify" | "modern-web-guidance" | "trendradar" | "agentReach";
 export type ProbedIntegrationId = Exclude<IntegrationId, "trendradar">;
 
 export type IntegrationSource = "config" | "env" | "path";
@@ -126,6 +130,7 @@ export interface IntegrationsData {
   archify: IntegrationStatus;
   modernWebGuidance: IntegrationStatus;
   trendradar: IntegrationStatus;
+  agentReach: IntegrationStatus;
 }
 // END_BLOCK_TYPES
 
@@ -221,20 +226,65 @@ export function findExecutableOnPath(name: string, env: NodeJS.ProcessEnv = proc
 }
 
 /**
- * Scrubbed environment for integration child processes (ADR-9): only PATH,
- * HOME/TMPDIR and explicitly requested variables; no secrets, no proxy vars,
- * no provider keys.
+ * Environment variables an external integration may need to work normally.
+ *
+ * Deliberately a fixed allowlist: no `MYGRACE_*` variables, API keys, cookies,
+ * session tokens or other provider secrets are forwarded. Proxy and locale
+ * variables are included because Agent-Reach shells out to platform tools that
+ * honour them; `HOME` is required for `~/.agent-reach` sessions.
  */
-export function integrationChildEnv(extra: Record<string, string> = {}): Record<string, string> {
-  const env: Record<string, string> = {
-    PATH: process.env.PATH ?? "",
-    HOME: process.env.HOME ?? "",
-    TMPDIR: process.env.TMPDIR ?? "",
-    // Never phone home from a renderer/analyzer started by MyGRACE.
-    ARCHIFY_UPDATE_CHECK_DISABLED: "1",
-    RUST_LOG: "error",
-    ...extra,
-  };
+const CHILD_ENV_PASSTHROUGH = [
+  "PATH",
+  "HOME",
+  "TMPDIR",
+  "TMP",
+  "TEMP",
+  "USERPROFILE",
+  "SystemRoot",
+  "WINDIR",
+  "PATHEXT",
+  "HTTP_PROXY",
+  "HTTPS_PROXY",
+  "ALL_PROXY",
+  "NO_PROXY",
+  "http_proxy",
+  "https_proxy",
+  "all_proxy",
+  "no_proxy",
+  "LANG",
+  "LC_ALL",
+  "LC_CTYPE",
+  "LC_MESSAGES",
+  "LANGUAGE",
+  "TZ",
+  "SSL_CERT_FILE",
+  "SSL_CERT_DIR",
+  "REQUESTS_CA_BUNDLE",
+  "NODE_EXTRA_CA_CERTS",
+] as const;
+
+/**
+ * Scrubbed environment for integration child processes (ADR-9): only PATH,
+ * HOME/TMPDIR, proxy/locale/TLS settings and explicitly requested variables;
+ * no secrets, no `MYGRACE_*` knobs, no provider keys.
+ */
+export function integrationChildEnv(
+  extra: Record<string, string> = {},
+  sourceEnv: NodeJS.ProcessEnv = process.env
+): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const key of CHILD_ENV_PASSTHROUGH) {
+    const value = sourceEnv[key];
+    if (typeof value === "string" && value !== "") env[key] = value;
+  }
+  // Keep the historical shape: these three keys are always present.
+  env.PATH = sourceEnv.PATH ?? env.PATH ?? "";
+  env.HOME = sourceEnv.HOME ?? env.HOME ?? "";
+  env.TMPDIR = sourceEnv.TMPDIR ?? env.TMPDIR ?? "";
+  // Never phone home from a renderer/analyzer started by MyGRACE.
+  env.ARCHIFY_UPDATE_CHECK_DISABLED = "1";
+  env.RUST_LOG = "error";
+  Object.assign(env, extra);
   return env;
 }
 
@@ -242,13 +292,15 @@ export function integrationChildEnv(extra: Record<string, string> = {}): Record<
 function probeVersionArgs(
   bin: string,
   args: string[],
-  timeoutMs: number
+  timeoutMs: number,
+  env: NodeJS.ProcessEnv = process.env
 ): { version: VersionTuple | null; error: string | null } {
   const result = spawnSync(bin, args, {
     encoding: "utf-8",
     timeout: timeoutMs,
     shell: false,
-    env: integrationChildEnv(),
+    env: integrationChildEnv({}, env),
+    windowsHide: true,
   });
   if (result.error !== undefined) {
     const reason = result.error.message.includes("ETIMEDOUT") ? "timed out" : result.error.message;
@@ -262,13 +314,21 @@ function probeVersionArgs(
   return { version, error: null };
 }
 
-function probeVersion(bin: string, timeoutMs: number): { version: VersionTuple | null; error: string | null } {
-  return probeVersionArgs(bin, ["--version"], timeoutMs);
+function probeVersion(
+  bin: string,
+  timeoutMs: number,
+  env: NodeJS.ProcessEnv = process.env
+): { version: VersionTuple | null; error: string | null } {
+  return probeVersionArgs(bin, ["--version"], timeoutMs, env);
+}
+
+function isDisabledValue(value: string | undefined): boolean {
+  const normalized = value?.trim().toLowerCase();
+  return normalized === "off" || normalized === "0" || normalized === "false" || normalized === "disabled";
 }
 
 function isKillSwitchOn(env: NodeJS.ProcessEnv): boolean {
-  const value = env[INTEGRATION_ENV.killSwitch]?.trim().toLowerCase();
-  return value === "off" || value === "0" || value === "false" || value === "disabled";
+  return isDisabledValue(env[INTEGRATION_ENV.killSwitch]);
 }
 
 function configBinPath(candidate: string, root: string, env: NodeJS.ProcessEnv): string | null {
@@ -348,22 +408,98 @@ function modernWebGuidanceHint(settings: IntegrationSettings, error: string | nu
   );
 }
 
+function agentReachHint(settings: IntegrationSettings, error: string | null): string {
+  if (error !== null && error.includes("version")) {
+    return `Agent-Reach was found but its version could not be read; MyGRACE expects ${settings.versionRange}. Run \`agent-reach version\` to verify the installation.`;
+  }
+  return (
+    `Optional live integration (MIT, external): install Agent-Reach ${settings.versionRange} ` +
+    `(https://github.com/Panniantong/Agent-Reach, uv/GitHub release), put it on PATH, or set ` +
+    `${INTEGRATION_ENV.agentReachBin}. Setup, login, update and uninstall stay outside MyGRACE.`
+  );
+}
+
 function settingsFor(id: ProbedIntegrationId, config: MyGraceConfig): IntegrationSettings {
   if (id === "octocode") return config.integrations.octocode;
   if (id === "archify") return config.integrations.archify;
+  if (id === "agentReach") return config.integrations.agentReach;
   return config.integrations.modernWebGuidance;
 }
 
 function envBinFor(id: ProbedIntegrationId, env: NodeJS.ProcessEnv): string | undefined {
   if (id === "octocode") return env[INTEGRATION_ENV.octocodeBin];
   if (id === "archify") return env[INTEGRATION_ENV.archifyBin];
+  if (id === "agentReach") return env[INTEGRATION_ENV.agentReachBin];
   return env[INTEGRATION_ENV.modernWebGuidanceBin];
 }
 
 function hintFor(id: ProbedIntegrationId, settings: IntegrationSettings, error: string | null): string {
   if (id === "octocode") return octocodeHint(settings, error);
   if (id === "archify") return archifyHint(settings);
+  if (id === "agentReach") return agentReachHint(settings, error);
   return modernWebGuidanceHint(settings, error);
+}
+
+/** Executable name on PATH when it differs from the config key. */
+function executableNameFor(id: ProbedIntegrationId): string {
+  return id === "agentReach" ? "agent-reach" : id;
+}
+
+/**
+ * Parse the JSON printed by `agent-reach version`
+ * (`{schema_version, ok, action:"version", result:{version,...}, error}`).
+ * A plain `x.y.z` banner is accepted as a fallback for test wrappers/future builds.
+ */
+function parseAgentReachVersionOutput(text: string): VersionTuple | null {
+  const trimmed = text.trim();
+  if (trimmed === "") return null;
+  try {
+    const parsed = JSON.parse(trimmed) as unknown;
+    if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
+      const record = parsed as Record<string, unknown>;
+      const result = record.result;
+      if (
+        record.ok === true &&
+        result !== null &&
+        typeof result === "object" &&
+        !Array.isArray(result)
+      ) {
+        const version = (result as Record<string, unknown>).version;
+        return typeof version === "string" ? parseVersionText(version) : null;
+      }
+      return null;
+    }
+  } catch {
+    // Not JSON: fall back to a banner such as "agent-reach 1.6.2".
+  }
+  return parseVersionText(trimmed);
+}
+
+/**
+ * Agent-Reach's version probe is `agent-reach version` (it has no `--version`
+ * flag); it is local and must not perform account or network actions.
+ */
+function probeAgentReachVersion(
+  bin: string,
+  timeoutMs: number,
+  env: NodeJS.ProcessEnv
+): { version: VersionTuple | null; error: string | null } {
+  const result = spawnSync(bin, ["version"], {
+    encoding: "utf-8",
+    timeout: timeoutMs,
+    shell: false,
+    env: integrationChildEnv({}, env),
+    windowsHide: true,
+  });
+  if (result.error !== undefined) {
+    const reason = result.error.message.includes("ETIMEDOUT") ? "timed out" : result.error.message;
+    return { version: null, error: `Could not run "${bin} version": ${reason}` };
+  }
+  const version = parseAgentReachVersionOutput(result.stdout ?? "");
+  if (version === null) {
+    return { version: null, error: `Could not parse a version from "${bin} version"` };
+  }
+  return { version, error: null };
 }
 
 /**
@@ -381,7 +517,8 @@ export function resolveIntegration(
   const settings: IntegrationSettings = settingsFor(id, config);
   const required = settings.enabled === true;
   const killSwitch = isKillSwitchOn(env);
-  const enabled = killSwitch ? false : settings.enabled !== false;
+  const agentReachOff = id === "agentReach" && isDisabledValue(env[INTEGRATION_ENV.agentReachKillSwitch]);
+  const enabled = killSwitch || agentReachOff ? false : settings.enabled !== false;
   const base: IntegrationStatus = {
     id,
     enabled,
@@ -403,6 +540,8 @@ export function resolveIntegration(
       ...base,
       hint: killSwitch
         ? `Integrations are disabled by ${INTEGRATION_ENV.killSwitch}=off.`
+        : agentReachOff
+          ? `Agent-Reach is disabled by ${INTEGRATION_ENV.agentReachKillSwitch}=off.`
         : `Disabled by integrations.${id}.enabled=false.`,
     };
   }
@@ -421,7 +560,7 @@ export function resolveIntegration(
     }
   }
   if (bin === null) {
-    bin = findExecutableOnPath(id, env);
+    bin = findExecutableOnPath(executableNameFor(id), env);
     source = bin === null ? null : "path";
   }
   if (bin === null && id === "modern-web-guidance") {
@@ -452,7 +591,7 @@ export function resolveIntegration(
   }
 
   if (id !== "archify") {
-    const probe = probeVersion(bin, settings.timeoutMs);
+    const probe = id === "agentReach" ? probeAgentReachVersion(bin, settings.timeoutMs, env) : probeVersion(bin, settings.timeoutMs);
     const supported = probe.version !== null && versionSatisfies(probe.version, settings.versionRange);
     return {
       ...base,
@@ -706,13 +845,14 @@ export function buildIntegrationsStatus(
     archify: resolveIntegration("archify", config, root, env),
     modernWebGuidance: resolveIntegration("modern-web-guidance", config, root, env),
     trendradar: resolveTrendRadarIntegration(config, root, env),
+    agentReach: resolveIntegration("agentReach", config, root, env),
   };
 }
 
 /** ADR-3 findings for the status payload (info by default, warning when required). */
 export function integrationFindings(data: IntegrationsData): Finding[] {
   const findings: Finding[] = [];
-  for (const entry of [data.octocode, data.archify, data.modernWebGuidance, data.trendradar] as const) {
+  for (const entry of [data.octocode, data.archify, data.modernWebGuidance, data.trendradar, data.agentReach] as const) {
     if (!entry.enabled) continue;
     if (!entry.available) {
       findings.push(
@@ -757,7 +897,7 @@ export const integrationsCommand = defineCommand({
   meta: {
     name: "integrations",
     description:
-      "Detect optional external tools (Octocode, Archify, Modern Web Guidance, TrendRadar), check tested version ranges and print actionable hints (text or json; never fails the core gates)",
+      "Detect optional external tools (Octocode, Archify, Modern Web Guidance, TrendRadar, Agent-Reach), check tested version ranges and print actionable hints (text or json; never fails the core gates)",
   },
   args: {
     path: { type: "string", default: ".", description: "Project root (optional; defaults to the nearest MyGRACE project)" },
@@ -789,6 +929,7 @@ export const integrationsCommand = defineCommand({
         `archify   ${describeEntry(data.archify)}`,
         `modern-web-guidance  ${describeEntry(data.modernWebGuidance)}`,
         `trendradar  ${describeEntry(data.trendradar)}`,
+        `agentReach  ${describeEntry(data.agentReach)}`,
       ];
       if (findings.length > 0) {
         lines.push("");

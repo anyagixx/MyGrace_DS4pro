@@ -101,6 +101,8 @@ export interface IntegrationsConfig {
   modernWebGuidance: IntegrationSettings;
   /** Optional TrendRadar MCP integration (ADR-18); external GPL-3.0 process, read-only allowlist. */
   trendradar: TrendRadarIntegrationSettings;
+  /** Optional Agent-Reach CLI (ADR-19); external live read-only tool, no management commands. */
+  agentReach: IntegrationSettings;
 }
 
 /** Provider adapter shape for an external lint scanner (ADR-11). */
@@ -226,6 +228,12 @@ export const DEFAULT_CONFIG: MyGraceConfig = {
       mcpVersionRange: ">=4.2 <4.3",
       timeoutMs: 15_000,
     },
+    agentReach: {
+      enabled: "auto",
+      bin: null,
+      versionRange: ">=1.6 <1.7",
+      timeoutMs: 120_000,
+    },
   },
   lintProviders: [],
   guidancePacks: [],
@@ -344,6 +352,7 @@ export function cloneDefault(): MyGraceConfig {
       capsules: { ...DEFAULT_CONFIG.integrations.capsules },
       modernWebGuidance: { ...DEFAULT_CONFIG.integrations.modernWebGuidance },
       trendradar: { ...DEFAULT_CONFIG.integrations.trendradar },
+      agentReach: { ...DEFAULT_CONFIG.integrations.agentReach },
     },
     lintProviders: [],
     guidancePacks: [],
@@ -447,18 +456,19 @@ function applyTrace(value: unknown, config: MyGraceConfig, issues: string[]): vo
 
 // START_BLOCK_INTEGRATIONS
 const VERSION_RANGE_RE = /^(\s*(>=|<=|>|<|=)?\s*v?\d+(?:\.\d+){0,2})*\s*$/;
-const INTEGRATION_KEYS = new Set(["octocode", "archify", "capsules", "modernWebGuidance", "trendradar"]);
+const INTEGRATION_KEYS = new Set(["octocode", "archify", "capsules", "modernWebGuidance", "trendradar", "agentReach"]);
 const OCTOCODE_KEYS = new Set(["enabled", "bin", "versionRange", "timeoutMs"]);
 const ARCHIFY_KEYS = new Set(["enabled", "bin", "versionRange", "timeoutMs", "outputDir"]);
 const CAPSULE_KEYS = new Set(["enabled", "dir", "allowMutatingPrograms"]);
 const MWG_KEYS = new Set(["enabled", "bin", "versionRange", "timeoutMs"]);
 const TRENDRADAR_KEYS = new Set(["enabled", "transport", "root", "bin", "installDir", "url", "versionRange", "mcpVersionRange", "timeoutMs"]);
+const AGENT_REACH_KEYS = new Set(["enabled", "bin", "versionRange", "timeoutMs"]);
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 
 function applyIntegrations(value: unknown, config: MyGraceConfig, issues: string[]): void {
   if (value === undefined) return;
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    issues.push('"integrations" must be an object with octocode/archify/capsules/modernWebGuidance/trendradar entries');
+    issues.push('"integrations" must be an object with octocode/archify/capsules/modernWebGuidance/trendradar/agentReach entries');
     return;
   }
   const sections = value as Record<string, unknown>;
@@ -466,7 +476,7 @@ function applyIntegrations(value: unknown, config: MyGraceConfig, issues: string
     if (!INTEGRATION_KEYS.has(key)) issues.push(`unknown integrations key "${key}"`);
   }
   const readSection = (
-    name: "octocode" | "archify" | "capsules" | "modernWebGuidance" | "trendradar",
+    name: "octocode" | "archify" | "capsules" | "modernWebGuidance" | "trendradar" | "agentReach",
     allowed: Set<string>
   ): Record<string, unknown> | undefined => {
     const entry = sections[name];
@@ -486,6 +496,7 @@ function applyIntegrations(value: unknown, config: MyGraceConfig, issues: string
     archify: config.integrations.archify,
     modernWebGuidance: config.integrations.modernWebGuidance,
     trendradar: config.integrations.trendradar,
+    agentReach: config.integrations.agentReach,
     capsules: config.integrations.capsules,
   };
   const enabledFor = (section: Record<string, unknown>, label: string): void => {
@@ -643,6 +654,14 @@ function applyIntegrations(value: unknown, config: MyGraceConfig, issues: string
       if (typeof allow !== "boolean") issues.push('"integrations.capsules.allowMutatingPrograms" must be a boolean');
       else config.integrations.capsules.allowMutatingPrograms = allow;
     }
+  }
+
+  const agentReach = readSection("agentReach", AGENT_REACH_KEYS);
+  if (agentReach !== undefined) {
+    enabledFor(agentReach, "agentReach");
+    binFor(agentReach, config.integrations.agentReach, "agentReach");
+    rangeFor(agentReach, config.integrations.agentReach, "agentReach");
+    timeoutFor(agentReach, config.integrations.agentReach, "agentReach");
   }
 }
 

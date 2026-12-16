@@ -8,22 +8,26 @@
  * call, treats responses as untrusted data, and never gates the core commands.
  * The integration is disabled unless configured; failures are typed errors or
  * advisory status, never stack traces.
+ * Normal queries, generic `call` and the MCP tool stay local/read-only; the
+ * network-capable collect/live-search/read-article actions are explicit
+ * CLI-only modes (`--url` gated by a public HTTP(S) URL guard).
  */
 
 // START_MODULE_CONTRACT
-//   PURPOSE: Read-only TrendRadar MCP adapter (status, curated local-data queries, generic allowlisted call) over stdio or loopback HTTP.
-//   SCOPE: Detection/session policy, allowlist + argument validation, defensive JSON extraction/size caps, CLI `radar`; no writes, no mutation/network tools, no core-gate changes.
+//   PURPOSE: TrendRadar MCP adapter: read-only local-data queries/call (also via MCP) plus explicit CLI-only live/crawl actions (collect, live-search, read-article) with a public HTTP(S) URL guard, over stdio or loopback HTTP.
+//   SCOPE: Detection/session policy, read-only allowlist + argument validation, CLI-only live/crawl modes never exposed via MCP or `call`, URL/IP validation, defensive JSON extraction/size caps, CLI `radar`; no core-gate changes.
 //   DEPENDS: @modelcontextprotocol/sdk, citty, grace-config, grace-integrations, grace-common, grace-errors, grace-test, node:process, node:path
 //   LINKS: ROADMAP.md (ADR-18), docs/adr/ADR-18-trendradar-external-integration.md
 // END_MODULE_CONTRACT
 
 // START_MODULE_MAP
-//   RADAR_ALLOWED_TOOLS     — read-only TrendRadar MCP tools this adapter may call
-//   RADAR_EXCLUDED_TOOLS    — mutating/network/secret-bearing tools refused by design
-//   RADAR_MODES             — curated CLI/MCP modes → allowlisted tool + argument mapping
+//   RADAR_ALLOWED_TOOLS     — read-only local TrendRadar MCP tools this adapter may call (21)
+//   RADAR_EXCLUDED_TOOLS    — mutating/network/secret-bearing tools refused by normal queries/call
+//   RADAR_MODES             — curated read-only CLI/MCP modes → allowlisted tool + argument mapping (23)
+//   RADAR_LIVE_CLI_MODES    — explicit CLI-only live/crawl modes → network tool + argument mapping (never MCP)
 //   RadarData/RadarResult   — stable JSON payloads for `radar`
 //   runRadarStatus()        — detection + optional MCP status probe (advisory, exit 0)
-//   runRadar()              — one short-lived MCP session, allowlisted query, normalized result
+//   runRadar()              — one short-lived MCP session, allowlisted/local or CLI-only live tool, normalized result
 //   radarCommand            — `mygrace radar <mode> [flags]` (19th command)
 // END_MODULE_MAP
 
@@ -31,6 +35,12 @@
 //   v4.18.0 (ADR-18) — external GPL-3.0 TrendRadar integration: stdio + loopback HTTP,
 //   pinned version ranges, read-only allowlist (21 local tools + generic call),
 //   22 curated modes, option/range/limit caps, typed degradation, no trust prompt.
+//   UC-011 — explicit CLI-only live/crawl modes collect/live-search/read-article;
+//   public HTTP(S) read-article URL guard (RADAR_INVALID_URL); live tools stay
+//   excluded from normal queries, generic call and MCP.
+//   Live-action timeout — collect/live-search/read-article use
+//   max(config.timeoutMs, 180000 ms) for MCP initialize + tool call; read-only
+//   queries/status keep the configured timeout.
 // END_CHANGE_SUMMARY
 
 import { defineCommand } from "citty";
@@ -139,12 +149,39 @@ export const RADAR_MODES: Record<string, RadarModeInfo> = {
   call: { tool: "", description: "Call any allowlisted read-only tool with JSON arguments (--tool, --args)" },
 };
 
+/**
+ * Explicit CLI-only live/crawl actions: network-capable and never exposed through
+ * RADAR_MODES, the MCP `mygrace_radar` enum, or the generic `call` allowlist.
+ * `collect` persists fresh local data; `live-search`/`read-article` use
+ * TrendRadar's configured provider/API key.
+ */
+export const RADAR_LIVE_CLI_MODES: Record<string, RadarModeInfo> = {
+  collect: { tool: "trigger_crawl", description: "Trigger a crawl now and save fresh data locally (network; CLI only)" },
+  "live-search": { tool: "live_web_search", description: "Run a live web search through the configured provider (network; CLI only)" },
+  "read-article": { tool: "read_article", description: "Fetch a public http(s) article as Markdown (network; CLI only)" },
+};
+
+function liveModeInfo(action: string): RadarModeInfo | undefined {
+  return Object.prototype.hasOwnProperty.call(RADAR_LIVE_CLI_MODES, action) ? RADAR_LIVE_CLI_MODES[action] : undefined;
+}
+
+/** Live/crawl actions wait for slow network crawls/fetches; read-only queries keep config.timeoutMs. */
+function effectiveRadarStatus(action: string, status: IntegrationStatus): IntegrationStatus {
+  if (liveModeInfo(action) === undefined) return status;
+  return { ...status, timeoutMs: Math.max(status.timeoutMs, LIVE_TIMEOUT_MIN_MS) };
+}
+
 const LIMIT_DEFAULT = 20;
 const LIMIT_MAX = 100;
 const TOP_DEFAULT = 10;
 const TOP_MAX = 50;
 const DAYS_DEFAULT = 7;
 const DAYS_MAX = 30;
+const LIVE_SEARCH_LIMIT_DEFAULT = 10;
+const LIVE_SEARCH_LIMIT_MAX = 50;
+const LIVE_SEARCH_DAYS_MAX = 30;
+const MAX_URL = 2048;
+const LIVE_TIMEOUT_MIN_MS = 180_000;
 
 function compact(record: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -211,6 +248,160 @@ function safeStringArray(name: string, value: string | undefined): string[] | un
   return csv(shortText(name, value));
 }
 
+// START_BLOCK_URL_GUARD
+function invalidArticleUrl(message: string): MyGraceError {
+  return new MyGraceError("RADAR_INVALID_URL", message, {
+    exitCode: EXIT.USAGE,
+    hint: "Pass an absolute public http(s) URL without credentials, e.g. https://example.com/news/article.",
+  });
+}
+
+function parseIpv4(host: string): number[] | null {
+  const parts = host.split(".");
+  if (parts.length !== 4) return null;
+  const octets: number[] = [];
+  for (const part of parts) {
+    if (!/^\d{1,3}$/.test(part)) return null;
+    const value = Number(part);
+    if (value > 255) return null;
+    octets.push(value);
+  }
+  return octets;
+}
+
+function isNonPublicIpv4(octets: number[]): boolean {
+  const [a, b, c] = octets;
+  if (a === 0) return true; // 0.0.0.0/8 unspecified / this network
+  if (a === 10) return true; // RFC 1918
+  if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT 100.64/10
+  if (a === 127) return true; // loopback
+  if (a === 169 && b === 254) return true; // link-local
+  if (a === 172 && b >= 16 && b <= 31) return true; // RFC 1918
+  if (a === 192 && b === 0 && (c === 0 || c === 2)) return true; // IETF + documentation
+  if (a === 192 && b === 168) return true; // RFC 1918
+  if (a === 192 && b === 88 && c === 99) return true; // deprecated 6to4 relay anycast
+  if (a === 198 && (b === 18 || b === 19)) return true; // benchmarking
+  if (a === 198 && b === 51 && c === 100) return true; // documentation
+  if (a === 203 && b === 0 && c === 113) return true; // documentation
+  if (a >= 224) return true; // multicast (224/4), reserved (240/4), broadcast
+  return false;
+}
+
+function parseIpv6(host: string): number[] | null {
+  const lower = host.toLowerCase();
+  if (lower.includes("%")) return null;
+  let text = lower;
+  if (text.includes(".")) {
+    const lastColon = text.lastIndexOf(":");
+    if (lastColon < 0) return null;
+    const tail = parseIpv4(text.slice(lastColon + 1));
+    if (tail === null) return null;
+    text = `${text.slice(0, lastColon + 1)}${((tail[0] << 8) | tail[1]).toString(16)}:${((tail[2] << 8) | tail[3]).toString(16)}`;
+  }
+  const sides = text.split("::");
+  if (sides.length > 2) return null;
+  const parseGroups = (part: string): number[] | null => {
+    if (part === "") return [];
+    const groups: number[] = [];
+    for (const group of part.split(":")) {
+      if (!/^[0-9a-f]{1,4}$/.test(group)) return null;
+      groups.push(parseInt(group, 16));
+    }
+    return groups;
+  };
+  const head = parseGroups(sides[0]);
+  const tail = sides.length === 2 ? parseGroups(sides[1]) : [];
+  if (head === null || tail === null) return null;
+  if (sides.length === 1) return head.length === 8 ? head : null;
+  const missing = 8 - head.length - tail.length;
+  if (missing < 1) return null;
+  return [...head, ...Array.from({ length: missing }, () => 0), ...tail];
+}
+
+function isNonPublicIpv6(hextets: number[]): boolean {
+  const [h0, h1, h2, h3, h4, h5, h6, h7] = hextets;
+  if (hextets.every((part) => part === 0)) return true; // ::
+  if (hextets.slice(0, 7).every((part) => part === 0) && h7 === 1) return true; // ::1
+  if (h0 === 0 && h1 === 0 && h2 === 0 && h3 === 0 && h4 === 0 && h5 === 0xffff) {
+    return isNonPublicIpv4([h6 >> 8, h6 & 0xff, h7 >> 8, h7 & 0xff]); // IPv4-mapped
+  }
+  if (h0 === 0 && h1 === 0 && h2 === 0 && h3 === 0 && h4 === 0 && h5 === 0) return true; // IPv4-compatible
+  if (h0 === 0x64 && h1 === 0xff9b && h2 === 0 && h3 === 0 && h4 === 0 && h5 === 0) {
+    return isNonPublicIpv4([h6 >> 8, h6 & 0xff, h7 >> 8, h7 & 0xff]); // NAT64
+  }
+  if (h0 === 0x2002) return isNonPublicIpv4([h1 >> 8, h1 & 0xff, h2 >> 8, h2 & 0xff]); // 6to4
+  if (h0 === 0x2001 && h1 === 0x0000) return true; // Teredo
+  if (h0 === 0x2001 && h1 === 0x0db8) return true; // documentation
+  if ((h0 & 0xfe00) === 0xfc00) return true; // unique local fc00::/7
+  if ((h0 & 0xffc0) === 0xfe80) return true; // link-local fe80::/10
+  if ((h0 & 0xffc0) === 0xfec0) return true; // deprecated site-local fec0::/10
+  if ((h0 & 0xff00) === 0xff00) return true; // multicast ff00::/8
+  return (h0 & 0xe000) !== 0x2000; // only global unicast 2000::/3 is public
+}
+
+/**
+ * Validate a read-article URL and return a normalized URL string.
+ * Refuses non-HTTP(S), relative/credentialed URLs, localhost/.local hostnames,
+ * and loopback/private/link-local/multicast/unspecified IPv4/IPv6 literals
+ * before any MCP session is opened.
+ */
+function validateArticleUrl(raw: string): string {
+  if (raw.length > MAX_URL) throw invalidArticleUrl(`--url is too long (max ${MAX_URL} characters).`);
+  if (/[\u0000-\u001f\u007f]/.test(raw)) throw invalidArticleUrl("--url contains control characters.");
+  if (raw.includes("\\")) throw invalidArticleUrl("--url must not contain backslashes.");
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    throw invalidArticleUrl("--url must be an absolute http(s) URL.");
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw invalidArticleUrl("--url must use http:// or https://.");
+  }
+  if (parsed.username !== "" || parsed.password !== "") {
+    throw invalidArticleUrl("--url must not include credentials.");
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (host === "") throw invalidArticleUrl("--url must include a host.");
+  let normalizedHost = host;
+  if (normalizedHost.startsWith("[") && normalizedHost.endsWith("]")) {
+    normalizedHost = normalizedHost.slice(1, -1);
+  }
+  if (normalizedHost.includes("%")) {
+    throw invalidArticleUrl("--url must not include an IPv6 zone identifier.");
+  }
+  const hostForCheck = normalizedHost.replace(/\.+$/, "");
+  if (hostForCheck === "") throw invalidArticleUrl("--url must include a host.");
+  const privateHost =
+    "--url host must be a public internet address (loopback, private, link-local, multicast and unspecified hosts are refused).";
+  if (normalizedHost.includes(":")) {
+    const hextets = parseIpv6(normalizedHost);
+    if (hextets === null || isNonPublicIpv6(hextets)) throw invalidArticleUrl(privateHost);
+    return parsed.href;
+  }
+  const ipv4 = parseIpv4(hostForCheck);
+  if (ipv4 !== null) {
+    if (isNonPublicIpv4(ipv4)) throw invalidArticleUrl(privateHost);
+    return parsed.href;
+  }
+  if (
+    hostForCheck === "localhost" ||
+    hostForCheck.endsWith(".localhost") ||
+    hostForCheck.endsWith(".local") ||
+    hostForCheck.endsWith(".localdomain") ||
+    hostForCheck.endsWith(".internal") ||
+    hostForCheck.endsWith(".home.arpa") ||
+    hostForCheck.endsWith(".lan")
+  ) {
+    throw invalidArticleUrl("--url host must be a public internet hostname (localhost/.local and private names are refused).");
+  }
+  if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(hostForCheck)) {
+    throw invalidArticleUrl("--url host must be a public internet hostname.");
+  }
+  return parsed.href;
+}
+// END_BLOCK_URL_GUARD
+
 export interface RadarData {
   source: "trendradar";
   action: string;
@@ -259,7 +450,30 @@ export function radarArguments(action: string, args: Record<string, unknown>): {
     }
     return { tool, callArgs: parsed as Record<string, unknown> };
   }
-  const info = RADAR_MODES[action];
+  const liveInfo = liveModeInfo(action);
+  if (liveInfo !== undefined) {
+    switch (action) {
+      case "collect": {
+        const platforms = safeStringArray("platforms", flagText(args, "platforms"));
+        const includeUrl = booleanOf(args, "include-urls") === true ? true : undefined;
+        return { tool: liveInfo.tool, callArgs: compact({ platforms, save_to_local: true, include_url: includeUrl }) };
+      }
+      case "live-search": {
+        const queryText = shortText("query", flagText(args, "query"), true)!;
+        const count = intInRange("limit", flagText(args, "limit"), LIVE_SEARCH_LIMIT_DEFAULT, 1, LIVE_SEARCH_LIMIT_MAX);
+        const freshnessDays = intInRange("days", flagText(args, "days"), DAYS_DEFAULT, 0, LIVE_SEARCH_DAYS_MAX);
+        return { tool: liveInfo.tool, callArgs: compact({ query: queryText, count, freshness_days: freshnessDays }) };
+      }
+      case "read-article": {
+        const rawUrl = flagText(args, "url");
+        if (rawUrl === undefined) throw new UsageError("--url is required for this radar mode.");
+        return { tool: liveInfo.tool, callArgs: { url: validateArticleUrl(rawUrl) } };
+      }
+      default:
+        throw new UsageError(`Unknown radar live mode "${action}".`);
+    }
+  }
+  const info = Object.prototype.hasOwnProperty.call(RADAR_MODES, action) ? RADAR_MODES[action] : undefined;
   if (info === undefined || action === "status" || action === "tools") {
     throw new UsageError(`Unknown radar mode "${action}". Run \`mygrace radar tools\` for the list.`);
   }
@@ -652,16 +866,18 @@ export async function runRadar(
 ): Promise<{ data: RadarData; envelope: ReturnType<typeof createEnvelope<RadarData>> }> {
   const { root, config } = options;
   const env = options.env ?? process.env;
+  // Validate mode/flags (including the read-article URL guard) before spawning.
+  const { tool, callArgs } = radarArguments(action, flags);
   const status = resolveTrendRadarIntegration(config, root, env);
   if (!status.enabled || !status.available || !status.supported) {
     throw unavailableError(status);
   }
-  const { tool, callArgs } = radarArguments(action, flags);
-  const opened = await openRadarSession(options, status);
+  const effectiveStatus = effectiveRadarStatus(action, status);
+  const opened = await openRadarSession(options, effectiveStatus);
   if (!opened.ok) throw opened.error;
   let result: unknown;
   try {
-    result = await callRadarTool(opened.client, tool, callArgs, status);
+    result = await callRadarTool(opened.client, tool, callArgs, effectiveStatus);
   } finally {
     await closeQuietly(opened.client);
   }
@@ -673,7 +889,9 @@ export async function runRadar(
     mcpVersion: status.mcpVersion ?? null,
     transport: status.transport ?? null,
     result,
-    notes: [],
+    notes: liveModeInfo(action) !== undefined
+      ? ["Explicit CLI-only live/crawl action: network-capable and never exposed through MCP or generic call."]
+      : [],
   };
   const findings = [];
   if (result !== null && typeof result === "object" && !Array.isArray(result) && (result as Record<string, unknown>).success === false) {
@@ -687,9 +905,15 @@ export async function runRadar(
 
 /** Local list of curated modes and the allowlist (no MCP connection). */
 function toolsPayload(): Record<string, unknown> {
+  const liveModes = Object.entries(RADAR_LIVE_CLI_MODES).map(([name, info]) => ({
+    mode: name,
+    tool: info.tool || null,
+    description: info.description,
+  }));
   return {
     source: "trendradar",
     modes: Object.entries(RADAR_MODES).map(([name, info]) => ({ mode: name, tool: info.tool || null, description: info.description })),
+    liveModes,
     allowedTools: [...RADAR_ALLOWED_TOOLS],
     excludedTools: [...RADAR_EXCLUDED_TOOLS],
     managedActions: [...RADAR_MANAGED_ACTIONS],
@@ -733,20 +957,20 @@ export const radarCommand = defineCommand({
   meta: {
     name: "radar",
     description:
-      "Optional external TrendRadar MCP integration (ADR-18): read-only status, local-data queries and allowlisted calls over stdio or loopback HTTP; explicit CLI-only managed install/update/uninstall; GPL-3.0 tool stays external",
+      "Optional external TrendRadar MCP integration (ADR-18): read-only status, local-data queries and allowlisted calls over stdio or loopback HTTP; explicit CLI-only live/crawl actions (collect, live-search, read-article) and managed install/update/uninstall; GPL-3.0 tool stays external",
   },
   args: {
-    action: { type: "positional", description: "Radar mode (status, tools, latest, trending, search, ...)", default: "status" },
+    action: { type: "positional", description: "Radar mode (status, tools, latest, trending, search, ...; CLI-only live: collect, live-search, read-article)", default: "status" },
     path: { type: "string", default: ".", description: "Project root (optional; defaults to the nearest MyGRACE project)" },
     format: { type: "string", default: "text", description: "Output format: text or json" },
-    query: { type: "string", description: "Query string (search, rss-search, web-search-history, related, range)" },
+    query: { type: "string", description: "Query string (search, rss-search, web-search-history, related, range, live-search)" },
     topic: { type: "string", description: "Topic (trend, insights, sentiment, compare)" },
-    platforms: { type: "string", description: "Comma-separated TrendRadar platform IDs" },
+    platforms: { type: "string", description: "Comma-separated TrendRadar platform IDs (queries or collect)" },
     feeds: { type: "string", description: "Comma-separated RSS feed IDs" },
     topics: { type: "string", description: "Comma-separated web-search topic IDs" },
-    limit: { type: "string", description: `Result limit 1-${LIMIT_MAX} (default ${LIMIT_DEFAULT})` },
+    limit: { type: "string", description: `Result limit 1-${LIMIT_MAX} (default ${LIMIT_DEFAULT}); live-search 1-${LIVE_SEARCH_LIMIT_MAX} (default ${LIVE_SEARCH_LIMIT_DEFAULT})` },
     top: { type: "string", description: `Top N 1-${TOP_MAX} (default ${TOP_DEFAULT})` },
-    days: { type: "string", description: `Days 1-${DAYS_MAX} (default ${DAYS_DEFAULT})` },
+    days: { type: "string", description: `Days 1-${DAYS_MAX} (default ${DAYS_DEFAULT}); live-search freshness 0-${LIVE_SEARCH_DAYS_MAX} (default ${DAYS_DEFAULT}, 0 = no limit)` },
     range: { type: "string", description: "Natural-language or YYYY-MM-DD date range passed to TrendRadar" },
     range1: { type: "string", description: "First period for compare" },
     range2: { type: "string", description: "Second period for compare" },
@@ -756,8 +980,9 @@ export const radarCommand = defineCommand({
     source: { type: "string", description: "Dates source: local, remote or both" },
     channel: { type: "string", description: "Channel for format-guide" },
     threshold: { type: "string", description: "Similarity threshold 0-1" },
-    "include-urls": { type: "boolean", default: false, description: "Include URLs in items (default false)" },
+    "include-urls": { type: "boolean", default: false, description: "Include URLs in items/crawl output (default false)" },
     "include-summary": { type: "boolean", default: false, description: "Include summaries for RSS/web-search items" },
+    url: { type: "string", description: "Absolute public http(s) article URL for read-article (CLI only)" },
     tool: { type: "string", description: "Tool name for call mode (must be allowlisted)" },
     args: { type: "string", description: "JSON object arguments for call mode" },
     version: { type: "string", description: "TrendRadar tag/version for install/update (e.g. v6.12.0; must satisfy tested ranges)" },
@@ -783,8 +1008,12 @@ export const radarCommand = defineCommand({
             for (const row of data.modes as Array<{ mode: string; tool: string | null; description: string }>) {
               console.log(`  ${row.mode.padEnd(18)} ${row.tool ?? "—"}  — ${row.description}`);
             }
+            console.log("\nCLI-only live/crawl actions (network; never exposed via MCP or call):");
+            for (const row of data.liveModes as Array<{ mode: string; tool: string | null; description: string }>) {
+              console.log(`  ${row.mode.padEnd(18)} ${row.tool ?? "—"}  — ${row.description}`);
+            }
             console.log(`\nAllowed tools (${RADAR_ALLOWED_TOOLS.length}): ${RADAR_ALLOWED_TOOLS.join(", ")}`);
-            console.log(`Excluded by design: ${RADAR_EXCLUDED_TOOLS.join(", ")}`);
+            console.log(`Excluded from queries/call (${RADAR_EXCLUDED_TOOLS.length}): ${RADAR_EXCLUDED_TOOLS.join(", ")}`);
             console.log(`Managed actions (CLI only, never downloads on query): ${RADAR_MANAGED_ACTIONS.join(", ")}`);
           },
         };
@@ -825,7 +1054,8 @@ export const radarCommand = defineCommand({
       return {
         envelope,
         print: () => {
-          console.log(`TrendRadar ${data.tool} — v${data.trendradarVersion ?? "?"} / MCP ${data.mcpVersion ?? "?"} (${data.transport ?? "?"})`);
+          const live = liveModeInfo(data.action) !== undefined;
+          console.log(`TrendRadar ${data.tool}${live ? " (CLI-only live action; network)" : ""} — v${data.trendradarVersion ?? "?"} / MCP ${data.mcpVersion ?? "?"} (${data.transport ?? "?"})`);
           console.log(JSON.stringify(data.result, null, 2));
         },
       };

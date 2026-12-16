@@ -1,6 +1,6 @@
 <!-- Module contract for M-INSTALL. Target 30-80 lines (sizeBudgets.module); keep it a contract, not an implementation log. -->
 <M-INSTALL NAME="DeepSeek Harness installer" TYPE="INTEGRATION" STATUS="done">
-  <purpose>Install/uninstall MyGRACE into DeepSeek Harness with validated, atomic config edits and honest exit codes (ADR-7); since v1.3 the `--panel` component is a LIVE status card, not a placeholder (W4.1). Since v4.10.0 also installs/removes managed git hooks (`setup hooks`).</purpose>
+  <purpose>Install/uninstall MyGRACE into DeepSeek Harness with validated, atomic config edits and honest exit codes (ADR-7); since v1.3 the `--panel` component is a LIVE status card, not a placeholder (W4.1); since v4.22.0 the panel follows the active DSH workspace/worktree session cwd instead of only a globally remembered project. Since v4.10.0 also installs/removes managed git hooks (`setup hooks`).</purpose>
   <path>src/grace-install.ts</path>
   <depends>M-ERRORS</depends>
   <verification-ref>V-M-INSTALL</verification-ref>
@@ -12,6 +12,7 @@
     <fn-skillSourceDirs PURPOSE="Canonical grace-* skill directories shipped with this package." />
     <fn-mcpPatchRow PURPOSE="MCP loader row in the exact shape DSH expects (Bun/TS by default; --node uses node + dist/grace-mcp.mjs)." />
     <fn-panelPatchRow PURPOSE="LIVE status-panel loader row (host route GET /api/mygrace.status + browser card); opt-in via --panel." />
+    <fn-panelClientWorkspace PURPOSE="Status-panel browser card derives the active session cwd (DSH main-view retention) and passes ?path=; refreshes on workspace/worktree switch and shows the project label." />
     <fn-parsePatchContent PURPOSE="YAML parse plus top-level array validation." />
     <fn-patchHasRow PURPOSE="Structural idempotency check against parsed rows." />
     <fn-insertRowInPatch PURPOSE="Insert a row with YAML validation before and after." />
@@ -45,6 +46,6 @@
     <note-2>Backups are timestamped and never overwritten; uninstall restores the managed block byte-for-byte.</note-2>
     <note-3>The MCP row is PATH-free: by default it records the absolute Bun path and src/grace-mcp.ts; `--node` records command `node` + dist/grace-mcp.mjs (Node 22.6+, requires dist).</note-3>
     <note-5>v4.5.0: `setup install --node` selects the Node MCP bundle and fails with NODE_BUNDLE_MISSING (exit 2) if dist/grace-mcp.mjs is absent; uninstall removes the row regardless of runtime.</note-5>
-    <note-4>The panel reads real data: its host route spawns `mygrace status --format json` (MYGRACE_BIN → $DSH_HOME launcher, 5 s timeout, never throws → {ok:false,error}).</note-4>
+    <note-4>The panel reads real data: its host route spawns `mygrace status --format json` (MYGRACE_BIN → $DSH_HOME launcher, 5 s timeout, never throws → {ok:false,error}); v4.22.0 passes the active DSH session cwd as ?path= and refetches when the workspace/worktree changes.</note-4>
   </notes>
 </M-INSTALL>

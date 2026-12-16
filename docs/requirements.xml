@@ -114,6 +114,36 @@
       <RelatedModules>M-CLI,M-FILE,M-STATUS,M-MODULE,M-PATHS,M-IMPACT,M-NEXT,M-PROJECTS,M-SHARD,M-TRACE,M-DIAGRAM,M-INTEGRATIONS,M-LINT-PROVIDERS,M-GUIDANCE,M-CAPSULE,M-CODE-GRAPH,M-INSTALL-FS,M-LINT-GIT,M-RADAR,M-RADAR-INSTALL</RelatedModules>
     </UC-007>
 
+    <UC-010>
+      <Actor>Operator/agent</Actor>
+      <Action>Uses `mygrace reach` (CLI) or `mygrace_reach` (MCP) to run allowlisted live Agent-Reach search/read actions across social/Chinese/video platforms.</Action>
+      <Goal>Reach live internet content on demand as a separate tool from TrendRadar, without giving MyGRACE account-management, login, install or update authority.</Goal>
+      <Preconditions>Agent-Reach 1.6.x is installed (and logged in for login-walled channels); integrations.agentReach is enabled; the caller explicitly requests live access.</Preconditions>
+      <AcceptanceCriteria>Only curated read-only channel/action pairs can run; management commands and private/non-HTTP URLs are refused before spawn; detection/version/kill switches are honest; Agent-Reach errors are preserved; output is bounded and untrusted; no credentials/cookies are printed.</AcceptanceCriteria>
+      <Priority>high</Priority>
+      <RelatedModules>M-AGENT-REACH,M-CONFIG,M-INTEGRATIONS,M-CLI,M-MCP-COMMANDS,M-RADAR</RelatedModules>
+    </UC-010>
+
+    <UC-011>
+      <Actor>Operator/agent</Actor>
+      <Action>Explicitly invokes TrendRadar live/crawl CLI actions (collect, live-search, read-article) to refresh local trend data or run live web search/article reading through TrendRadar.</Action>
+      <Goal>Make TrendRadar an online trend radar when explicitly requested while keeping normal radar queries and MCP read-only/local.</Goal>
+      <Preconditions>Managed/compatible TrendRadar 6.12.x with working MCP server; search provider configured for live web search; explicit CLI invocation.</Preconditions>
+      <AcceptanceCriteria>Live/crawl actions are CLI-only (absent from MCP and normal call allowlist); arguments and public URLs are validated; provider/config errors are typed; collect persists fresh local data when possible; existing 21-tool read-only query surface is unchanged.</AcceptanceCriteria>
+      <Priority>high</Priority>
+      <RelatedModules>M-RADAR,M-AGENT-REACH,M-CONFIG,M-INTEGRATIONS,M-CLI</RelatedModules>
+    </UC-011>
+
+    <UC-012>
+      <Actor>Operator</Actor>
+      <Action>Switches between DSH projects/workspaces and git worktrees and reads the MyGRACE status panel.</Action>
+      <Goal>The panel reports the MyGRACE project of the active workspace/worktree rather than a globally remembered last project.</Goal>
+      <Preconditions>LIVE status panel installed; active DSH session has a workspace/worktree cwd; project has docs/graph-index.xml.</Preconditions>
+      <AcceptanceCriteria>The client derives the active session cwd from DSH context and passes ?path= to the host route; switching workspace/worktree triggers a fresh request; the card identifies the project; missing/non-MyGRACE paths show a clear error instead of stale data.</AcceptanceCriteria>
+      <Priority>high</Priority>
+      <RelatedModules>M-INSTALL,M-CONFIG,M-CLI</RelatedModules>
+    </UC-012>
+
   </UseCases>
 
   <NonGoals>

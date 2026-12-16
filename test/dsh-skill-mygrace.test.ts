@@ -23,9 +23,9 @@ describe("dsh-skill-mygrace provider", () => {
     expect(provider.name).toBe("mygrace");
   });
 
-  test("list() returns the 16 MyGRACE skills", async () => {
+  test("list() returns the 17 MyGRACE skills", async () => {
     const skills = await provider.list();
-    expect(skills.length).toBe(16);
+    expect(skills.length).toBe(17);
     for (const s of skills) {
       expect(s.name).toMatch(/^mygrace-[a-z0-9-]+$/);
       expect(s.provider).toBe("mygrace");
@@ -40,6 +40,7 @@ describe("dsh-skill-mygrace provider", () => {
     expect(skills.map((s: any) => s.name)).toContain("mygrace-domain-modeling");
     expect(skills.map((s: any) => s.name)).toContain("mygrace-show-me");
     expect(skills.map((s: any) => s.name)).toContain("mygrace-radar");
+    expect(skills.map((s: any) => s.name)).toContain("mygrace-reach");
     const showMe = skills.find((s: any) => s.name === "mygrace-show-me")!;
     expect(showMe.invocation).toEqual({ modelInvocable: false, userInvocable: true });
     const radar = skills.find((s: any) => s.name === "mygrace-radar")!;
@@ -48,6 +49,12 @@ describe("dsh-skill-mygrace provider", () => {
     expect(radarBody.content).toContain("mygrace_radar");
     expect(radarBody.content).toContain("mygrace radar status --path .");
     expect(radarBody.content).toContain("only when the user explicitly asks");
+    const reach = skills.find((s: any) => s.name === "mygrace-reach")!;
+    expect(reach.invocation.modelInvocable).toBe(true);
+    const reachBody = await provider.get(reach as any);
+    expect(reachBody.content).toContain("mygrace_reach");
+    expect(reachBody.content).toContain("mygrace reach call");
+    expect(reachBody.content).toContain("management");
   });
 
   test("grilling and domain-modeling skills carry the adapted MyGRACE workflow", async () => {
@@ -76,11 +83,11 @@ describe("dsh-skill-mygrace provider", () => {
     expect(loaded.source).toBe("bundled");
   });
 
-  test("package.json is the DSH skill-provider shape and says 16 skills", () => {
+  test("package.json is the DSH skill-provider shape and says 17 skills", () => {
     const pkg = JSON.parse(readFileSync(join(ROOT, "packages", "dsh-skill-mygrace", "package.json"), "utf-8"));
     expect(pkg.name).toBe("dsh-skill-mygrace");
     expect(pkg.files).toContain("assets");
-    expect(pkg.description).toContain("16 MyGRACE skills");
+    expect(pkg.description).toContain("17 MyGRACE skills");
     expect(pkg.private).not.toBe(true); // this one is meant to be publishable
   });
 });

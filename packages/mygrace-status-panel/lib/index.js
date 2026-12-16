@@ -4,10 +4,16 @@
  * ROADMAP Wave 4.1. The panel package registers ONE authenticated extract-style
  * route on DSH's shared API channel:
  *
- *   GET /api/mygrace.status[?path=<absolute project root>]
+ *   GET /api/mygrace.status[?path=<absolute workspace/worktree root>]
  *   → 200 { ok, project, modules, phases, verifications, lint, trust,
  *           generatedAt, durationMs, error? }
  *     headers: cache-control: no-store
+ *
+ * The optional `path` query is the active DSH session cwd sent by the browser
+ * card. It is validated as an absolute directory and resolves to the nearest
+ * enclosing project (`docs/graph-index.xml`), so a workspace opened in a
+ * project subdirectory still reports that project; a missing/non-MyGRACE path
+ * becomes a clear `{ok:false,error}`.
  *
  * Data is computed FRESH per request by `buildStatusPayload()`
  * (`lib/status-payload.js`), which spawns `mygrace status --format json`
@@ -44,6 +50,8 @@
 //   v1.3 (Wave 4.1): replaced the no-op host half with the live route; the
 //   handler never throws, always answers 200 JSON, and sets cache-control
 //   no-store; disposal is wired through ctx.effect.
+//   v4.22.0 (UC-012): documents the active workspace/worktree ?path= contract;
+//   resolution/validation lives in status-payload.js resolveProjectRoot().
 // END_CHANGE_SUMMARY
 
 import {

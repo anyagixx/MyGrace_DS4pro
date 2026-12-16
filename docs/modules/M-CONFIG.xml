@@ -39,5 +39,6 @@
     <note-3>The config is covered by the trust record, so changing testRunner or allowCommands invalidates trust.</note-3>
     <note-4>v3.11.0 adds optional `trace.requirementGapSeverity` / `phaseGapSeverity` (info|warning|error) for optional trace links.</note-4>
     <note-5>v4.20.0: integrations.trendradar.installDir (null = $HOME/.mygrace/integrations/trendradar) and resolveRadarInstallDir() (env MYGRACE_TRENDRADAR_INSTALL_DIR → config → home default; ~/relative resolution) back the managed installer.</note-5>
+    <note-6>v4.22.0: integrations.agentReach {enabled: auto|true|false, bin, versionRange &gt;=1.6 &lt;1.7, timeoutMs 120000} validates the optional live Agent-Reach CLI (ADR-19); no login/install fields.</note-6>
   </notes>
 </M-CONFIG>

@@ -14,6 +14,7 @@
     <scenario-2 kind="success">Detection order config → env → PATH is proven with fake executables; the kill switch and enabled:false disable tools without findings, while enabled:true turns a missing tool into a warning.</scenario-2>
     <scenario-3 kind="success">`mygrace integrations status` always exits 0, prints the ADR-8 envelope in JSON mode and an honest table in text mode, including install hints for missing optional tools.</scenario-3>
     <scenario-4 kind="failure">Invalid integrations.* config is a CONFIG_INVALID ConfigError (exit 2) listing every problem; a broken probe (bad --version output) is reported as unavailable/unsupported, never as an exception in core commands.</scenario-4>
+    <scenario-5 kind="success">Agent-Reach is detected as agentReach via config/env/PATH using its JSON `version` command; missing is optional/info, enabled:true is a warning, out-of-range is unsupported, and MYGRACE_AGENT_REACH=off or MYGRACE_INTEGRATIONS=off disables it.</scenario-5>
   </scenarios>
 
   <required-log-markers>
@@ -23,6 +24,6 @@
   <notes>
     <note-1>Covered by test/grace-integrations.test.ts (helpers, detection, kill switch, status command) and the integrations block of test/grace-config.test.ts.</note-1>
     <note-2>ADR-9 invariants checked here: no network in detection, argv-only probes, scrubbed child env, pinned tested range, advisory exit 0.</note-2>
-    <note-3>CLI surface: mygrace integrations status [--path .] [--format text|json]; env: MYGRACE_INTEGRATIONS, MYGRACE_OCTOCODE_BIN, MYGRACE_ARCHIFY_BIN.</note-3>
+    <note-3>CLI surface: mygrace integrations status [--path .] [--format text|json]; env: MYGRACE_INTEGRATIONS, MYGRACE_OCTOCODE_BIN, MYGRACE_ARCHIFY_BIN, MYGRACE_AGENT_REACH, MYGRACE_AGENT_REACH_BIN. Agent-Reach tests live in test/grace-integrations.test.ts (v4.22.0).</note-3>
   </notes>
 </V-M-INTEGRATIONS>

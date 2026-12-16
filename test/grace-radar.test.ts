@@ -4,7 +4,7 @@
  * POSIX fake executable + fake MCP server (no real TrendRadar, no network).
  */
 import { describe, expect, test } from "bun:test";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -12,9 +12,12 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { cloneDefault } from "../src/grace-config";
 import { buildIntegrationsStatus, resolveTrendRadarIntegration } from "../src/grace-integrations";
+import { getToolDefinition, validateToolArgs } from "../src/grace-mcp-commands";
 import {
   RADAR_ALLOWED_TOOLS,
   RADAR_EXCLUDED_TOOLS,
+  RADAR_LIVE_CLI_MODES,
+  RADAR_MODES,
   radarArguments,
   runRadar,
   runRadarStatus,
@@ -45,12 +48,35 @@ function makeFake(mode = "ok", appVersion = "6.12.0"): { bin: string; root: stri
   return { bin, root, cleanup: () => rmSync(root, { recursive: true, force: true }) };
 }
 
+function makeSlowFake(delaySeconds = "2"): { bin: string; root: string; cleanup: () => void } {
+  const root = makeRoot();
+  const bin = join(root, "slow-radar");
+  const script = [
+    "#!/bin/sh",
+    `sleep ${delaySeconds}`,
+    `exec '${process.execPath.replaceAll("'", `'\\''`)}' '${FIXTURE.replaceAll("'", `'\\''`)}' --fake-mode 'ok' --fake-version '6.12.0' "$@"`,
+    "",
+  ].join("\n");
+  writeFileSync(bin, script, { mode: 0o755 });
+  chmodSync(bin, 0o755);
+  return { bin, root, cleanup: () => rmSync(root, { recursive: true, force: true }) };
+}
+
 function configWith(root: string, bin: string, timeoutMs = 5_000) {
   const config = cloneDefault();
   config.integrations.trendradar.root = root;
   config.integrations.trendradar.bin = bin;
   config.integrations.trendradar.timeoutMs = timeoutMs;
   return config;
+}
+
+function thrownBy(fn: () => unknown): { code?: string; exitCode?: number } {
+  try {
+    fn();
+  } catch (error) {
+    return error as { code?: string; exitCode?: number };
+  }
+  throw new Error("Expected function to throw");
 }
 
 describe("radar policy", () => {
@@ -79,13 +105,131 @@ describe("radar policy", () => {
   });
 
   test("call mode refuses non-allowlisted and secret-bearing tools and validates JSON args", () => {
-    for (const tool of ["trigger_crawl", "get_current_config", "live_web_search", "unknown_tool"]) {
+    for (const tool of ["trigger_crawl", "get_current_config", "live_web_search", "read_article", "unknown_tool"]) {
       expect(() => radarArguments("call", { tool })).toThrow(/excluded|not in the read-only allowlist/);
     }
     expect(radarArguments("call", { tool: "search_news", args: '{"query":"ai"}' }).callArgs).toEqual({ query: "ai" });
     expect(() => radarArguments("call", { tool: "search_news", args: "[]" })).toThrow(/JSON object/);
     expect(() => radarArguments("call", { tool: "search_news", args: "{bad" })).toThrow(/valid JSON/);
     expect(() => radarArguments("nope", {})).toThrow(/Unknown radar mode/);
+  });
+
+  test("live/crawl modes are CLI-only and absent from MCP, the allowlist and call", () => {
+    expect(Object.keys(RADAR_LIVE_CLI_MODES).sort()).toEqual(["collect", "live-search", "read-article"]);
+    expect(RADAR_LIVE_CLI_MODES.collect.tool).toBe("trigger_crawl");
+    expect(RADAR_LIVE_CLI_MODES["live-search"].tool).toBe("live_web_search");
+    expect(RADAR_LIVE_CLI_MODES["read-article"].tool).toBe("read_article");
+    const allowed = new Set<string>(RADAR_ALLOWED_TOOLS);
+    const excluded = new Set<string>(RADAR_EXCLUDED_TOOLS);
+    for (const info of Object.values(RADAR_LIVE_CLI_MODES)) {
+      expect(allowed.has(info.tool)).toBe(false);
+      expect(excluded.has(info.tool)).toBe(true);
+      expect(() => radarArguments("call", { tool: info.tool })).toThrow(/excluded/);
+    }
+    for (const mode of Object.keys(RADAR_LIVE_CLI_MODES)) {
+      expect(Object.prototype.hasOwnProperty.call(RADAR_MODES, mode)).toBe(false);
+    }
+    const radarTool = getToolDefinition("mygrace_radar");
+    expect(radarTool).toBeDefined();
+    const actionSchema = radarTool!.inputSchema.properties.action;
+    expect(actionSchema.enum).toEqual(Object.keys(RADAR_MODES));
+    expect(radarTool!.inputSchema.properties.url).toBeUndefined();
+    for (const mode of Object.keys(RADAR_LIVE_CLI_MODES)) {
+      expect(actionSchema.enum).not.toContain(mode);
+      expect(validateToolArgs("mygrace_radar", { action: mode }).ok).toBe(false);
+    }
+  });
+
+  test("live/crawl modes map to explicit network tools and cap query/limit/days", () => {
+    expect(radarArguments("collect", {})).toEqual({
+      tool: "trigger_crawl",
+      callArgs: { save_to_local: true },
+    });
+    expect(radarArguments("collect", { platforms: "zhihu, weibo", "include-urls": true })).toEqual({
+      tool: "trigger_crawl",
+      callArgs: { platforms: ["zhihu", "weibo"], save_to_local: true, include_url: true },
+    });
+    expect(radarArguments("collect", { platforms: "zhihu", "include-urls": false }).callArgs).toEqual({
+      platforms: ["zhihu"],
+      save_to_local: true,
+    });
+
+    expect(radarArguments("live-search", { query: "ai" })).toEqual({
+      tool: "live_web_search",
+      callArgs: { query: "ai", count: 10, freshness_days: 7 },
+    });
+    expect(radarArguments("live-search", { query: " ai ", limit: "5", days: "0" }).callArgs).toEqual({
+      query: "ai",
+      count: 5,
+      freshness_days: 0,
+    });
+    expect(radarArguments("live-search", { query: "ai", limit: "50", days: "30" }).callArgs).toEqual({
+      query: "ai",
+      count: 50,
+      freshness_days: 30,
+    });
+    expect(() => radarArguments("live-search", {})).toThrow(/--query is required/);
+    expect(() => radarArguments("live-search", { query: "ai", limit: "0" })).toThrow(/between 1 and 50/);
+    expect(() => radarArguments("live-search", { query: "ai", limit: "51" })).toThrow(/between 1 and 50/);
+    expect(() => radarArguments("live-search", { query: "ai", limit: "abc" })).toThrow(/integer/);
+    expect(() => radarArguments("live-search", { query: "ai", days: "-1" })).toThrow(/between 0 and 30/);
+    expect(() => radarArguments("live-search", { query: "ai", days: "31" })).toThrow(/between 0 and 30/);
+
+    expect(radarArguments("read-article", { url: "https://example.com/news/123" })).toEqual({
+      tool: "read_article",
+      callArgs: { url: "https://example.com/news/123" },
+    });
+    expect(() => radarArguments("read-article", {})).toThrow(/--url is required/);
+
+    // Existing read-only query modes stay unchanged and mapped to local tools.
+    expect(radarArguments("latest", { limit: "5" }).tool).toBe("get_latest_news");
+    expect(radarArguments("search", { query: "ai" }).tool).toBe("search_news");
+  });
+
+  test("read-article URL guard refuses non-public, credential and non-HTTP(S) URLs", () => {
+    const refused = [
+      "ftp://example.com/article",
+      "file:///etc/passwd",
+      "javascript:alert(1)",
+      "example.com/article",
+      "//example.com/article",
+      "http://user:pass@example.com/article",
+      "https://user@example.com/article",
+      "http://localhost/article",
+      "http://localhost./article",
+      "http://api.localhost/article",
+      "http://printer.local/article",
+      "http://127.0.0.1/article",
+      "http://127.1/article",
+      "http://2130706433/article",
+      "http://0.0.0.0/article",
+      "http://10.0.0.1/article",
+      "http://172.16.0.1/article",
+      "http://192.168.1.1/article",
+      "http://169.254.169.254/latest/meta-data",
+      "http://224.0.0.1/article",
+      "http://[::1]/article",
+      "http://[::]/article",
+      "http://[fe80::1]/article",
+      "http://[fc00::1]/article",
+      "http://[ff02::1]/article",
+      "http://[::ffff:127.0.0.1]/article",
+      "http://example.com\\@127.0.0.1/article",
+      `https://example.com/${"a".repeat(2048)}`,
+    ];
+    for (const url of refused) {
+      const error = thrownBy(() => radarArguments("read-article", { url }));
+      expect(error.code).toBe("RADAR_INVALID_URL");
+      expect(error.exitCode).toBe(2);
+    }
+    for (const url of [
+      "https://example.com/news/123",
+      "http://news.example.org/article?q=1",
+      "https://8.8.8.8/article",
+      "https://[2606:4700:4700::1111]/article",
+    ]) {
+      expect(radarArguments("read-article", { url }).callArgs.url).toBe(url);
+    }
   });
 });
 
@@ -195,6 +339,134 @@ describe("radar sessions against fake MCP", () => {
     }
   });
 
+  posixTest("live/crawl actions map to TrendRadar network tools over MCP", async () => {
+    const fake = makeFake("ok");
+    try {
+      const config = configWith(fake.root, fake.bin);
+      const env = { PATH: "", HOME: fake.root, TMPDIR: tmpdir() };
+
+      const collect = await runRadar("collect", { platforms: "zhihu,weibo", "include-urls": true }, { root: fake.root, config, env });
+      expect(collect.envelope.exitCode).toBe(0);
+      expect(collect.data.action).toBe("collect");
+      expect(collect.data.tool).toBe("trigger_crawl");
+      expect(collect.data.result).toMatchObject({
+        success: true,
+        tool: "trigger_crawl",
+        arguments: { platforms: ["zhihu", "weibo"], save_to_local: true, include_url: true },
+      });
+      expect(collect.data.notes?.length).toBeGreaterThan(0);
+
+      const live = await runRadar("live-search", { query: "ai", limit: "3", days: "2" }, { root: fake.root, config, env });
+      expect(live.envelope.exitCode).toBe(0);
+      expect(live.data.tool).toBe("live_web_search");
+      expect(live.data.result).toMatchObject({
+        success: true,
+        tool: "live_web_search",
+        arguments: { query: "ai", count: 3, freshness_days: 2 },
+      });
+
+      const article = await runRadar("read-article", { url: "https://example.com/news/123" }, { root: fake.root, config, env });
+      expect(article.envelope.exitCode).toBe(0);
+      expect(article.data.tool).toBe("read_article");
+      expect(article.data.result).toMatchObject({
+        success: true,
+        tool: "read_article",
+        arguments: { url: "https://example.com/news/123" },
+      });
+      expect(article.data.notes?.length).toBeGreaterThan(0);
+    } finally {
+      fake.cleanup();
+    }
+  });
+
+  posixTest("read-article validates its URL before any MCP process is spawned", async () => {
+    const root = makeRoot();
+    const bin = join(root, "marker-radar");
+    const marker = join(root, "spawned");
+    writeFileSync(
+      bin,
+      `#!/bin/sh\ntouch '${marker.replaceAll("'", "'\\''")}'\nexit 1\n`,
+      { mode: 0o755 }
+    );
+    chmodSync(bin, 0o755);
+    const config = configWith(root, bin);
+    const env = { PATH: "", HOME: root, TMPDIR: tmpdir() };
+    try {
+      await expect(runRadar("read-article", { url: "http://127.0.0.1/private" }, { root, config, env }))
+        .rejects.toMatchObject({ code: "RADAR_INVALID_URL", exitCode: 2 });
+      expect(existsSync(marker)).toBe(false);
+      await expect(runRadar("read-article", {}, { root, config, env }))
+        .rejects.toMatchObject({ code: "USAGE", exitCode: 2 });
+      expect(existsSync(marker)).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  posixTest("live actions preserve upstream and output errors as typed failures", async () => {
+    const failFake = makeFake("fail");
+    try {
+      const config = configWith(failFake.root, failFake.bin);
+      const env = { PATH: "", HOME: failFake.root, TMPDIR: tmpdir() };
+      const { data, envelope } = await runRadar("live-search", { query: "ai" }, { root: failFake.root, config, env });
+      expect(envelope.exitCode).toBe(1);
+      expect(envelope.findings.some((item) => item.code === "RADAR_TOOL_ERROR")).toBe(true);
+      expect(data.result).toMatchObject({ success: false, error: { code: "FAKE_ERROR", message: "boom" } });
+    } finally {
+      failFake.cleanup();
+    }
+    const invalidFake = makeFake("invalid");
+    try {
+      const config = configWith(invalidFake.root, invalidFake.bin);
+      const env = { PATH: "", HOME: invalidFake.root, TMPDIR: tmpdir() };
+      await expect(
+        runRadar("read-article", { url: "https://example.com/news/123" }, { root: invalidFake.root, config, env })
+      ).rejects.toMatchObject({ code: "INTEGRATION_INVALID_OUTPUT" });
+    } finally {
+      invalidFake.cleanup();
+    }
+  });
+
+  posixTest(
+    "live actions use a live-safe timeout while normal queries keep the configured timeout",
+    async () => {
+      // Tool-call path: the fake delays every call by 5s. A normal query with a
+      // 100ms configured timeout fails fast; collect gets max(100ms, 180000ms)
+      // and waits out the fake.
+      const slowCallFake = makeFake("timeout");
+      try {
+        const config = configWith(slowCallFake.root, slowCallFake.bin, 100);
+        const env = { PATH: "", HOME: slowCallFake.root, TMPDIR: tmpdir() };
+        const startedAt = Date.now();
+        await expect(runRadar("latest", {}, { root: slowCallFake.root, config, env }))
+          .rejects.toMatchObject({ code: "INTEGRATION_TIMEOUT" });
+        expect(Date.now() - startedAt).toBeLessThan(4_000);
+        const collect = await runRadar("collect", {}, { root: slowCallFake.root, config, env });
+        expect(collect.envelope.exitCode).toBe(0);
+        expect(collect.data.tool).toBe("trigger_crawl");
+      } finally {
+        slowCallFake.cleanup();
+      }
+
+      // Session-initialize path: the launcher sleeps 2s before starting MCP.
+      // Normal sessions keep the configured timeout (1s connect floor) and fail;
+      // live read-article uses the 180s floor and connects.
+      const slowConnectFake = makeSlowFake("2");
+      try {
+        const config = configWith(slowConnectFake.root, slowConnectFake.bin, 100);
+        const env = { PATH: "", HOME: slowConnectFake.root, TMPDIR: tmpdir() };
+        await expect(runRadar("latest", {}, { root: slowConnectFake.root, config, env }))
+          .rejects.toMatchObject({ code: "INTEGRATION_TIMEOUT" });
+        const article = await runRadar("read-article", { url: "https://example.com/news/123" }, { root: slowConnectFake.root, config, env });
+        expect(article.envelope.exitCode).toBe(0);
+        expect(article.data.tool).toBe("read_article");
+      } finally {
+        slowConnectFake.cleanup();
+      }
+    },
+    20_000
+  );
+
   posixTest("tool failure, invalid output and timeout degrade to typed errors", async () => {
     for (const [mode, timeoutMs, code] of [["fail", 5_000, "RADAR_TOOL_ERROR"], ["invalid", 5_000, "INTEGRATION_INVALID_OUTPUT"], ["timeout", 100, "INTEGRATION_TIMEOUT"]] as const) {
       const fake = makeFake(mode);
@@ -220,10 +492,14 @@ describe("radar sessions against fake MCP", () => {
       const config = configWith(fake.root, fake.bin);
       await expect(runRadar("latest", {}, { root: fake.root, config, env: { PATH: "", HOME: fake.root, TMPDIR: tmpdir() } }))
         .rejects.toMatchObject({ code: "INTEGRATION_UNSUPPORTED_VERSION", exitCode: 2 });
+      await expect(runRadar("collect", {}, { root: fake.root, config, env: { PATH: "", HOME: fake.root, TMPDIR: tmpdir() } }))
+        .rejects.toMatchObject({ code: "INTEGRATION_UNSUPPORTED_VERSION", exitCode: 2 });
     } finally {
       fake.cleanup();
     }
     await expect(runRadar("latest", {}, { root: makeRoot(), config: cloneDefault(), env: { PATH: "", HOME: "/tmp", TMPDIR: tmpdir() } }))
+      .rejects.toMatchObject({ code: "INTEGRATION_UNAVAILABLE", exitCode: 2 });
+    await expect(runRadar("read-article", { url: "https://example.com/a" }, { root: makeRoot(), config: cloneDefault(), env: { PATH: "", HOME: "/tmp", TMPDIR: tmpdir() } }))
       .rejects.toMatchObject({ code: "INTEGRATION_UNAVAILABLE", exitCode: 2 });
   });
 });
@@ -320,9 +596,54 @@ describe("radar CLI end-to-end", () => {
         encoding: "utf-8",
       });
       expect(tools.status).toBe(0);
-      const toolsParsed = JSON.parse(tools.stdout) as { data: { allowedTools: string[]; excludedTools: string[] } };
+      const toolsParsed = JSON.parse(tools.stdout) as {
+        data: {
+          allowedTools: string[];
+          excludedTools: string[];
+          modes: Array<{ mode: string }>;
+          liveModes: Array<{ mode: string; tool: string | null }>;
+        };
+      };
       expect(toolsParsed.data.allowedTools.length).toBe(21);
       expect(toolsParsed.data.excludedTools.length).toBe(10);
+      expect(toolsParsed.data.allowedTools).not.toContain("trigger_crawl");
+      expect(toolsParsed.data.allowedTools).not.toContain("live_web_search");
+      expect(toolsParsed.data.allowedTools).not.toContain("read_article");
+      expect(toolsParsed.data.liveModes.map((row) => row.mode)).toEqual(["collect", "live-search", "read-article"]);
+      expect(toolsParsed.data.liveModes.map((row) => row.tool)).toEqual(["trigger_crawl", "live_web_search", "read_article"]);
+      const modeNames = toolsParsed.data.modes.map((row) => row.mode);
+      for (const mode of Object.keys(RADAR_LIVE_CLI_MODES)) expect(modeNames).not.toContain(mode);
+
+      const collect = spawnSync(process.execPath, ["run", "src/grace.ts", "radar", "collect", "--platforms", "zhihu", "--include-urls", "--format", "json", "--path", REPO], {
+        cwd: REPO,
+        env,
+        encoding: "utf-8",
+      });
+      expect(collect.status).toBe(0);
+      const collectParsed = JSON.parse(collect.stdout) as {
+        data: { tool: string; result: { arguments: { platforms: string[]; save_to_local: boolean; include_url: boolean } } };
+      };
+      expect(collectParsed.data.tool).toBe("trigger_crawl");
+      expect(collectParsed.data.result.arguments).toEqual({ platforms: ["zhihu"], save_to_local: true, include_url: true });
+
+      const article = spawnSync(process.execPath, ["run", "src/grace.ts", "radar", "read-article", "--url", "https://example.com/news/123", "--format", "json", "--path", REPO], {
+        cwd: REPO,
+        env,
+        encoding: "utf-8",
+      });
+      expect(article.status).toBe(0);
+      const articleParsed = JSON.parse(article.stdout) as { data: { tool: string; result: { arguments: { url: string } } } };
+      expect(articleParsed.data.tool).toBe("read_article");
+      expect(articleParsed.data.result.arguments.url).toBe("https://example.com/news/123");
+
+      const refused = spawnSync(process.execPath, ["run", "src/grace.ts", "radar", "read-article", "--url", "http://127.0.0.1/private", "--format", "json", "--path", REPO], {
+        cwd: REPO,
+        env,
+        encoding: "utf-8",
+      });
+      expect(refused.status).toBe(2);
+      const refusedParsed = JSON.parse(refused.stdout) as { error: { code: string } };
+      expect(refusedParsed.error.code).toBe("RADAR_INVALID_URL");
 
       const unavailable = spawnSync(process.execPath, ["run", "src/grace.ts", "radar", "latest", "--format", "json", "--path", REPO], {
         cwd: REPO,

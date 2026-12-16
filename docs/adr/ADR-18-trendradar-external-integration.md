@@ -225,3 +225,45 @@ unsupported stdio versions are never spawned.
 - **Future:** network-bearing TrendRadar tools, notification dispatch, automatic
   per-query download/update, a dedicated config UI or live web search need a
   new ADR with explicit opt-in and a threat-model review.
+
+## v4.22.0 amendment — explicit CLI-only live/crawl actions
+
+The original decision excluded `trigger_crawl`, `live_web_search`,
+`read_article` and `read_articles_batch` from normal queries and MCP. The user
+asked for an online TrendRadar radar while keeping the local read-only query
+surface intact, so v4.22.0 adds three **explicit CLI-only** actions:
+
+- `mygrace radar collect` → `trigger_crawl` (`save_to_local: true`; optional
+  `--platforms`, `--include-urls`).
+- `mygrace radar live-search --query … [--limit …] [--days …]` →
+  `live_web_search` (query/count/freshness_days; provider errors preserved).
+- `mygrace radar read-article --url …` → `read_article` (absolute public HTTP(S)
+  URL only; credentials/loopback/private/link-local/multicast/unspecified hosts
+  refused before spawn as `RADAR_INVALID_URL`, exit 2).
+
+Boundary preserved: `RADAR_ALLOWED_TOOLS` remains the same 21 local tools;
+`RADAR_MODES` remains 23; the three actions are absent from MCP `mygrace_radar`,
+the `call` allowlist and `tools` normal allowlist. They are advertised as
+`liveModes` in `radar tools` and documented as CLI-only. Live actions use
+`max(config.integrations.trendradar.timeoutMs, 180000)` for MCP connect/call;
+normal queries keep the configured timeout. `send_notification`,
+`sync_from_remote`, `check_version`, config/notification/storage tools and
+`read_articles_batch` remain excluded. This is an explicit operator action, not
+a per-query auto-fetch.
+
+Live smoke on 2026-12-17 (managed TrendRadar 6.12.0 / MCP 4.2.0):
+
+- `mygrace radar collect --format json` → exit 0, `status: completed`, 11
+  platforms / 254 items, saved to SQLite and `output/txt|html/2026-12-17`;
+  `radar dates` then reported fresh date `2026-12-17`.
+- `radar live-search --query "DeepSeek Harness"` → exit 1 with
+  `RADAR_TOOL_ERROR` preserving TrendRadar's `API_KEY_MISSING` (no
+  `WEB_SEARCH_API_KEY`/provider key configured); this is an honest provider
+  prerequisite, not a network bypass.
+- `radar read-article --url https://example.com` → exit 1 with
+  `RADAR_TOOL_ERROR` preserving `FETCH_FAILED` (Jina HTTP 403 in this
+  environment); Agent-Reach `read` is the fallback for public article reading.
+
+Live search/read-article remain subject to TrendRadar's configured provider and
+network reachability; `collect` is the working online refresh path in this
+installation. Future broader network exposure still needs a new ADR/opt-in.

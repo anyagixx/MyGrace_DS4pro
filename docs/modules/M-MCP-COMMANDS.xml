@@ -2,7 +2,7 @@
 <M-MCP-COMMANDS NAME="MCP tool catalog" TYPE="INTEGRATION" STATUS="done">
   <purpose>Single source of truth for the 21 MCP tools: names, descriptions, JSON schemas, argv mapping and argument validation.</purpose>
   <path>src/grace-mcp-commands.ts</path>
-  <depends>M-ERRORS</depends>
+  <depends>M-ERRORS,M-AGENT-REACH</depends>
   <verification-ref>V-M-MCP-COMMANDS</verification-ref>
 
   <annotations>
@@ -41,6 +41,6 @@
     <note-1>Pure data and formatting: no MCP SDK import, no filesystem access, no process spawning, fully unit-testable.</note-1>
     <note-2>ListTools and CallTool share this one catalog, so schemas and mappings cannot drift.</note-2>
     <note-4>v4.0 security: `mygrace_trust` maps to read-only `trust --check` (never writes/revokes); `mygrace_verify` and `mygrace_ci` do not expose `allowUnsafeCommands` (CLI-only override; v4.17.0 removed the `mygrace_ci` exposure).</note-4>
-    <note-3>22 tools including mygrace_trace, mygrace_impact, mygrace_next, mygrace_projects, mygrace_integrations, mygrace_diagram, mygrace_capsule_list, mygrace_capsule_run, mygrace_radar; DSH exposes them as mcp__mygrace__&lt;tool&gt;.</note-3>
+    <note-3>23 tools including mygrace_trace, mygrace_impact, mygrace_next, mygrace_projects, mygrace_integrations, mygrace_diagram, mygrace_capsule_list, mygrace_capsule_run, mygrace_radar, mygrace_reach; DSH exposes them as mcp__mygrace__&lt;tool&gt;. mygrace_reach is live read-only account action (management/login excluded); mygrace_radar stays local/read-only.</note-3>
   </notes>
 </M-MCP-COMMANDS>

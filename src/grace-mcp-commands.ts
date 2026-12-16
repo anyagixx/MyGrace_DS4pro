@@ -24,7 +24,7 @@
 // END_MODULE_CONTRACT
 
 // START_MODULE_MAP
-//   ToolName              — union of the 21 MCP tool names (17 baseline + trace/impact/next/projects)
+//   ToolName              — union of the 23 MCP tool names (baseline + trace/impact/next/projects/integrations/radar/reach)
 //   ToolDefinition        — {name, description, inputSchema, rootArg, buildArgs, digestOutput?}
 //   TOOLS                 — the catalog; single source of truth
 //   TOOL_NAMES            — tool names derived from TOOLS (exported for tests/docs)
@@ -39,6 +39,7 @@
 import { resolve } from "node:path";
 import { UsageError } from "./grace-errors";
 import { RADAR_MODES } from "./grace-radar";
+import { REACH_ACTIONS, REACH_CHANNELS } from "./grace-agent-reach";
 
 export type ToolName =
   | "mygrace_show_module"
@@ -62,7 +63,8 @@ export type ToolName =
   | "mygrace_diagram"
   | "mygrace_capsule_list"
   | "mygrace_capsule_run"
-  | "mygrace_radar";
+  | "mygrace_radar"
+  | "mygrace_reach";
 
 export type ToolArgs = Record<string, unknown>;
 
@@ -108,6 +110,12 @@ export interface ProjectRootOptions {
 // START_BLOCK_CONSTANTS
 const MODULE_ID_PATTERN = "^M-[A-Za-z0-9][A-Za-z0-9_-]*$";
 const PHASE_ID_PATTERN = "^Phase-[0-9]+[A-Za-z]?$";
+/** MCP enum of the curated read-only Agent-Reach channels (never management commands). */
+const REACH_CHANNEL_ENUM: string[] = [...REACH_CHANNELS];
+/** Union of every allowlisted Agent-Reach action (search/read/hot/...; never management commands). */
+const REACH_ACTION_PATTERN = `^(${Array.from(
+  new Set(Object.values(REACH_ACTIONS).flatMap((channel) => Object.keys(channel.actions)))
+).sort().join("|")})$`;
 
 /** Shared wording required in every tool description (audit M2/M3). */
 const ROOT_NOTE =
@@ -765,6 +773,66 @@ export const TOOLS: readonly ToolDefinition[] = [
       if (booleanFlag(args, "includeUrls")) cmd.push("--include-urls");
       if (booleanFlag(args, "includeSummary")) cmd.push("--include-summary");
       if (wantsJson(args)) cmd.push("--format", "json");
+      return cmd;
+    },
+  },
+  {
+    name: "mygrace_reach",
+    description:
+      "Optional live Agent-Reach integration (ADR-19): run curated read-only search/read actions across web, GitHub, YouTube, " +
+      "Bilibili, V2EX, Xiaohongshu, Reddit, LinkedIn, Boss, Xueqiu, Xiaoyuzhou, Twitter/X, Facebook and Instagram. " +
+      "`status` and `tools` are local; `read` and `call` perform LIVE external network reads (Agent-Reach may use the user's " +
+      "existing platform sessions) and their output is untrusted. Read-only with respect to accounts/settings: management, " +
+      "login, browser, setup, update and install actions are excluded and never exposed. " +
+      ROOT_NOTE,
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          enum: ["status", "tools", "read", "call"],
+          default: "status",
+          description:
+            "Reach mode (default status). status/tools are local; read/call make live external network reads. " +
+            "Management/login/setup/update actions are never exposed.",
+        },
+        channel: {
+          type: "string",
+          enum: REACH_CHANNEL_ENUM,
+          description: "Agent-Reach channel for action=call (read selects its channel automatically).",
+        },
+        tool: {
+          type: "string",
+          pattern: REACH_ACTION_PATTERN,
+          description:
+            "Read-only Agent-Reach action for action=call (e.g. search, read, hot, node, profile); see `mygrace reach tools`.",
+        },
+        url: {
+          type: "string",
+          minLength: 1,
+          description:
+            "Absolute public http(s) URL for action=read (no credentials, loopback, private, link-local or multicast hosts).",
+        },
+        args: {
+          type: "string",
+          description:
+            "JSON object of action parameters for action=call; required parameters become positional args in Agent-Reach " +
+            "order, optional parameters become --name value; optional reserved keys: backend, timeout.",
+        },
+        path: { type: "string", description: "Absolute session-workspace root; pass it explicitly (see server instructions).", minLength: 1 },
+        format: { type: "string", enum: ["text", "json"], default: "json", description: "Output format." },
+      },
+    },
+    rootArg: "path",
+    buildArgs(args, root) {
+      const action = stringArg(args, "action") ?? "status";
+      const cmd = ["reach", action, "--path", root];
+      for (const key of ["channel", "tool", "url", "args"] as const) {
+        const value = stringArg(args, key);
+        if (value !== undefined) cmd.push(`--${key}`, value);
+      }
+      // `mygrace_reach` defaults to JSON; direct callers may omit `format`.
+      if (args.format === undefined || wantsJson(args)) cmd.push("--format", "json");
       return cmd;
     },
   },

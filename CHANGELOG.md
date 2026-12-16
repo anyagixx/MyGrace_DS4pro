@@ -9,7 +9,51 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
-## [4.21.0] — 2026-12-16
+## [4.22.0] — 2026-12-17
+
+Workspace/worktree-aware status panel, explicit CLI-only TrendRadar live/crawl actions and optional live Agent-Reach integration.
+
+### Added
+
+- **`M-AGENT-REACH`** — optional live read-only Agent-Reach adapter (ADR-19):
+  `mygrace reach status|tools|read|call` (20th command), MCP `mygrace_reach`
+  (23rd tool), `integrations.agentReach` config/detection, curated 14-channel ×
+  read-only action allowlist, argv-only/spawn guards, public-URL validation,
+  timeout/output caps, typed errors and management/login/install/update
+  exclusion. `/mygrace-reach` skill added (17 skills total). Tests:
+  `test/grace-reach.test.ts` (14 tests) plus config/integration/MCP coverage.
+- **TrendRadar live/crawl (CLI-only, ADR-18 amendment):** `mygrace radar
+  collect`, `radar live-search` and `radar read-article --url`; normal queries,
+  `call` and `mygrace_radar` remain local read-only. Live actions use
+  `max(timeoutMs, 180000)`; `read-article` has a public-HTTP(S) URL guard
+  (`RADAR_INVALID_URL`). Live `collect` refreshed 11 platforms / 254 items
+  (fresh date 2026-12-17) into the managed TrendRadar database.
+- **Workspace/worktree-aware LIVE status panel (UC-012):** the browser card
+  uses the root DSH `useSessions` standard prop, selects the main-view session
+  directory (workingDirectory projection → summary projection → cwd), sends
+  `?path=` to `/api/mygrace.status`, aborts stale requests/refetches on switch,
+  and shows a project label. Host `?path=` accepts a workspace/worktree
+  directory and walks up to the nearest MyGRACE project; source-verified against
+  installed DSH 0.2.x source; 78 panel tests.
+
+### Changed
+
+- CLI 20 commands, MCP 23 tools, 17 skills, 36 modules / 36 verifications;
+  docs (README, AGENTS, architecture, function matrix, scorecard), generated
+  DSH skill bundle and diagram IRs refreshed; tests now 905 tests / 46 files
+  and coverage gate 90.35% functions / 85.72% lines.
+- README/architecture/validators enforce the new counts; ADR-19 documents the
+  live-network exception and its limits.
+
+### Fixed
+
+- `mygrace-status-panel` no longer follows a globally remembered/last MCP
+  project when the DSH workspace/worktree changes; display now identifies the
+  project and surfaces non-MyGRACE paths as clear errors instead of stale data.
+- Live/crawl TrendRadar calls no longer hit the 15 s normal-query timeout
+  (live-safe 180 s floor); MCP `mygrace_reach` defaults to JSON output.
+
+
 
 Global `/mygrace-radar` skill: TrendRadar from any project with MCP-first routing and CLI fallback.
 

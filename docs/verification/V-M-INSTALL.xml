@@ -20,6 +20,8 @@
     <scenario-9 kind="success">guard stats aggregates mapped edits, warnings, denies, edit/all bypasses and gate clears from local audit.log, tolerates foreign lines, and reports local-only limits.</scenario-9>
     <scenario-5 kind="success">--node installs a Node MCP row (`command: node`, args dist/grace-mcp.mjs) and refuses with NODE_BUNDLE_MISSING when dist is absent; uninstall removes it.</scenario-5>
     <scenario-4 kind="failure">Uninstalling the panel restores the profile byte-for-byte, and a missing project/route/CLI/timeout renders the graceful "MyGRACE: not connected — reason" line rather than breaking the GUI.</scenario-4>
+    <scenario-6 kind="success">Workspace/worktree-aware panel: the browser client derives the active DSH session cwd (main-view session), sends ?path=&lt;cwd&gt; to /api/mygrace.status, refetches on workspace/worktree change and shows the project label instead of a globally remembered project.</scenario-6>
+    <scenario-7 kind="failure">When no active session/path exists the panel falls back to the existing resolution; a non-MyGRACE or invalid ?path= returns a clear error, not stale data.</scenario-7>
   </scenarios>
 
   <required-log-markers>
@@ -27,8 +29,8 @@
   </required-log-markers>
 
   <notes>
-    <note-1>Covered by test/grace-install.test.ts, test/grace-install-e2e.test.ts, test/grace-panel.test.ts.</note-1>
+    <note-1>Covered by test/grace-install.test.ts, test/grace-install-e2e.test.ts, test/grace-panel.test.ts (78 tests incl. a React hooks harness for workspace/worktree switching and stale-response abort).</note-1>
     <note-3>v4.5.0: --node row shape is unit-tested; installed smoke uses dist/grace-mcp.mjs + node.</note-3>
-    <note-2>Live-route evidence in test/grace-panel.test.ts is against the real DSH 0.2.1-rc.2 loader (route registration + profile composition). A live `dsh web` browser session was not exercised in CI, so the README states that limit honestly.</note-2>
+    <note-2>Live-route evidence in test/grace-panel.test.ts is against the real DSH 0.2.1-rc.2 loader (route registration + profile composition); workspace-aware behavior uses DSH source-verified root standard prop `useSessions` and `selectSessionDirectory` precedence. A live `dsh web` browser session was not exercised in CI, so the README states that limit honestly; a human should confirm once in the running GUI.</note-2>
   </notes>
 </V-M-INSTALL>

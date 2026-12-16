@@ -9,11 +9,11 @@ entity they need, instead of re-reading the tree.
 and a five-minute path. Upgrading from v1.x? See
 [`docs/migrations/v2.0.md`](docs/migrations/v2.0.md). Full reference is below.
 
-It is a CLI (`mygrace`, 19 commands) plus an agent methodology (16 skills) and
-an MCP server (22 tools). It does not generate code, call a model, or send telemetry — it
+It is a CLI (`mygrace`, 20 commands) plus an agent methodology (17 skills) and
+an MCP server (23 tools). It does not generate code, call a model, or send telemetry — it
 enforces traceability and context discipline for the agent you already use.
 
-Current version: `4.21.0` (global `/mygrace-radar` skill with MCP-first/CLI fallback; managed external TrendRadar lifecycle: explicit `radar install/update/uninstall`, compatible-tag selection, config/output preservation, atomic swap + backup, update checks; read-only queries and `mygrace_radar` never download or auto-update — see [Optional TrendRadar integration](#optional-trendradar-integration-external-gpl-30))
+Current version: `4.22.0` (workspace/worktree-aware LIVE status panel; explicit CLI-only TrendRadar live/crawl actions `collect`/`live-search`/`read-article`; optional live Agent-Reach adapter `mygrace reach` / `mygrace_reach` with a read-only allowlist, `/mygrace-reach` skill, and management/login excluded — see [Optional TrendRadar integration](#optional-trendradar-integration-external-gpl-30) and [Optional Agent-Reach integration](#optional-agent-reach-integration-external-mit-live-reads))
 
 > Distribution is **GitHub Releases + source**: there is no npm publication
 > (decision 2026-11-25). `@osovv` is a third-party scope (the project's starting
@@ -62,25 +62,25 @@ machine-readable finding codes for:
 ## Complete tool and feature catalog
 
 Everything MyGRACE ships, grouped by job. Every command accepts `--help`; MCP
-tool names are listed in full in [MCP tools (22)](#mcp-tools-22); the 15 bundled
-agent skills are in [Skills](#skills-16-shared-from-skillsmygrace).
+tool names are listed in full in [MCP tools (23)](#mcp-tools-23); the 17 bundled
+agent skills are in [Skills](#skills-17-shared-from-skillsmygrace).
 
 | Area | Functions and tools | Where to read / run |
 |---|---|---|
-| **Index-first navigation** | `status`, `next`, `inspect` (module/phase/verification/file), `trace`, `impact`, `projects`, `context packet\|focus\|cost`, MCP read tools | [CLI](#cli-commands-19), [Traceability](#traceability-impact-and-next-step-advice) |
+| **Index-first navigation** | `status`, `next`, `inspect` (module/phase/verification/file), `trace`, `impact`, `projects`, `context packet\|focus\|cost`, MCP read tools | [CLI](#cli-commands-20), [Traceability](#traceability-impact-and-next-step-advice) |
 | **Authoring and lifecycle** | `setup init` (scaffold, `--from-code` with Python/JS runner detection + simple dependency inference, `--verify-kit`), `module new\|open\|close` (`--test` optional → planned placeholder), `verification scaffold` (`--test` optional), `phase new\|open\|close\|freeze`, AGENTS/config/templates | [Setup](#setup-guardrails-and-adoption-tooling), [Traceability](#traceability-impact-and-next-step-advice) |
 | **Quality gates and trust** | `lint` (strict, changed scope, providers, counterexamples, independent, frozen), `ci`, `verify`, `trust` (`--check`, `--diff`, `--revoke`), dangerous-command policy, local audit log, trust-gated tests | [What the tool enforces](#what-the-tool-enforces), [Trust model](#trust-model-security) |
 | **Verification readiness** | `setup init --from-code --verify-kit`, PLAYBOOK, feature maps, scenario scripts, zero-dependency `_kit.mjs` + runner + evidence, blind spots, counterexamples, trace readiness | [Verification readiness](#verification-readiness-provenance-and-freeze) |
 | **Independent evidence and acceptance freeze** | evidence provenance attrs, `--require-independent`, `phase freeze`/`--frozen`, `docs/freeze.json`, decision and cross-review ledgers, review rules | [Verification readiness](#verification-readiness-provenance-and-freeze), [`docs/review-rules.md`](docs/review-rules.md) |
 | **Guardrails and adoption** | `setup hooks` (pre-commit/pre-push), `setup guard` (DSH guard, advisory/strict, audit events, `stats`), `setup ci` (GitHub Actions gate), `docs/guard-pilot.md` | [Setup](#setup-guardrails-and-adoption-tooling), [`docs/guard-pilot.md`](docs/guard-pilot.md) |
-| **Context and token control** | `context packet/focus/cost`, measured context model, 16 skills, 22 MCP tools, evidence/report digests | [Skills](#skills-16-shared-from-skillsmygrace), [Measured context](#measured-context-tokenizer--linebyte-model) |
-| **Optional external extensions** | Octocode code graph, Archify diagrams, Modern Web Guidance, **TrendRadar read-only news/trend intel with managed installer/update** (external GPL-3.0 MCP, stdio/loopback HTTP), trust-gated lint providers, guidance packs (lock/sign/registry), capsules, sharded indexes, monorepo projects, Node bundles, status panel, DSH skill bundle | [Optional integrations](#optional-integrations-adr-9) and [TrendRadar](#optional-trendradar-integration-external-gpl-30) |
+| **Context and token control** | `context packet/focus/cost`, measured context model, 17 skills, 23 MCP tools, evidence/report digests | [Skills](#skills-17-shared-from-skillsmygrace), [Measured context](#measured-context-tokenizer--linebyte-model) |
+| **Optional external extensions** | Octocode code graph, Archify diagrams, Modern Web Guidance, **TrendRadar local trend intel + explicit CLI-only live/crawl** (external GPL-3.0 MCP, managed installer/update), **Agent-Reach live search/read** (external MIT CLI, read-only allowlist), trust-gated lint providers, guidance packs (lock/sign/registry), capsules, sharded indexes, monorepo projects, Node bundles, workspace-aware status panel, DSH skill bundle | [Optional integrations](#optional-integrations-adr-9), [TrendRadar](#optional-trendradar-integration-external-gpl-30), [Agent-Reach](#optional-agent-reach-integration-external-mit-live-reads) |
 | **Distribution and release** | Bun/Node runtime, packed tarball, SHA-256 + build-provenance attestation, GitHub Releases, MCP stdio server, DSH skills, plugin manifests, README/docs/scorecard/visuals/case studies | [Install](#install), [Release engineering](#release-engineering-and-distribution), [`docs/scorecard.md`](docs/scorecard.md) |
 | **Project truth and release gates** | 856-test suite + OS matrix CI, `validate:docs`, `validate:skills`, `check:generated`, `diagram:check`, `capsule:validate`, `pack:smoke`, `node:check`, `audit:prod`, `release:check`, `publish:dry` | [Development](#development), [Release engineering](#release-engineering-and-distribution) |
 
-**At a glance:** 19 CLI commands, 22 MCP tools, 16 skills, 35 modules / 5 phases /
-35 verifications in this repository, 856 tests / 45 files, 91-file release
-tarball (896 KB). Limits and honest evidence status are in
+**At a glance:** 20 CLI commands, 23 MCP tools, 17 skills, 36 modules / 5 phases /
+36 verifications in this repository, 905 tests / 46 files; the release tarball and
+packed CLI are checked by `pack:smoke`. Limits and honest evidence status are in
 [`docs/MATURITY.md`](docs/MATURITY.md) and [`docs/scorecard.md`](docs/scorecard.md).
 
 ## Trust model (security)
@@ -173,7 +173,7 @@ bun run src/grace.ts --version
 ### DeepSeek Harness integration
 
 ```bash
-# installs the 16 skills into $DSH_HOME/skills and a PATH-free MCP row
+# installs the 17 skills into $DSH_HOME/skills and a PATH-free MCP row
 # into the profile's cordis.patch.yml (YAML-validated, atomic, backed up)
 bun run src/grace.ts setup install --dry-run      # inspect planned actions
 bun run src/grace.ts setup install                # apply (idempotent)
@@ -292,7 +292,7 @@ of this repository (Bun 1.4.5): `setup init`, `ci`, `trust`, `verify`,
 is environment-dependent: in a bare checkout without a DeepSeek Harness
 integration it reports the missing DSH pieces and exits 1, with hints for each.
 
-## CLI commands (19)
+## CLI commands (20)
 
 Every command supports `--help`; JSON commands return the envelope
 `{ ok, exitCode, data, findings[], meta }`. Common flags (`--path`,
@@ -315,15 +315,16 @@ Every command supports `--help`; JSON commands return the envelope
 | `mygrace impact` | Map changed files (`--files`, `--staged`, `--since`) to modules, dependents, verification, phases. Flags: `--code-graph`, `--format`, `--path`. |
 | `mygrace next` | Deterministic advice ladder: init → index → lint → coverage → trust → verify → warnings → **plan** → next phase. Flags: `--format`, `--path`. |
 | `mygrace projects` | Monorepo discovery with per-project counts, lint and coverage. Flags: `--depth`, `--strict`, `--format`, `--path`. |
-| `mygrace integrations` | Detect optional tools (Octocode, Archify, Modern Web Guidance), versions and ranges. Flags: `--format`, `--path`. |
+| `mygrace integrations` | Detect optional tools (Octocode, Archify, Modern Web Guidance, TrendRadar, Agent-Reach), versions and ranges. Flags: `--format`, `--path`. |
 | `mygrace diagram` | Deterministic Archify IR: `--kind architecture\|workflow\|tree`, `--format text\|json\|html\|mermaid`, `--out`, `--quality standard\|showcase`, `--check`, `--path`. |
 | `mygrace capsule` | Allowlisted routines: `list`, `show`, `validate`, `qualify <name> --fixture <path>`, `run <name> [--module --files --allow-unqualified]`, `continue <run-id>`; disabled unless `integrations.capsules.enabled=true`. |
-| `mygrace radar` | Optional external TrendRadar MCP: 23 read-only modes (`status`, `tools`, `latest`, `trending`, `search`, `news-by-date`, `rss`, `rss-search`, `rss-status`, `web-search`, `web-search-history`, `web-search-status`, `dates`, `trend`, `insights`, `sentiment`, `related`, `summary`, `aggregate`, `compare`, `format-guide`, `range`, `call`) plus explicit CLI-only lifecycle actions `install`, `update` (`--check`), `uninstall` and update-aware `status --check-updates`. Query flags: `--path`, `--format`, `--query`, `--topic`, `--platforms`, `--feeds`, `--topics`, `--limit`, `--top`, `--days`, `--range`, `--range1`, `--range2`, `--mode`, `--extract`, `--granularity`, `--source`, `--channel`, `--threshold`, `--include-urls`, `--include-summary`, `--tool`, `--args`; lifecycle flags: `--version`, `--check`, `--check-updates`, `--force`. See [Optional TrendRadar integration](#optional-trendradar-integration-external-gpl-30). |
+| `mygrace radar` | Optional external TrendRadar MCP: 23 read-only local-data modes (`status`, `tools`, `latest`, `trending`, `search`, `news-by-date`, `rss`, `rss-search`, `rss-status`, `web-search`, `web-search-history`, `web-search-status`, `dates`, `trend`, `insights`, `sentiment`, `related`, `summary`, `aggregate`, `compare`, `format-guide`, `range`, `call`), plus **explicit CLI-only** live/crawl actions `collect`, `live-search`, `read-article` and lifecycle actions `install`, `update` (`--check`), `uninstall`, update-aware `status --check-updates`. Query flags: `--path`, `--format`, `--query`, `--topic`, `--platforms`, `--feeds`, `--topics`, `--limit`, `--top`, `--days`, `--range`, `--range1`, `--range2`, `--mode`, `--extract`, `--granularity`, `--source`, `--channel`, `--threshold`, `--include-urls`, `--include-summary`, `--tool`, `--args`, `--url`; lifecycle flags: `--version`, `--check`, `--check-updates`, `--force`. Live/crawl actions are never in MCP. See [Optional TrendRadar integration](#optional-trendradar-integration-external-gpl-30). |
+| `mygrace reach` | Optional **live** Agent-Reach integration (external MIT CLI): local `status`/`tools`; allowlisted `read --url` and `call --channel ... --tool ... --args ...`; JSON envelope; management/login/install/update refused. Flags: `--path`, `--format`, `--channel`, `--tool`, `--url`, `--args`. See [Optional Agent-Reach integration](#optional-agent-reach-integration-external-mit-live-reads). |
 
 Exit-code contract: `0` ok · `1` findings · `2` usage/config/trust refusal · `3`
 internal error. `lint --changed` prints `Scope: N changed file(s)`.
 
-## MCP tools (22)
+## MCP tools (23)
 
 The stdio server is a transport adapter over the CLI: every tool maps to a
 command, arguments are schema-validated, and CLI failures keep their output in
@@ -349,22 +350,26 @@ absolute project root.
 | `mygrace_impact` | Changed-file → module/dependents/verification/phases mapping; optional `codeGraph`. |
 | `mygrace_next` | Deterministic next-step advice ladder. |
 | `mygrace_projects` | Monorepo discovery and per-project health. |
-| `mygrace_integrations` | Detect optional external tools (Octocode/Archify/MWG). |
+| `mygrace_integrations` | Detect optional external tools (Octocode/Archify/MWG/TrendRadar/Agent-Reach). |
 | `mygrace_diagram` | Deterministic diagram IR/JSON/Mermaid/HTML or `--check`. |
 | `mygrace_capsule_list` | List/validate capsule definitions and qualification state. |
 | `mygrace_capsule_run` | Run a qualified allowlisted capsule; stops at judgment and returns a run id. |
-| `mygrace_radar` | Optional external TrendRadar MCP integration: read-only `status`/local-data queries/allowlisted `call`; stdio or loopback HTTP; never installs or updates; no trust/unsafe flags. |
+| `mygrace_radar` | Optional external TrendRadar MCP integration: local read-only `status`/curated queries/allowlisted `call`; stdio or loopback HTTP; never exposes live/crawl/install/update/unsafe actions. |
+| `mygrace_reach` | Optional **live** Agent-Reach integration: `status`/`tools` local; `read`/`call` live external network reads over a curated read-only allowlist; management/login/setup/update excluded; output untrusted. |
 
 ### Optional integrations (ADR-9)
 
-The core gates are deterministic, offline and dependency-free. Three external tools
-can add depth when they are installed — never required, always opt-in:
+The core gates are deterministic, offline and dependency-free. Optional external tools
+can add depth or live context when they are installed — never required, opt-in and
+separately licensed:
 
 | Tool | Used for | Commands | Tested range |
 |---|---|---|---|
 | [Octocode](https://github.com/Muvon/octocode) | real import edges + MODULE_MAP↔symbol checks (read-only MCP graph; no index, no LLM) | `impact --code-graph`, `trace --code`, `integrations status` | `>=0.29 <0.30` |
 | [Archify](https://github.com/tt-a1i/archify) | deterministic diagram rendering from the docs graph | `mygrace diagram`, `--check` | `>=3.2 <4` |
 | [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance) | up-to-date web-platform guidance for agents (optional CLI guidance pack) | `integrations status`, `context guidance` (when configured as a pack) | `>=1.0 <2` |
+| [TrendRadar](https://github.com/sansan0/TrendRadar) (GPL-3.0) | local hot-news/RSS/trend analytics; explicit CLI-only live/crawl actions | `radar ...`, `mygrace_radar` | app `>=6.12 <6.13`, MCP `>=4.2 <4.3` |
+| [Agent-Reach](https://github.com/Panniantong/Agent-Reach) (MIT) | live platform search/read via CLI; read-only allowlist | `reach ...`, `mygrace_reach` | `>=1.6 <1.7` |
 
 MWG detection probes a `modern-web-guidance` executable on PATH (or `MYGRACE_MODERN_WEB_GUIDANCE_BIN`); npx-only users can still configure it as a `guidancePacks` CLI entry, which needs no global install.
 
@@ -494,8 +499,10 @@ integration state, skills, MCP row, dev tools; exits 1 on errors.
 ## Optional TrendRadar integration (external GPL-3.0)
 
 MyGRACE can use a **separately installed** [TrendRadar](https://github.com/sansan0/TrendRadar)
-MCP server as an optional read-only "radar" for current hot-list news, RSS,
-stored web-search results, trend/insight/sentiment analysis and summaries.
+MCP server as an optional "radar" for hot-list news, RSS, stored web-search
+results, trend/insight/sentiment analysis and summaries. Normal queries read
+the local database; explicit **CLI-only** live/crawl actions can refresh that
+database or read a public article online.
 TrendRadar is **GPL-3.0 and is not bundled, copied or relicensed by MyGRACE**;
 MyGRACE (MIT) only manages an external install and speaks MCP to its external
 process. See [ADR-18](docs/adr/ADR-18-trendradar-external-integration.md) for
@@ -547,11 +554,10 @@ What the managed lifecycle does:
   (null means the home default) or override with `MYGRACE_TRENDRADAR_INSTALL_DIR`.
   Relative paths resolve from the project root; `~/…` expands to home.
 - **Data freshness:** managed updates refresh code/dependencies, not news data.
-  TrendRadar's own crawler/RSS/web-search collection (its config and schedule)
-  must populate `output/`; demo data may only cover old dates. MyGRACE never
-  crawls or auto-fetches news on query. A successful real install of
-  6.12.0/4.2.0 on 2026-12-16 verified status, update check and a stored-data
-  query (`news-by-date` for 2025-12-27 returned 2 items).
+  Normal queries never crawl; run explicit CLI `mygrace radar collect` (or
+  TrendRadar's own scheduler) to populate `output/` and the SQLite database.
+  A live `collect` smoke on 2026-12-17 refreshed 11 platforms / 254 items into
+  the managed database (fresh date `2026-12-17`) with a live-safe 180 s timeout.
 
 ```
 mygrace radar status
@@ -580,6 +586,21 @@ mygrace radar call --tool search_news --args '{"query":"AI","limit":5}'
 `web-search-history`, `web-search-status`, `dates`, `trend`, `insights`,
 `sentiment`, `related`, `summary`, `aggregate`, `compare`, `format-guide`,
 `range`, `call`. All read-only; `mygrace_radar` exposes the same modes via MCP.
+
+### Explicit CLI-only live/crawl actions (v4.22.0)
+
+Normal `mygrace radar …` queries, the allowlisted `call` and MCP `mygrace_radar` stay **local read-only**. These three actions are available only through the CLI and are refused by MCP/`call`; use them only when the user explicitly asks for fresh online content:
+
+```bash
+mygrace radar collect --path .                          # trigger_crawl, saves locally; optional --platforms, --include-urls
+mygrace radar live-search --query "DeepSeek Harness" --limit 10 --days 7 --path .
+mygrace radar read-article --url "https://example.com/article" --path .
+```
+
+- `collect` calls TrendRadar `trigger_crawl` with `save_to_local: true` and returns the crawl summary/saved files; it matches the configured hot-list/RSS sources. Live actions use `max(config.integrations.trendradar.timeoutMs, 180000)` for MCP connect/call; normal queries keep the configured timeout.
+- `live-search` maps `--query` → `query`, `--limit` → `count` (1–50), `--days` → `freshness_days` (0–30) in `live_web_search`; it requires TrendRadar's search provider/API key (`web_search.providers`) and surfaces provider/config errors honestly.
+- `read-article` maps `--url` to `read_article`; the URL must be absolute public HTTP(S) with no credentials, localhost, private/link-local/multicast or unspecified hosts. Validation runs before any MCP session spawn (`RADAR_INVALID_URL`, exit 2).
+- `--include-urls` may be used with `collect`; live/crawl actions never expose install/update, notifications, config or other secret-bearing tools.
 
 **Configuration** (`mygrace.config.json`):
 
@@ -617,12 +638,13 @@ mygrace radar call --tool search_news --args '{"query":"AI","limit":5}'
   `generate_summary_report`, `aggregate_news`, `compare_periods`,
   `search_news`, `get_system_status`, `list_available_dates`,
   `get_channel_format_guide`.
-- **Excluded by design (10):** `live_web_search`, `read_article`,
+- **Excluded from normal queries/call/MCP (10):** `live_web_search`, `read_article`,
   `read_articles_batch` (network); `trigger_crawl`, `send_notification`,
   `sync_from_remote` (mutations/side effects); `check_version` (network);
   `get_current_config`, `get_notification_channels`, `get_storage_status`
   (secret-bearing config/notification/storage data). `call` refuses anything
-  outside the allowlist before opening a session.
+  outside the allowlist before opening a session; the live/crawl subset above is
+  reachable only through the explicit CLI actions.
 - **Caps/errors:** output ≤256 KB, `--args` ≤16 KB; limit 1–100, top 1–50,
   days 1–30; missing/unsupported/disabled integration exits 2 for queries
   (`INTEGRATION_*`); timeout/invalid output exit 1; TrendRadar `success:false`
@@ -636,14 +658,64 @@ mygrace radar call --tool search_news --args '{"query":"AI","limit":5}'
   → `update --check` → `news-by-date`). CI uses 14 fake stdio/HTTP/CLI E2E tests
   for the adapter and 11 injected-side-effect tests for the installer (one tiny
   real tar fixture); no real GitHub/uv/TrendRadar or network in CI.
-- **Not included:** live web search/read-article, notifications, crawling/sync,
-  remote storage, config inspection, non-loopback HTTP, HTTP authentication,
+- **Not included in MCP or normal queries:** live web search/read-article, notifications,
+  crawling/sync, remote storage, config inspection, non-loopback HTTP, HTTP authentication,
   vendored/bundled TrendRadar code, or automatic download/update on each query.
-  Those need a new ADR and explicit opt-in.
+  Live/crawl is CLI-only and explicit; any broader exposure needs a new ADR/opt-in.
 - **License note:** TrendRadar remains GPL-3.0 with its own source/license;
   MyGRACE's MIT release artifacts contain only independently written adapter
   code and MCP protocol calls. No TrendRadar code, prompts, assets or tests are
   copied. (Engineering boundary, not legal advice.)
+
+## Optional Agent-Reach integration (external MIT, live reads)
+
+MyGRACE can call a **separately installed** [Agent-Reach](https://github.com/Panniantong/Agent-Reach)
+CLI (MIT, tested range `>=1.6 <1.7`) as a live, per-platform search/read tool.
+It is deliberately separate from TrendRadar: TrendRadar owns local trend
+analytics; Agent-Reach owns on-demand live retrieval. See
+[ADR-19](docs/adr/ADR-19-agent-reach-live-integration.md) for the decision,
+allowlist and security boundary.
+
+- **Install/login outside MyGRACE.** Install Agent-Reach from its official release
+  (`uv tool install <release.zip>`, v1.6.2 tested) and run `agent-reach setup`;
+  platform login/setup/update (`agent-reach login <channel>`, `agent-reach add <channel>`,
+  `agent-reach update`) is always the operator's action. MyGRACE detects the binary
+  through `integrations.agentReach`/`MYGRACE_AGENT_REACH_BIN` or PATH, runs only the
+  local `version` probe, and never installs, logs in, configures or updates it.
+- **CLI:** `mygrace reach status|tools|read|call` (20th command). `status`/`tools`
+  are local; `read --url` and `call --channel <ch> --tool <action> --args '<json>'`
+  perform live external reads. Examples:
+
+```bash
+mygrace reach status --path .
+mygrace reach tools --path . --format json
+mygrace reach call --channel web --tool search --args '{"query":"DeepSeek Harness","limit":5}' --path .
+mygrace reach read --url "https://example.com/article" --path .
+```
+
+- **MCP:** `mygrace_reach` (23rd tool) maps `status`/`tools`/`read`/`call`; it is
+  live network-capable and may use existing platform sessions. Its description
+  states the live/untrusted boundary; management/login/install/update are not
+  exposed.
+- **Allowlist:** 14 channels and their read-only actions for web, GitHub, YouTube,
+  Bilibili, V2EX, Xiaohongshu, Reddit, LinkedIn, Boss, Xueqiu, Xiaoyuzhou,
+  Twitter/X, Facebook and Instagram (search/read/hot/profile/thread/subtitle/transcribe/
+  quote/jobs etc.). X/Twitter, Facebook and Instagram are Agent-Reach
+  experimental channels; some channels/actions need an operator login or keys.
+- **Security/bounds:** argv-only `shell:false` spawn with scrubbed env, timeout
+  (`integrations.agentReach.timeoutMs`, default 120 s), 1 MiB output cap, 16 KiB
+  args cap, public-HTTP(S) URL guard for `read` and URL-shaped targets, and typed
+  errors that preserve Agent-Reach's `ok:false` code/message/hint. Forbidden
+  management commands are refused before spawn (`REACH_ACTION_FORBIDDEN`, exit 2).
+  Output is untrusted data; never execute or auto-persist it. Kill switches:
+  `MYGRACE_AGENT_REACH=off` and `MYGRACE_INTEGRATIONS=off`.
+- **Configuration:** optional `integrations.agentReach`:
+  `{ "enabled": "auto", "bin": null, "versionRange": ">=1.6 <1.7", "timeoutMs": 120000 }`.
+  `mygrace integrations status` and `mygrace setup doctor` report detection/version.
+- **Honest limits:** Agent-Reach is a live retrieval tool, not a trend database
+  or aggregator; X/Facebook/Instagram are experimental and logged-out access can
+  be partial or blocked. Login is never automated. CI tests use a fake
+  Agent-Reach CLI; live smoke evidence is recorded in ADR-19.
 
 ## Verification readiness, provenance and freeze
 
@@ -807,7 +879,7 @@ committed IRs; `--format json --out <path>` refreshes an IR without Archify.
 Tested against Archify CLI 3.2.0 and 3.3.x (fake-CLI contract in `bun test`,
 real-binary smoke manual: `bun run test:integrations:archify`).
 
-## Skills (16, shared from `skills/mygrace/`)
+## Skills (17, shared from `skills/mygrace/`)
 
 | Skill | Purpose |
 |---|---|
@@ -826,7 +898,8 @@ real-binary smoke manual: `bun run test:integrations:archify`).
 | `mygrace-grilling` | Relentless frontier-based interview before planning (also `grill-me` / `grill-with-docs`) |
 | `mygrace-domain-modeling` | Glossary + sparse ADRs; terminology and boundaries |
 | `mygrace-show-me` | Visual explanations: call/component/file trees, Mermaid, focused diffs, bounded HTML (user-invoked) |
-| `mygrace-radar` | TrendRadar read-only intel: MCP-first with CLI fallback; dates/trends/RSS/stored web-search; explicit install/update only |
+| `mygrace-radar` | TrendRadar local intel: MCP-first with CLI fallback; dates/trends/RSS/stored web-search; explicit CLI-only live/crawl and install/update only on request |
+| `mygrace-reach` | Agent-Reach live read-only search/read on social/video/community platforms; MCP-first with CLI fallback; login/setup/update stay outside MyGRACE |
 
 `mygrace-grilling`, `mygrace-domain-modeling` and `mygrace-show-me` are adapted from MIT-licensed third-party skills; see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
@@ -902,7 +975,7 @@ mygrace inspect module shard [--group-by type|status|prefix] [--apply] [--path <
 
 Measured on the synthetic large-project fixture (150 modules in 3 shards):
 `lint` ≈44 ms in-process, CLI `status` ≈137 ms, `module list` 150/150,
-`runCiGate` 0 findings. This repository stays flat (35 modules) and keeps its
+`runCiGate` 0 findings. This repository stays flat (36 modules) and keeps its
 `0 errors / 0 warnings` result, so sharding is opt-in, not required.
 
 ## Multi-language projects
@@ -1018,7 +1091,7 @@ bun run release:check           # release:check == ci (what a tag must pass befo
 bun run ci                      # all of the above (release gate)
 
 # repo self-check (dogfooding): the project's own docs/ graph
-# (35 modules, 5 phases, 35 verifications, 47 declared test files; PASS)
+# (36 modules, 5 phases, 36 verifications, 905 tests / 46 files; PASS)
 bun run src/grace.ts ci --path .
 ```
 

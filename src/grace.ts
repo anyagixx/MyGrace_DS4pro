@@ -9,7 +9,7 @@
  * Command surface (v2.0, see `mygrace <cmd> --help`):
  *   ci, lint, status, verify, trust, inspect {module,phase,verification,file},
  *   context {packet,focus,cost}, setup {init,install,doctor},
- *   trace, impact, next, projects, integrations, diagram, capsule
+ *   trace, impact, next, projects, integrations, diagram, capsule, radar, reach
  */
 
 // START_MODULE_CONTRACT
@@ -46,6 +46,7 @@ import { integrationsCommand } from "./grace-integrations";
 import { diagramCommand } from "./grace-diagram";
 import { capsuleCommand } from "./grace-capsule";
 import { radarCommand } from "./grace-radar";
+import { reachCommand } from "./grace-agent-reach";
 import { lintCommand } from "./grace-lint";
 import { moduleCommand, phaseCommand, verificationCommand, moduleLifecycleCommand, phaseLifecycleCommand, verificationScaffoldGroup } from "./grace-module";
 import { fileCommand } from "./grace-file";
@@ -156,6 +157,7 @@ export const main = defineCommand({
     diagram: guard(diagramCommand),
     capsule: guard(capsuleCommand),
     radar: guard(radarCommand),
+    reach: guard(reachCommand),
   },
 });
 

@@ -48,6 +48,7 @@ import {
   resolveProjectRoot,
   validateToolArgs,
 } from "../src/grace-mcp-commands";
+import { REACH_ACTIONS, REACH_EXCLUDED_COMMANDS } from "../src/grace-agent-reach";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const MCP_ENTRY = resolve(ROOT, "src", "grace-mcp.ts");
@@ -59,9 +60,10 @@ afterAll(() => rmSync(MEMORY_FILE, { force: true }));
 const P = resolve("/p");
 
 /**
- * The v2.0 MCP surface: 21 tools. Earlier versions had 25; mygrace_test was
- * folded into mygrace_verify, packet/focus/context-cost into mygrace_context and
- * mygrace_list_modules into mygrace_find_modules (see docs/migrations/v2.0.md).
+ * The v2.x MCP surface: 23 tools (radar and reach joined the 21-tool v2.0 set).
+ * Earlier versions had 25; mygrace_test was folded into mygrace_verify,
+ * packet/focus/context-cost into mygrace_context and mygrace_list_modules into
+ * mygrace_find_modules (see docs/migrations/v2.0.md).
  */
 const DOCUMENTED_TOOL_NAMES = [
   "mygrace_show_module",
@@ -86,6 +88,7 @@ const DOCUMENTED_TOOL_NAMES = [
   "mygrace_capsule_list",
   "mygrace_capsule_run",
   "mygrace_radar",
+  "mygrace_reach",
 ];
 
 /** Minimal valid arguments per tool, used to prove no `undefined` reaches argv. */
@@ -112,6 +115,7 @@ const MINIMAL_CALL_ARGS: Record<string, Record<string, unknown>> = {
   mygrace_capsule_list: { path: DEMO },
   mygrace_capsule_run: { name: "daily-check", path: DEMO },
   mygrace_radar: { action: "status", path: DEMO },
+  mygrace_reach: { action: "status", path: DEMO },
 };
 
 /**
@@ -155,7 +159,7 @@ function textOf(result: { content?: Array<{ type: string; text?: string }> }): s
 // ─── Catalog invariants (no server process needed) ─────────────────────
 
 describe("MCP catalog", () => {
-  test("exposes exactly the 21 expected tool names, in a stable order", () => {
+  test("exposes exactly the 23 expected tool names, in a stable order", () => {
     expect(TOOL_NAMES.join(",")).toBe(DOCUMENTED_TOOL_NAMES.join(","));
     expect(new Set(TOOL_NAMES).size).toBe(DOCUMENTED_TOOL_NAMES.length);
     expect(TOOLS.length).toBe(DOCUMENTED_TOOL_NAMES.length);
@@ -331,6 +335,62 @@ describe("MCP argument validation", () => {
     ]);
     expect(getToolDefinition("mygrace_radar")!.inputSchema.properties.action.enum).toContain("call");
     expect(getToolDefinition("mygrace_radar")!.inputSchema.properties.allowUnsafeCommands).toBeUndefined();
+  });
+
+  test("mygrace_reach is live read-only, excludes management actions, and maps modes/args", () => {
+    const tool = getToolDefinition("mygrace_reach")!;
+    expect(tool).toBeDefined();
+    // The description must state the live/untrusted boundary and management exclusion.
+    expect(tool.description).toContain("LIVE external network reads");
+    expect(tool.description).toContain("untrusted");
+    expect(tool.description).toContain("Read-only with respect to accounts/settings");
+    expect(tool.description).toContain("management");
+    expect(tool.description).toContain("never exposed");
+    // Modes are status/tools/read/call; management commands are not valid modes.
+    const actionSchema = tool.inputSchema.properties.action;
+    expect(actionSchema.enum).toEqual(["status", "tools", "read", "call"]);
+    expect(actionSchema.default).toBe("status");
+    for (const forbidden of REACH_EXCLUDED_COMMANDS) {
+      expect(actionSchema.enum).not.toContain(forbidden);
+      expect(tool.inputSchema.properties.channel.enum).not.toContain(forbidden);
+    }
+    // Every allowlisted read-only channel/action pair is accepted by the schema.
+    for (const [channel, info] of Object.entries(REACH_ACTIONS)) {
+      expect(tool.inputSchema.properties.channel.enum).toContain(channel);
+      for (const action of Object.keys(info.actions)) {
+        const valid = validateToolArgs("mygrace_reach", {
+          action: "call",
+          channel,
+          tool: action,
+          args: "{}",
+          path: P,
+        });
+        expect(valid.ok).toBe(true);
+      }
+    }
+    expect(validateToolArgs("mygrace_reach", { action: "login", path: P }).ok).toBe(false);
+    expect(validateToolArgs("mygrace_reach", { action: "call", channel: "setup", path: P }).ok).toBe(false);
+    expect(validateToolArgs("mygrace_reach", { action: "call", channel: "web", tool: "login", path: P }).ok).toBe(false);
+
+    expect(buildToolCommand("mygrace_reach", { action: "status", path: P })).toEqual([
+      "reach", "status", "--path", P, "--format", "json",
+    ]);
+    expect(buildToolCommand("mygrace_reach", { action: "tools", path: P })).toEqual([
+      "reach", "tools", "--path", P, "--format", "json",
+    ]);
+    expect(buildToolCommand("mygrace_reach", { action: "read", url: "https://example.com/a", path: P })).toEqual([
+      "reach", "read", "--path", P, "--url", "https://example.com/a", "--format", "json",
+    ]);
+    expect(buildToolCommand("mygrace_reach", {
+      action: "call",
+      channel: "web",
+      tool: "search",
+      args: '{"query":"x"}',
+      path: P,
+      format: "text",
+    })).toEqual([
+      "reach", "call", "--path", P, "--channel", "web", "--tool", "search", "--args", '{"query":"x"}',
+    ]);
   });
 
   test("neither mygrace_verify nor mygrace_ci exposes the unsafe-command override over MCP", () => {
@@ -534,7 +594,7 @@ describe("MCP server over stdio with an empty PATH (C-3 regression)", () => {
     expect(client.getServerCapabilities()?.tools).toBeDefined();
   });
 
-  test("tools/list returns the exact 21 expected tools with non-empty descriptions", async () => {
+  test("tools/list returns the exact 23 expected tools with non-empty descriptions", async () => {
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name)).toEqual(DOCUMENTED_TOOL_NAMES);
     for (const tool of tools) {

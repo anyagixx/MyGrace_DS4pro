@@ -1,6 +1,6 @@
 # MyGRACE — матрица функций: что делает, как вызывать, кому
 
-**Версия:** v4.21.0 · **Актуальный справочник:** [README — Complete tool and feature catalog](../README.md#complete-tool-and-feature-catalog)
+**Версия:** v4.22.0 · **Актуальный справочник:** [README — Complete tool and feature catalog](../README.md#complete-tool-and-feature-catalog)
 
 Это практическая карта всех поверхностей MyGRACE: CLI (19 команд), MCP (22 инструмента),
 16 навыков (skills), git/DSH/CI guardrails, опциональные интеграции и служебные
@@ -109,7 +109,7 @@
 
 | Функция | Что делает | Как вызвать | Как работать | Кому |
 |---|---|---|---|---|
-| **`setup install`** | Устанавливает 16 skills в `$DSH_HOME/skills`, PATH-free MCP-row и launcher в DSH-профиль; опционально LIVE status panel. | `mygrace setup install --profile web`<br>`mygrace setup install --profile web --dry-run`<br>`mygrace setup install --uninstall`<br>`mygrace setup install --panel --node` | **Человек** запускает после ревью; `--dry-run` показывает план; `--uninstall` откатывает; `--node` — Node 22.6+ bundle; `--dsh-home`/`--profile` — выбор окружения. `--bundle` удалён. | **H** |
+| **`setup install`** | Устанавливает 17 skills в `$DSH_HOME/skills`, PATH-free MCP-row и launcher в DSH-профиль; опционально LIVE status panel. | `mygrace setup install --profile web`<br>`mygrace setup install --profile web --dry-run`<br>`mygrace setup install --uninstall`<br>`mygrace setup install --panel --node` | **Человек** запускает после ревью; `--dry-run` показывает план; `--uninstall` откатывает; `--node` — Node 22.6+ bundle; `--dsh-home`/`--profile` — выбор окружения. `--bundle` удалён. | **H** |
 | **`setup hooks`** | Управляет git hooks: pre-commit (`mygrace ci`) и pre-push (`ci` + trust-gated `verify --all`). | `mygrace setup hooks install --path .`<br>`mygrace setup hooks status --path .`<br>`mygrace setup hooks remove --path .` | **H** ставит/удаляет; `status` — **B**. Existing unmanaged hooks не перезаписываются без `--force` (бэкап `.mygrace-backup`). Trust не записывают; pre-push требует trust для verify. | **H** (install/remove), **B** (status) |
 | **`setup guard`** | Устанавливает/удаляет DSH guard plugin; `status`/`stats` показывают состояние и статистику audit. | `mygrace setup guard install --profile web`<br>`mygrace setup guard status --profile web`<br>`mygrace setup guard stats --path .` | **H** ставит/удаляет. Guard читает `docs/graph-index.xml`, инжектит компактный промпт; `advisory` (default) только пишет `guard_warn`; `strict` блокирует unmapped-source edits и dirty commit/push. `MYGRACE_GUARD_BYPASS=1` — логируемый обход (H, осознанно). Это workflow enforcement, **не sandbox**. | **H** (install/remove/bypass), **B** (status/stats) |
 | **`setup ci`** | Устанавливает/удаляет GitHub Actions workflow `.github/workflows/mygrace.yml`, запускающий trust-free `ci` из release Node bundle. | `mygrace setup ci install --path .`<br>`mygrace setup ci status --path .`<br>`mygrace setup ci remove --path .` | **H** ставит; `--force` перезаписывает только с бэкапом. Workflow никогда не запускает `ci --tests` и не пишет trust. После установки — commit workflow. | **H** (install/remove), **B** (status) |
@@ -134,7 +134,7 @@
 | **`capsule qualify` / `run` / `continue`** | Квалифицирует капсулу на fixture, запускает квалифицированную рутину, останавливается на judgment-шаге и продолжает по run-id. | `mygrace capsule qualify daily-check --fixture <path> --path .`<br>`mygrace capsule run daily-check --module M-LINT --path .`<br>`mygrace capsule continue <run-id> --path .`<br>MCP: `mygrace_capsule_run` | Экспериментально; `--allow-unqualified` только для разработки. Run останавливается на решении и печатает команду продолжения; не мутирующие программы по умолчанию. | **A** (эксперим.), **H** (включает) |
 | **`radar`** | Опциональный внешний read-only доступ к TrendRadar MCP: новости/тренды/RSS/сохранённый web-search/аналитика. 23 режима + `call`. Плюс явные CLI-only действия `install`/`update`/`uninstall` и `status --check-updates`. | `mygrace radar status --path .`<br>`mygrace radar status --check-updates --path .`<br>`mygrace radar install --path .`<br>`mygrace radar update --check --path .`<br>`mygrace radar update --path .`<br>`mygrace radar news-by-date --range 2025-12-27 --path .`<br>MCP: `mygrace_radar` (только read-only запросы/статус) | **Внешний GPL-3.0 TrendRadar** (не входит в MyGRACE); `integrations.trendradar.installDir` (по умолчанию `~/.mygrace/integrations/trendradar`, root определяется автоматически) или `root`/`bin`; pinned `6.12.x`/`4.2.x`. `install/update` скачивают только совместимый тег из официального репо, проверяют `version`/`version_mcp`, запускают `uv sync`, сохраняют `config/`/`output/`/`.env`, делают backup и атомарную замену; `update --check` ничего не пишет; MCP и обычные запросы **никогда не скачивают и не обновляют**. Нет/несовместим — exit 2 для запросов, `status` advisory exit 0. См. [ADR-18](adr/ADR-18-trendradar-external-integration.md). | **B / A** (опционально) |
 | **`skills` (16)** | Готовые процессы для агента: init, plan, verification, execute, multiagent-execute, refactor, reviewer, fix, status, ask, cli, explainer, grilling, domain-modeling, show-me, radar. | DSH: инструмент `skill` с именем `mygrace-*` | Агент загружает подходящий навык до работы; `mygrace-show-me` — по запросу человека. См. таблицу навыков ниже. | **A** |
-| **MCP server (22 tools)** | Стандартный stdio MCP-доступ к функциям MyGRACE; аргументы валидируются схемой, CLI-ошибки сохраняются. | DSH: `mcp__mygrace__<tool>`; настройка — `setup install` | Используй MCP в DSH-агенте; `path` — абсолютный корень; trust-gated verify/ci соблюдают те же правила; `mygrace_trust` read-only. | **A** |
+| **MCP server (23 tools)** | Стандартный stdio MCP-доступ к функциям MyGRACE; аргументы валидируются схемой, CLI-ошибки сохраняются. | DSH: `mcp__mygrace__<tool>`; настройка — `setup install` | Используй MCP в DSH-агенте; `path` — абсолютный корень; trust-gated verify/ci соблюдают те же правила; `mygrace_trust` read-only. | **A** |
 | **Плагины/расширения DSH** | Пакет `packages/dsh-skill-mygrace`, status panel (`--panel`) и guard (`setup guard`) — preview/opt-in. | `mygrace setup install --panel`; `mygrace setup guard install` | Статус-панель — LIVE, opt-in/private; bundle `mygrace-dsh` — unpublished preview. Проверяй `setup doctor`. | **H** (ставит) |
 
 ---
@@ -262,14 +262,14 @@
 | Команда | Что делает | Кому |
 |---|---|---|
 | `bun run typecheck` | `tsc --noEmit` (strict). | CI / H / A |
-| `bun test` | Полный тестовый набор (856 тестов / 45 файлов на v4.21.0). | CI / H / A |
+| `bun test` | Полный тестовый набор (905 тестов / 46 файлов на v4.22.0). | CI / H / A |
 | `bun run test:scoped` | Тесты `test/` (без demo). | H / A |
 | `bun run test:demo` | Интеграционные тесты `examples/demo-store`. | H / CI |
 | `bun run coverage:check` | Coverage gate (90% functions / 85% lines). | CI |
 | `bun run lint:demo` | Lint демо-проекта (`--strict`). | CI / H |
 | `bun run check` | `mygrace ci --path .` по самому репозиторию. | CI / H |
 | `bun run validate:docs` | Проверка документации: команды, флаги, MCP-имена, счётчики. | CI / H |
-| `bun run validate:skills` | Проверка 16 skills: frontmatter, каталог, CLI-ссылки, DSH bundle. | CI |
+| `bun run validate:skills` | Проверка 17 skills: frontmatter, каталог, CLI-ссылки, DSH bundle. | CI |
 | `bun run check:generated` | Синхронность example и DSH skill bundle с исходниками. | CI |
 | `bun run diagram:check` | Свежесть закоммиченных IR диаграмм. | CI |
 | `bun run capsule:validate` | Валидация определений capsules. | CI |
@@ -295,4 +295,4 @@
 - **Freeze — дисциплина дрейфа, а не неизменяемый ledger:** `--force` перезаписывает после ревью.
 - **Провенанс evidence — метаданные**, не криптографическое доказательство независимого ревью.
 - **TrendRadar — внешний GPL-3.0 процесс:** не входит в MIT-артефакты MyGRACE; 21 read-only инструмент разрешён, 10 сетевых/мутирующих/секретных исключены; промпт-инъекции из внешних новостей рассматриваются как untrusted data.
-- **Счётчики v4.19.0:** 19 CLI-команд, 22 MCP-инструмента, 15 skills, 35 модулей, 5 фаз (4 done, 1 wip), 34 верификации, 845 тестов / 44 файла.
+- **Счётчики v4.22.0:** 20 CLI-команд, 23 MCP-инструмента, 17 skills, 36 модулей, 5 фаз (4 done, 1 wip), 36 верификаций, 905 тестов / 46 файлов. Live/crawl TrendRadar CLI-действия и Agent-Reach CLI/MCP-адаптер добавлены; нормальные запросы TrendRadar/MCP остаются локальными read-only.

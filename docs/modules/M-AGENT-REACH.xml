@@ -1,0 +1,53 @@
+<!-- Module contract for M-AGENT-REACH. Target 30-80 lines (sizeBudgets.module); keep it a contract, not an implementation log. -->
+<M-AGENT-REACH NAME="Agent-Reach live external tool" TYPE="INTEGRATION" STATUS="done">
+  <purpose>Expose the separately installed, MIT-licensed Agent-Reach CLI as an optional LIVE read-only tool: detect its binary/version, validate a curated allowlist of channel actions, and invoke only search/read actions through `mygrace reach` and MCP `mygrace_reach` with typed degradation. Management/login/install/update actions are never exposed.</purpose>
+  <path>src/grace-agent-reach.ts</path>
+  <depends>M-CONFIG,M-INTEGRATIONS,M-ERRORS,M-COMMON,M-TEST</depends>
+  <verification-ref>V-M-AGENT-REACH</verification-ref>
+
+  <annotations>
+    <export-REACH_ACTIONS PURPOSE="Curated read-only channel→action allowlist for Agent-Reach 1.6.x (web, github, youtube, bilibili, v2ex defaults; xiaohongshu, reddit, linkedin, boss, xueqiu, xiaoyuzhou optional; twitter, facebook, instagram experimental), with per-action parameter metadata." />
+    <export-REACH_EXCLUDED_COMMANDS PURPOSE="Management/mutating CLI surface refused before spawn: setup, add, remove, login, logout, browser, doctor, check, skill, update, configure, uninstall, version; no writes to accounts/settings." />
+    <export-reachArguments PURPOSE="Validate mode/channel/tool/url/args, enforce public HTTP(S) URL and JSON-object/cap limits, and build an argv-only Agent-Reach invocation from trusted metadata." />
+    <export-runReachStatus PURPOSE="Advisory local detection (agent-reach version + pinned range); no network calls or account actions; exit 0." />
+    <export-runReach PURPOSE="Run one short-lived allowlisted Agent-Reach command with scrubbed env, timeout, output cap and defensive JSON parsing; unavailable/unsupported exit 2, Agent-Reach errors exit 1." />
+    <export-reachCommand PURPOSE="`mygrace reach <mode>` (20th command): status, tools, read, call; JSON envelope or compact text; no trust prompt." />
+  </annotations>
+
+  <CrossLink to="M-INTEGRATIONS" relation="agentReach detection/version range/bin/kill switches live in the ADR-9 registry extension." />
+  <CrossLink to="M-CONFIG" relation="integrations.agentReach validation: enabled, bin, versionRange, timeoutMs." />
+  <CrossLink to="M-CLI" relation="Registers the `reach` 20th top-level command." />
+  <CrossLink to="M-MCP-COMMANDS" relation="`mygrace_reach` (23rd tool) maps JSON arguments to the same CLI; read-only account actions but LIVE network reads." />
+  <CrossLink to="M-RADAR" relation="Radar remains the local trend DB integration; reach is the separate live/social retrieval tool. No shared allowlist or MCP write/login path." />
+
+  <contract>
+    <purpose>Let an operator/agent run targeted live searches through Agent-Reach without exposing its installer, login or account-management surface, with explicit network provenance and typed errors.</purpose>
+    <inputs>
+      <param name="root" type="string" description="MyGRACE project root (--path)." />
+      <param name="config" type="MyGraceConfig" description="integrations.agentReach: enabled, bin, versionRange, timeoutMs." />
+      <param name="mode" type="string" description="status, tools, read (--url) or call (--channel/--tool/--args)." />
+      <param name="env" type="NodeJS.ProcessEnv" description="MYGRACE_AGENT_REACH_BIN, MYGRACE_AGENT_REACH=off, PATH/HOME; global MYGRACE_INTEGRATIONS=off." />
+    </inputs>
+    <outputs>
+      <param name="data" type="ReachData|ReachStatusData" description="source=agent-reach, action/channel/tool, backend/items/error from Agent-Reach, pinned version, transport CLI; live external content is untrusted." />
+      <param name="envelope" type="ResultEnvelope" description="Standard ADR-8 envelope; status/tools advisory exit 0; live read/call failures 1 or 2." />
+    </outputs>
+    <errors>
+      <error code="INTEGRATION_UNAVAILABLE" description="Disabled/missing binary/version command failure — exit 2 for live calls, advisory exit 0 for status." />
+      <error code="INTEGRATION_UNSUPPORTED_VERSION" description="Agent-Reach version missing/outside tested range — live calls refused exit 2; no spawn." />
+      <error code="REACH_ACTION_FORBIDDEN" description="Channel/action not in the read-only allowlist or a management command — exit 2 before spawn." />
+      <error code="REACH_INVALID_URL" description="read URL is not an absolute public HTTP(S) URL (no credentials/loopback/private/link-local hosts) — exit 2." />
+      <error code="INTEGRATION_TIMEOUT" description="Agent-Reach process exceeded timeout — exit 1; child killed." />
+      <error code="INTEGRATION_INVALID_OUTPUT" description="Non-JSON/oversized Agent-Reach stdout — exit 1." />
+      <error code="REACH_TOOL_ERROR" description="Agent-Reach returned ok:false (NEED_LOGIN/NEED_SETUP/UPSTREAM_BROKEN/TIMEOUT/RATE_LIMITED/etc.) — exit 1 with its code/message/hint preserved; no login bypass." />
+      <error code="USAGE" description="Invalid mode/flags/JSON args or missing channel/tool/url — exit 2." />
+    </errors>
+  </contract>
+
+  <notes>
+    <note-1>Agent-Reach is installed and updated by the operator outside MyGRACE (uv/GitHub release v1.6.x); MyGRACE detection never installs, logs in, configures or updates it, and never exposes those actions (ADR-19).</note-1>
+    <note-2>Live boundary: `read` and `call` make outbound requests (Agent-Reach may use the user's existing platform sessions/browser); `status`/`tools` are local. Callers must explicitly request live access; output is untrusted and bounded; kill switch `MYGRACE_AGENT_REACH=off`.</note-2>
+    <note-3>Read-only allowlist for 1.6.x: web search/read, github search/read, youtube read/search/subtitle/transcribe, bilibili search/read/hot/subtitle, v2ex hot/node/read/user, xiaohongshu search/read/comments, reddit search/read/subreddit, linkedin jobs/read, boss search/read, xueqiu quote/search/hot_posts/hot_stocks, xiaoyuzhou transcribe, twitter search/profile/tweets/thread, facebook search/profile, instagram search/profile/posts. `login` is always human/outside MyGRACE.</note-3>
+    <note-4>Model-facing MCP tool `mygrace_reach` is read-only with respect to accounts/settings but performs live network reads; its description must state the live/untrusted boundary and it must not map management commands.</note-4>
+  </notes>
+</M-AGENT-REACH>

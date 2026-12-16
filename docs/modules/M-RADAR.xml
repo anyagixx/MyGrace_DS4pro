@@ -1,14 +1,15 @@
 <!-- Module contract for M-RADAR. Target 30-80 lines (sizeBudgets.module); keep it a contract, not an implementation log. -->
 <M-RADAR NAME="TrendRadar external integration" TYPE="INTEGRATION" STATUS="done">
-  <purpose>Talk to a separately installed, GPL-3.0 TrendRadar MCP server over stdio or loopback HTTP for read-only local-data queries (news, RSS, stored web-search, trends, summaries), without bundling/copying TrendRadar or changing the core gates (ADR-18).</purpose>
+  <purpose>Talk to a separately installed, GPL-3.0 TrendRadar MCP server over stdio or loopback HTTP for read-only local-data queries (news, RSS, stored web-search, trends, summaries), plus explicit CLI-only live/crawl actions (collect, live-search, read-article), without bundling/copying TrendRadar or changing the core gates (ADR-18).</purpose>
   <path>src/grace-radar.ts</path>
   <depends>M-CONFIG,M-INTEGRATIONS,M-ERRORS,M-TEST,M-COMMON,M-RADAR-INSTALL</depends>
   <verification-ref>V-M-RADAR</verification-ref>
 
   <annotations>
     <export-RADAR_ALLOWED_TOOLS PURPOSE="Read-only local TrendRadar MCP tools (21): news/date/RSS/stored web-search/analytics/status/date-range/format-guide; no network, mutations, or secret-bearing config/notifications." />
-    <export-RADAR_EXCLUDED_TOOLS PURPOSE="Explicitly refused tools (10): crawl, notifications, sync, live/read network, version check, config/notification/storage status." />
-    <export-RADAR_MODES PURPOSE="23 curated modes (status, tools, latest, trending, search, news-by-date, rss, rss-search, rss-status, web-search, web-search-history, web-search-status, dates, trend, insights, sentiment, related, summary, aggregate, compare, format-guide, range, call)." />
+    <export-RADAR_EXCLUDED_TOOLS PURPOSE="Blocked for normal queries and call (10): crawl, notifications, sync, live/read network, version check, config/notification/storage status; the crawl/live/read subset is reachable only through explicit CLI actions." />
+    <export-RADAR_MODES PURPOSE="23 curated read-only modes (status, tools, latest, trending, search, news-by-date, rss, rss-search, rss-status, web-search, web-search-history, web-search-status, dates, trend, insights, sentiment, related, summary, aggregate, compare, format-guide, range, call)." />
+    <export-RADAR_LIVE_CLI_MODES PURPOSE="Explicit CLI-only live/crawl actions (not in MCP): collect → trigger_crawl(save_to_local:true), live-search → live_web_search, read-article → read_article; public-HTTP(S) URL guard and typed errors." />
     <export-radarArguments PURPOSE="Validate flags/required values/JSON args, enforce caps (limit<=100, top<=50, days<=30, text<=240, args<=16KB), map to allowlisted tool arguments." />
     <export-runRadarStatus PURPOSE="Advisory status: local detection + optional get_system_status probe; sanitized version/health/data; exit 0." />
     <export-runRadar PURPOSE="One short-lived allowlisted MCP call with timeout/256KB cap/defensive JSON; unavailable/unsupported exit 2, tool errors exit 1." />
@@ -26,7 +27,7 @@
     <inputs>
       <param name="root" type="string" description="MyGRACE project root." />
       <param name="config" type="MyGraceConfig" description="integrations.trendradar: enabled, transport, root, bin, installDir, url, versionRange, mcpVersionRange, timeoutMs." />
-      <param name="mode" type="string" description="Curated radar mode or call + allowlisted tool + JSON args." />
+      <param name="mode" type="string" description="Curated read-only mode, call + allowlisted tool + JSON args, or explicit CLI-only live mode (collect, live-search, read-article)." />
       <param name="env" type="NodeJS.ProcessEnv" description="Optional env overrides/kill switches (MYGRACE_TRENDRADAR*, MYGRACE_INTEGRATIONS)." />
     </inputs>
     <outputs>
@@ -40,13 +41,14 @@
       <error code="INTEGRATION_INVALID_OUTPUT" description="Non-JSON, oversized (>256 KB), or malformed MCP result — exit 1." />
       <error code="RADAR_TOOL_ERROR" description="TrendRadar reported success:false — exit 1 finding with data.result preserved." />
       <error code="USAGE" description="Unknown mode/required flag/missing, excluded tool, invalid JSON args, over-cap values — exit 2." />
+      <error code="RADAR_INVALID_URL" description="read-article URL is not an absolute public HTTP(S) URL (private/loopback/link-local/credentials refused) — exit 2." />
     </errors>
   </contract>
 
   <notes>
-    <note-1>External optional integration (ADR-18): TrendRadar is GPL-3.0 and is not bundled or copied; MyGRACE communicates only over MCP. Queries use local TrendRadar data; network tools are excluded. Explicit CLI lifecycle (install/update/uninstall) lives in M-RADAR-INSTALL; normal queries never download/update.</note-1>
+    <note-1>External optional integration (ADR-18): TrendRadar is GPL-3.0 and is not bundled or copied; MyGRACE communicates only over MCP. Normal queries/call use local TrendRadar data and exclude network tools. Explicit CLI-only live/crawl modes (collect, live-search, read-article) are network-capable and never exposed via MCP; managed lifecycle lives in M-RADAR-INSTALL; normal queries never download/update.</note-1>
     <note-2>Session policy: argv-only stdio with shell:false, scrubbed env, cwd=root; loopback-only HTTP (127.0.0.1/localhost/::1); one short-lived session, always closed; timeouts and 256 KB output cap; no trust/unsafe flags.</note-2>
     <note-3>Pinned tested ranges: TrendRadar >=6.12 &lt;6.13, MCP >=4.2 &lt;4.3; version files version/version_mcp; both must match or queries are refused.</note-3>
-    <note-4>Tests use fake stdio/HTTP MCP servers + CLI E2E (no real TrendRadar in CI); re-runnable real smoke: `MYGRACE_TRENDRADAR_ROOT=... bun run test:integrations:trendradar` (recorded in ADR-18/README).</note-4>
+    <note-4>Tests use fake stdio/HTTP MCP servers + CLI E2E (no real TrendRadar in CI); re-runnable real smoke: `MYGRACE_TRENDRADAR_ROOT=... bun run test:integrations:trendradar` (recorded in ADR-18/README). Live/crawl tests assert CLI-only mapping, URL/args guards and MCP exclusion; live modes use max(config.timeoutMs, 180000) for connect/call.</note-4>
   </notes>
 </M-RADAR>

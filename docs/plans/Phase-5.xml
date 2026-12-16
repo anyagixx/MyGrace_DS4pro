@@ -21,6 +21,13 @@
   <step-18 module="M-LINT-GIT" description="Lint changed-scope resolver extracted and verified." status="done" />
   <step-19 module="M-RADAR" description="External TrendRadar MCP integration (ADR-18): read-only local-data radar over stdio/loopback HTTP, pinned versions, typed degradation." status="done" />
   <step-20 module="M-RADAR-INSTALL" description="Managed external TrendRadar lifecycle (ADR-18): explicit install/update/uninstall, compatible-tag selection, verified staging, config/output preservation, atomic swap/backup, update check; read-only queries never auto-download." status="done" />
+  <step-21 module="M-INSTALL" description="Workspace/worktree-aware status panel: derive the active DSH session cwd, pass ?path= to /api/mygrace.status, refresh on workspace/worktree switch, show the project label; tests and DSH panel refresh." status="done" />
+  <step-22 module="M-RADAR" description="Explicit CLI-only TrendRadar live/crawl actions (collect, live-search, read-article) with URL/args guards, typed errors and tests; normal queries/MCP stay local read-only; online collection smoke." status="done" />
+  <step-23 module="M-CONFIG" description="Validate integrations.agentReach settings (enabled, bin, versionRange, timeoutMs) and document them." status="done" />
+  <step-24 module="M-INTEGRATIONS" description="Detect Agent-Reach 1.6.x (bin/version/kill switches) and surface it in integrations/doctor status." status="done" />
+  <step-25 module="M-AGENT-REACH" description="Agent-Reach read-only live adapter: allowlisted CLI reach modes, public-URL/args guards, bounded output, typed errors; tests with fake Agent-Reach; /mygrace-reach skill." status="done" />
+  <step-26 module="M-CLI" description="Register mygrace reach as the 20th top-level command and update CLI help/docs counts." status="done" />
+  <step-27 module="M-MCP-COMMANDS" description="Add mygrace_reach as the 23rd MCP tool (live read-only account actions, management excluded) with schema/argv mapping tests." status="done" />
   <step-16 module="M-CODE-GRAPH" description="Octocode code-graph adapter remains optional, trust-gated and scoped." status="done" />
 
   <outcome>

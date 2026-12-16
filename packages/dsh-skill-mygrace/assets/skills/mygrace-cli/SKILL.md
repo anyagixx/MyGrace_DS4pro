@@ -1,11 +1,11 @@
 ---
 name: mygrace-cli
-description: "Reference for the mygrace CLI (19 commands) and MCP server (22 tools): quality gate, trust, index reads, verification and JSON envelopes. Use when you need the exact command/flag/tool for a MyGRACE operation."
+description: "Reference for the mygrace CLI (20 commands) and MCP server (23 tools): quality gate, trust, index reads, verification and JSON envelopes. Use when you need the exact command/flag/tool for a MyGRACE operation."
 whenToUse: "You need a concrete CLI command or MCP tool — flags, exit codes, trust behaviour or JSON output."
 ---
 
 Use `mygrace` as the MyGRACE-aware read/execute layer, and the MCP tools as the
-preferred in-agent access path (22 tools; DSH exposes them as
+preferred in-agent access path (23 tools; DSH exposes them as
 `mcp__mygrace__<tool>`).
 
 ## Project resolution (harness sessions)
@@ -76,22 +76,23 @@ Bun ≥1.3.8 is primary. Node.js 22.6+ can run the bundled `dist/grace.mjs` (CLI
 - `mygrace impact [--files a,b,c] [--staged] [--since <ref>] --path <root> [--format json] [--code-graph]` — changed files → modules, dependents, verification blast radius, phases, suggested commands (`--files` works without git); `--code-graph` adds real code import edges via optional Octocode (info findings only)
 - `mygrace next --path <root> [--format json]` — deterministic nine-code advice (NEXT/WHY/RUN/IDS/CODE); exit 0 for any advice
 - `mygrace projects --path <root> [--depth 4] [--strict] [--format json]` — monorepo discovery with per-project lint/coverage
-- `mygrace integrations status --path <root> [--format json]` — detect optional external tools (Octocode/Archify/MWG/TrendRadar), versions and tested ranges; advisory (exit 0), never required by the core gates
-- `mygrace radar status|latest|trending|search|...` — optional external TrendRadar MCP read-only intel (status/local data/call; ADR-18); explicit CLI-only `radar install [--version <tag>] [--force]` / `radar update [--check] [--version <tag>]` / `radar uninstall` and `status --check-updates` manage a compatible tested tag in the managed folder (`installDir`, default `~/.mygrace/integrations/trendradar`) and preserve config/output. Read-only queries and MCP `mygrace_radar` never download or auto-update.
+- `mygrace integrations status --path <root> [--format json]` — detect optional external tools (Octocode/Archify/MWG/TrendRadar/Agent-Reach), versions and tested ranges; advisory (exit 0), never required by the core gates
+- `mygrace radar status|latest|trending|search|...` — optional external TrendRadar MCP local intel (status/local data/call; ADR-18); explicit CLI-only live/crawl `radar collect` / `radar live-search --query ...` / `radar read-article --url ...` (never MCP); explicit CLI-only `radar install [--version <tag>] [--force]` / `radar update [--check] [--version <tag>]` / `radar uninstall` and `status --check-updates` manage a compatible tested tag in the managed folder (`installDir`, default `~/.mygrace/integrations/trendradar`) and preserve config/output. Normal queries and MCP `mygrace_radar` never download or auto-update.
+- `mygrace reach status|tools|read|call --path <root> [--format json]` — optional live Agent-Reach integration (ADR-19): `status`/`tools` are local; `read --url <url>` and `call --channel <ch> --tool <action> --args <json>` perform live external reads over a curated read-only allowlist; management/login/setup/update refused. `mygrace_reach` mirrors it via MCP; login/setup/update stay outside MyGRACE.
 - `mygrace diagram [--kind architecture|workflow|tree] [--format text|json|html|mermaid] [--out <html>] [--check] --path <root>` — deterministic IR from the docs graph (architecture module graph; tree capability hierarchy; workflow plan phases); json and mermaid (architecture) always work, html needs optional Archify; `--check` fails when any committed IR is stale
 - `mygrace capsule list [--format json]` — local allowlisted routines with qualification state; `capsule validate` checks schema/allowlist/bindings
 - `mygrace capsule qualify <name> --fixture <project>` — replay every program on the fixture and record the capsule hash (required before run)
 - `mygrace capsule run <name> [--module M-XXX] [--files a,b]` — run a qualified capsule; stops at judgment and prints the continue id; `capsule continue <run-id>` resumes
 - `mygrace context packet <M-XXX>` / `mygrace context focus <M-XXX>` — worker prompt / minimal set
 
-## MCP tools (22)
+## MCP tools (23)
 
 `mygrace_show_module`, `mygrace_show_phase`, `mygrace_find_modules`,
 `mygrace_phase_index`, `mygrace_doctor`, `mygrace_context`, `mygrace_verify`,
 `mygrace_list_verifications`, `mygrace_lint`, `mygrace_show_file`,
 `mygrace_status`, `mygrace_trust`, `mygrace_ci`, `mygrace_trace`,
 `mygrace_impact`, `mygrace_next`, `mygrace_projects`, `mygrace_integrations`,
-`mygrace_diagram`, `mygrace_capsule_list`, `mygrace_capsule_run`, `mygrace_radar`.
+`mygrace_diagram`, `mygrace_capsule_list`, `mygrace_capsule_run`, `mygrace_radar`, `mygrace_reach`.
 
 The trust **tool** is read-only: it maps to `mygrace trust --check` and never
 writes or revokes `.mygrace/trust.json`. The human runs `mygrace trust` in a

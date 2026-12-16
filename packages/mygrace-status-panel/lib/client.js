@@ -2,12 +2,36 @@
  * MyGRACE status-panel — browser half (LIVE status card).
  *
  * Registers a live card in the DSH web sidebar (`sidebar.footer.action` slot).
- * The card fetches `api/mygrace.status` (document-relative, same convention as
- * DSH's own client plugins) on mount, every 30 s, and when the tab becomes
- * visible again. It renders module/phase/verification counts, lint badges, the
- * ADR-1 trust verdict and a freshness timestamp; any failure (host route
- * missing/404, non-JSON, `{ok:false,...}`) becomes a compact
+ * The card uses the root-scoped DSH standard prop `useSessions` (a
+ * `SnapshotSelectorHook<SessionListState>` from the session controller) to
+ * derive the active main-view session's workspace/worktree directory, then
+ * fetches `api/mygrace.status?path=<encoded cwd>` when that directory is known.
+ * It falls back to `api/mygrace.status` (server-side resolution) when the hook
+ * or active session cwd is absent. It refetches every 30 s, when the tab
+ * becomes visible again, and immediately when the active workspace/worktree
+ * changes; in-flight requests are aborted and stale responses ignored.
+ *
+ * It renders module/phase/verification counts, lint badges, the ADR-1 trust
+ * verdict, a project label (basename) with the full reported path in the
+ * tooltip, and a freshness timestamp; any failure (host route missing/404,
+ * non-JSON, `{ok:false,...}`) becomes a compact
  * "MyGRACE: not connected — <reason>" line instead of breaking the GUI.
+ *
+ * DSH API verification (0.2.x): `sidebar.footer.action` is a root-scoped list
+ * slot whose owner props only carry `{wide}`; the renderer also passes the
+ * root standard kit, including `useSessions`. See
+ * `dsh-client-ui-sidebar/src/client/contract/slots.ts` (`sidebar.footer.action`),
+ * `dsh-client-ui-session/src/client/index.ts` (`ctx.slots.provideRoot({hooks:
+ * {sessions}})` + `GlobalStandardProps.useSessions`),
+ * `dsh-client-ui-renderer/src/client/scoped-slots.tsx` (standard kit spread
+ * into every root entry) and
+ * `dsh-cordis-client-runner/src/client/slot-catalog.ts` (the slot lists
+ * `useSessions` among its standard props). The active main-view session is the
+ * row in `SessionListState.byId` whose `retainedBy.mainView > 0`; its directory
+ * is `projectionsBySession[id].values.workingDirectory` (a worktree move
+ * records `workspace-root/change`), else
+ * `byId[id].projectionValues.workingDirectory`, else `Summary.cwd` — the same
+ * precedence as DSH's `selectSessionDirectory`.
  *
  * No build step and no package dependencies: the factory uses only the seed
  * modules provided by the DSH web shell (`react`, `react/jsx-runtime`) and the
@@ -18,23 +42,32 @@
  */
 
 // START_MODULE_CONTRACT
-//   PURPOSE: Render live MyGRACE health in the DSH web sidebar and keep it fresh without user action.
-//   SCOPE: One sidebar card; fetch/poll/visibility lifecycle; no writes, no host imports.
-//   DEPENDS: DSH web shell seeds (react, react/jsx-runtime), `slots` client service, host route /api/mygrace.status
-//   LINKS: ROADMAP.md (Wave 4.1), lib/status-payload.js (payload schema), lib/index.js (route)
+//   PURPOSE: Render live MyGRACE health for the active DSH workspace/worktree in the web sidebar and keep it fresh without user action.
+//   SCOPE: One sidebar card; active-session cwd selection; fetch/poll/visibility lifecycle with abort; no writes, no host imports.
+//   DEPENDS: DSH web shell seeds (react, react/jsx-runtime), root standard prop `useSessions`, `slots` client service, host route /api/mygrace.status
+//   LINKS: ROADMAP.md, docs/requirements.xml (UC-012), lib/status-payload.js (payload schema), lib/index.js (route)
 // END_MODULE_CONTRACT
 
 // START_MODULE_MAP
 //   STATUS_ROUTE       — document-relative fetch URL ("api/mygrace.status")
 //   REFRESH_MS         — 30 s background refresh
-//   useLiveStatus()    — mount/interval/visibility fetch lifecycle (cleanup on unmount)
-//   LiveStatusCard     — collapsed monogram + expanded live card
+//   selectActiveSessionCwd(state) — active main-view session's directory from the useSessions snapshot
+//   sessionDirectoryOf(state,id)  — workingDirectory projection -> summary projection -> Summary.cwd
+//   statusUrl(cwd)     — status URL with encoded ?path=, or the plain route when no cwd is known
+//   projectPath()      — full reported project path (payload.project, else active cwd)
+//   projectLabel()     — compact project basename for the card/tooltip
+//   useActiveWorkspaceCwd() — reads the root `useSessions` prop; undefined fallback
+//   useLiveStatus(url) — mount/interval/visibility fetch lifecycle (abort + stale guard, resets on url change)
+//   LiveStatusCard     — collapsed monogram + expanded live card with project label
 //   apply()            — registers the card in sidebar.footer.action
 // END_MODULE_MAP
 
 // START_CHANGE_SUMMARY
 //   v1.3 (Wave 4.1): static decorative text replaced with the live card:
 //   real data, polling, trust/lint badges, freshness and a safe error state.
+//   v4.22.0 (UC-012): follows the active DSH workspace/worktree via the root
+//   `useSessions` standard prop, sends ?path=<encoded cwd>, aborts stale
+//   requests and refetches on workspace switch, shows the project label.
 // END_CHANGE_SUMMARY
 
 window.__ModuleLoader__.load({
@@ -71,6 +104,103 @@ window.__ModuleLoader__.load({
       return value instanceof Error ? value.message : String(value);
     }
 
+    /** @param {unknown} value @returns {string} trimmed string, or "" for non-strings */
+    function trimmedString(value) {
+      return typeof value === "string" ? value.trim() : "";
+    }
+
+    /** Last path segment of a POSIX or Windows path ("" for empty input). */
+    function basenameOf(value) {
+      var text = trimmedString(value);
+      if (text === "") return "";
+      text = text.replace(/[\\/]+$/u, "");
+      if (text === "") return "";
+      var parts = text.split(/[\\/]/u);
+      return parts[parts.length - 1] || "";
+    }
+
+    /** Non-empty workingDirectory from a `projectionsBySession` entry. */
+    function projectedDirectoryOf(entry) {
+      if (!entry || typeof entry !== "object") return undefined;
+      var values = entry.values;
+      if (!values || typeof values !== "object") return undefined;
+      var value = values.workingDirectory;
+      return trimmedString(value) === "" ? undefined : value;
+    }
+
+    /** Non-empty workingDirectory from a Summary row's `projectionValues`. */
+    function rowProjectedDirectoryOf(row) {
+      if (!row || typeof row !== "object") return undefined;
+      var values = row.projectionValues;
+      if (!values || typeof values !== "object") return undefined;
+      var value = values.workingDirectory;
+      return trimmedString(value) === "" ? undefined : value;
+    }
+
+    /**
+     * Directory of one Session from the list snapshot, using DSH's
+     * `selectSessionDirectory` precedence: projected `workingDirectory` (the
+     * live workspace/worktree after `workspace-root/change`), then the
+     * Summary's projection values, then `Summary.cwd`.
+     */
+    function sessionDirectoryOf(state, id) {
+      if (!state || !id) return undefined;
+      var projections = state.projectionsBySession;
+      var projected = projections && typeof projections === "object" ? projectedDirectoryOf(projections[id]) : undefined;
+      if (projected !== undefined) return projected;
+      var byId = state.byId;
+      var row = byId && typeof byId === "object" ? byId[id] : undefined;
+      var rowProjected = rowProjectedDirectoryOf(row);
+      if (rowProjected !== undefined) return rowProjected;
+      if (row && trimmedString(row.cwd) !== "") return row.cwd;
+      return undefined;
+    }
+
+    /**
+     * Active main-view Session directory from a SessionListState snapshot.
+     *
+     * DSH retains the displayed main-view session with `retainedBy.mainView`;
+     * like `ui-session`'s publishMain, the row with a positive count is the
+     * active session. Returns undefined when no active row/directory exists so
+     * the caller can fall back to the server's own project resolution.
+     */
+    function selectActiveSessionCwd(state) {
+      if (!state || typeof state !== "object") return undefined;
+      var byId = state.byId;
+      if (!byId || typeof byId !== "object") return undefined;
+      var ids = Object.keys(byId);
+      for (var index = 0; index < ids.length; index += 1) {
+        var id = ids[index];
+        var row = byId[id];
+        if (!row || typeof row !== "object") continue;
+        var retain = row.retainedBy;
+        var mainView = retain && typeof retain.mainView === "number" ? retain.mainView : 0;
+        if (mainView > 0) return sessionDirectoryOf(state, id);
+      }
+      return undefined;
+    }
+
+    /** Status URL for an active cwd, or the plain route when the cwd is unknown. */
+    function statusUrl(cwd) {
+      var value = trimmedString(cwd);
+      if (value === "") return STATUS_ROUTE;
+      return STATUS_ROUTE + "?path=" + encodeURIComponent(value);
+    }
+
+    /** Full reported project path (payload.project wins, then the active cwd). */
+    function projectPath(payload, cwd) {
+      var fromPayload = payload && typeof payload.project === "string" ? payload.project.trim() : "";
+      if (fromPayload !== "") return fromPayload;
+      return trimmedString(cwd);
+    }
+
+    /** Compact project label (basename) for the card header and tooltip. */
+    function projectLabel(payload, cwd) {
+      var fromPayload = payload && typeof payload.project === "string" ? basenameOf(payload.project) : "";
+      if (fromPayload !== "") return fromPayload;
+      return basenameOf(cwd);
+    }
+
     /** HH:MM:SS for an ISO timestamp, or "" when unparsable. */
     function formatClock(iso) {
       if (typeof iso !== "string") return "";
@@ -103,12 +233,16 @@ window.__ModuleLoader__.load({
     }
 
     /** Title/tooltip text shown on the collapsed monogram and the card. */
-    function summaryTitle(state) {
-      if (state.phase === "error") return "MyGRACE: not connected \u2014 " + (state.error || "unknown error");
-      if (!state.payload) return "MyGRACE: loading\u2026";
+    function summaryTitle(state, label, fullPath) {
+      var projectSuffix = label ? " (" + label + ")" : "";
+      if (state.phase === "error") return "MyGRACE" + projectSuffix + ": not connected \u2014 " + (state.error || "unknown error");
+      if (!state.payload) return "MyGRACE" + projectSuffix + ": loading\u2026";
       var payload = state.payload;
       var lint = payload.lint || { errors: 0, warnings: 0 };
-      return "MyGRACE \u2014 " + countsLine(payload) + ", " + String(lint.errors) + " lint errors, " + String(lint.warnings) + " warnings";
+      var title =
+        "MyGRACE" + projectSuffix + " \u2014 " + countsLine(payload) + ", " + String(lint.errors) + " lint errors, " + String(lint.warnings) + " warnings";
+      if (fullPath) title += " \u00b7 " + fullPath;
+      return title;
     }
 
     /** Colour of the small status dot. */
@@ -121,28 +255,54 @@ window.__ModuleLoader__.load({
       return COLORS.ok;
     }
 
+    /** Fallback no-session hook for shells/tests without the standard prop. */
+    function useUnavailableSessions() {
+      return undefined;
+    }
+
+    /**
+     * Read the active session directory through DSH's root standard prop
+     * `useSessions`. The prop is always supplied to root-scoped slots in DSH
+     * 0.2.x; the fallback keeps the card working (server-side resolution) in
+     * shells/tests without it.
+     */
+    function useActiveWorkspaceCwd(useSessions) {
+      var readSessions = typeof useSessions === "function" ? useSessions : useUnavailableSessions;
+      return readSessions(selectActiveSessionCwd);
+    }
+
     /**
      * Fetch/poll/visibility lifecycle.
      *
-     * - fetch on mount;
+     * - fetch on mount and whenever `url` changes (workspace/worktree switch);
      * - every 30 s while mounted;
      * - immediately when the tab becomes visible again;
-     * - in-flight responses after unmount are ignored;
+     * - a previous request is aborted on URL change/cleanup and stale
+     *   responses (old generation) are ignored;
+     * - switching URL clears the previous project's payload immediately so a
+     *   failed new project never displays the old project's data;
      * - a failure updates the error state but never throws.
      *
+     * @param {string} url
      * @returns {{phase:"loading"|"refreshing"|"ok"|"error", payload:any|null, error:string|null, at:Date|null}}
      */
-    function useLiveStatus() {
+    function useLiveStatus(url) {
       var statePair = React.useState({ phase: "loading", payload: null, error: null, at: null });
       var state = statePair[0];
       var setState = statePair[1];
       var aliveRef = React.useRef(true);
       var generationRef = React.useRef(0);
+      var lastUrlRef = React.useRef(null);
 
       var load = React.useCallback(function () {
         var generation = generationRef.current + 1;
         generationRef.current = generation;
+        var urlChanged = lastUrlRef.current !== url;
+        lastUrlRef.current = url;
         setState(function (previous) {
+          if (urlChanged) {
+            return { phase: "loading", payload: null, error: null, at: null };
+          }
           return {
             phase: previous.payload ? "refreshing" : "loading",
             payload: previous.payload,
@@ -154,7 +314,27 @@ window.__ModuleLoader__.load({
           setState({ phase: "error", payload: null, error: "fetch is unavailable in this shell.", at: new Date() });
           return function () {};
         }
-        fetch(STATUS_ROUTE, { cache: "no-store" })
+        var controller = typeof AbortController === "function" ? new AbortController() : null;
+        var options = { cache: "no-store" };
+        if (controller !== null) options.signal = controller.signal;
+        var cancel = function () {
+          generationRef.current += 1;
+          if (controller !== null) {
+            try {
+              controller.abort();
+            } catch (error) {
+              // Aborting an already-settled request is harmless.
+            }
+          }
+        };
+        var request;
+        try {
+          request = fetch(url, options);
+        } catch (error) {
+          setState({ phase: "error", payload: null, error: messageOf(error), at: new Date() });
+          return cancel;
+        }
+        Promise.resolve(request)
           .then(function (response) {
             if (!response.ok) {
               var hint = response.status === 404 ? " (host route missing \u2014 reinstall with `mygrace setup install --panel`)" : "";
@@ -177,12 +357,11 @@ window.__ModuleLoader__.load({
           })
           .catch(function (error) {
             if (!aliveRef.current || generationRef.current !== generation) return;
+            if (controller !== null && controller.signal.aborted) return;
             setState({ phase: "error", payload: null, error: messageOf(error), at: new Date() });
           });
-        return function () {
-          generationRef.current += 1;
-        };
-      }, []);
+        return cancel;
+      }, [url]);
 
       React.useEffect(function () {
         aliveRef.current = true;
@@ -235,8 +414,11 @@ window.__ModuleLoader__.load({
     /** The card: compact monogram when the sidebar is collapsed, live data when wide. */
     function LiveStatusCard(props) {
       var wide = !!(props && props.wide);
-      var state = useLiveStatus();
-      var title = summaryTitle(state);
+      var activeCwd = useActiveWorkspaceCwd(props && props.useSessions);
+      var state = useLiveStatus(statusUrl(activeCwd));
+      var label = projectLabel(state.payload, activeCwd);
+      var fullPath = projectPath(state.payload, activeCwd);
+      var title = summaryTitle(state, label, fullPath);
       var dot = dotColor(state);
 
       if (!wide) {
@@ -282,24 +464,44 @@ window.__ModuleLoader__.load({
       var statusLine = payload ? moduleStatusLine(payload) : "";
       var errorText = state.phase === "error" ? state.error || "unknown error" : null;
 
+      var brandChildren = [
+        jsxRuntime.jsx("span", { key: "dot", style: { width: 7, height: 7, borderRadius: "50%", background: dot, display: "inline-block", flexShrink: 0 } }),
+        jsxRuntime.jsx("span", { key: "label", children: "MyGRACE" }),
+      ];
+      if (label) {
+        brandChildren.push(
+          jsxRuntime.jsx("span", {
+            key: "project",
+            title: fullPath || label,
+            style: {
+              fontWeight: 400,
+              fontSize: 11,
+              color: COLORS.dim,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              minWidth: 0,
+            },
+            children: "\u00b7 " + label,
+          })
+        );
+      }
+
       var children = [
         jsxRuntime.jsxs(
           "div",
           {
             key: "header",
-            style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 2 },
+            style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 2, gap: 6 },
             children: [
-              jsxRuntime.jsxs("div", {
-                style: { fontWeight: 600, display: "flex", alignItems: "center", gap: 5 },
-                children: [
-                  jsxRuntime.jsx("span", { key: "dot", style: { width: 7, height: 7, borderRadius: "50%", background: dot, display: "inline-block" } }),
-                  jsxRuntime.jsx("span", { key: "label", children: "MyGRACE" }),
-                ],
+              jsxRuntime.jsx("div", {
+                style: { fontWeight: 600, display: "flex", alignItems: "center", gap: 5, minWidth: 0, flex: "1 1 auto" },
+                children: brandChildren,
               }),
               jsxRuntime.jsx("div", {
                 key: "freshness",
                 title: payload ? "generated at " + String(payload.generatedAt) : "",
-                style: { fontSize: 10, color: COLORS.dim },
+                style: { fontSize: 10, color: COLORS.dim, flexShrink: 0 },
                 children: state.phase === "loading" ? "loading\u2026" : freshness ? "updated " + freshness : "",
               }),
             ],
@@ -403,6 +605,15 @@ window.__ModuleLoader__.load({
 
     exports.apply = apply;
     exports.inject = inject;
+    // Pure helpers are also exported for unit tests; DSH only reads apply/inject.
+    exports.__testHelpers = {
+      selectActiveSessionCwd: selectActiveSessionCwd,
+      sessionDirectoryOf: sessionDirectoryOf,
+      statusUrl: statusUrl,
+      projectPath: projectPath,
+      projectLabel: projectLabel,
+      summaryTitle: summaryTitle,
+    };
     return module.exports;
   },
 });

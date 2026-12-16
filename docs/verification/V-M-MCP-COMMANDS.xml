@@ -10,7 +10,7 @@
   </module-checks>
 
   <scenarios>
-    <scenario-1 kind="success">All 22 tools validate args and map to the documented CLI argv.</scenario-1>
+    <scenario-1 kind="success">All 23 tools validate args and map to the documented CLI argv, including mygrace_reach (live read-only, management excluded) and local-only mygrace_radar.</scenario-1>
     <scenario-2 kind="failure">Unknown tools and invalid/missing arguments produce structured USAGE errors.</scenario-2>
   </scenarios>
 
@@ -20,6 +20,6 @@
 
   <notes>
     <note-1>Covered by test/grace-mcp-runtime.test.ts, test/grace-index.test.ts.</note-1>
-    <note-2>v4.0: regressions assert mygrace_trust is read-only and mygrace_verify has no allowUnsafeCommands override.</note-2>
+    <note-2>v4.0: regressions assert mygrace_trust is read-only and mygrace_verify has no allowUnsafeCommands override. v4.22.0 adds mygrace_reach (23rd tool); its schema/mapping is asserted in test/grace-mcp-runtime.test.ts.</note-2>
   </notes>
 </V-M-MCP-COMMANDS>

@@ -3,11 +3,26 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "MyGRACE — MyGRACE",
-    "subtitle": "35 modules · 149 dependencies · 35 verifications",
+    "subtitle": "36 modules · 156 dependencies · 36 verifications",
     "output": "architecture.html",
     "quality_profile": "standard"
   },
   "components": [
+    {
+      "id": "M-AGENT-REACH",
+      "type": "external",
+      "label": "Agent-Reach live external tool",
+      "sublabel": "INTEGRATION · done",
+      "tag": "V-M-AGENT-REACH",
+      "pos": [
+        2160,
+        180
+      ],
+      "size": [
+        280,
+        72
+      ]
+    },
     {
       "id": "M-CAPSULE",
       "type": "backend",
@@ -31,7 +46,7 @@
       "tag": "V-M-CI",
       "pos": [
         2160,
-        180
+        332
       ],
       "size": [
         280,
@@ -61,7 +76,7 @@
       "tag": "V-M-CODE-GRAPH",
       "pos": [
         2160,
-        332
+        484
       ],
       "size": [
         280,
@@ -121,7 +136,7 @@
       "tag": "V-M-DIAGRAM",
       "pos": [
         2160,
-        484
+        636
       ],
       "size": [
         280,
@@ -136,7 +151,7 @@
       "tag": "V-M-DOCTOR",
       "pos": [
         2160,
-        636
+        788
       ],
       "size": [
         280,
@@ -301,7 +316,7 @@
       "tag": "V-M-LINT-PROVIDERS",
       "pos": [
         2160,
-        788
+        940
       ],
       "size": [
         280,
@@ -315,8 +330,8 @@
       "sublabel": "INTEGRATION · done",
       "tag": "V-M-MCP",
       "pos": [
-        960,
-        484
+        2960,
+        332
       ],
       "size": [
         280,
@@ -330,8 +345,8 @@
       "sublabel": "INTEGRATION · done",
       "tag": "V-M-MCP-COMMANDS",
       "pos": [
-        560,
-        636
+        2560,
+        332
       ],
       "size": [
         280,
@@ -361,7 +376,7 @@
       "tag": "V-M-NEXT",
       "pos": [
         2560,
-        332
+        484
       ],
       "size": [
         280,
@@ -391,7 +406,7 @@
       "tag": "V-M-PATHS",
       "pos": [
         560,
-        788
+        636
       ],
       "size": [
         280,
@@ -406,7 +421,7 @@
       "tag": "V-M-PROJECTS",
       "pos": [
         2560,
-        484
+        636
       ],
       "size": [
         280,
@@ -421,7 +436,7 @@
       "tag": "V-M-RADAR",
       "pos": [
         2560,
-        636
+        788
       ],
       "size": [
         280,
@@ -436,7 +451,7 @@
       "tag": "V-M-RADAR-INSTALL",
       "pos": [
         2160,
-        940
+        1092
       ],
       "size": [
         280,
@@ -451,7 +466,7 @@
       "tag": "V-M-SHARD",
       "pos": [
         960,
-        636
+        484
       ],
       "size": [
         280,
@@ -496,7 +511,7 @@
       "tag": "V-M-TRACE",
       "pos": [
         2560,
-        788
+        940
       ],
       "size": [
         280,
@@ -526,7 +541,7 @@
       "tag": "V-M-XML",
       "pos": [
         560,
-        940
+        788
       ],
       "size": [
         280,
@@ -571,6 +586,7 @@
       "kind": "region",
       "label": "Integrations",
       "wraps": [
+        "M-AGENT-REACH",
         "M-CODE-GRAPH",
         "M-DIAGRAM",
         "M-GUIDANCE",
@@ -608,6 +624,11 @@
     }
   ],
   "connections": [
+    {
+      "id": "M-AGENT-REACH-to-M-INTEGRATIONS",
+      "from": "M-AGENT-REACH",
+      "to": "M-INTEGRATIONS"
+    },
     {
       "id": "M-CAPSULE-to-M-TEST",
       "from": "M-CAPSULE",
@@ -709,9 +730,9 @@
       "to": "M-MCP-COMMANDS"
     },
     {
-      "id": "M-MCP-COMMANDS-to-M-ERRORS",
+      "id": "M-MCP-COMMANDS-to-M-AGENT-REACH",
       "from": "M-MCP-COMMANDS",
-      "to": "M-ERRORS"
+      "to": "M-AGENT-REACH"
     },
     {
       "id": "M-MODULE-to-M-COMMON",
@@ -784,16 +805,16 @@
       "dot": "cyan",
       "title": "Graph",
       "items": [
-        "35 modules · 149 declared dependencies",
-        "34 primary edges drawn · 5 phases · 35 verifications"
+        "36 modules · 156 declared dependencies",
+        "35 primary edges drawn · 5 phases · 36 verifications"
       ]
     },
     {
       "dot": "emerald",
       "title": "Verification",
       "items": [
-        "35/35 modules reference a verification file",
-        "47 declared test files"
+        "36/36 modules reference a verification file",
+        "49 declared test files"
       ]
     },
     {

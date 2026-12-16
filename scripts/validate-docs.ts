@@ -157,12 +157,11 @@ function countClaims(content: string, pattern: RegExp): Array<{ value: number; l
 }
 
 const STALE_CLAIM_PATTERNS: Array<{ pattern: RegExp; hint: string }> = [
-  { pattern: /\b(?:17|18) skills\b/i, hint: "the repository ships 16 skills; update the claim" },
+  { pattern: /\b(?:18|19) skills\b/i, hint: "the repository ships 17 skills; update the claim" },
   { pattern: /96[-–]97%/, hint: "superseded by the honest line+proxy metric (see scripts/measure-context.ts)" },
   { pattern: /\b(?:7|8) MCP tools?\b/i, hint: "the MCP catalogue exposes the full tool set; count again from code" },
-  { pattern: /\b17 tools\b/i, hint: "the MCP catalogue has 21 tools; update the count" },
-  { pattern: /\b23 MCP tools?\b/i, hint: "the MCP catalogue has 21 tools; update the count" },
-  { pattern: /\b20 top-level commands\b/i, hint: "the CLI exposes 18 top-level commands; update the snapshot" },
+  { pattern: /\b17 tools\b/i, hint: "the MCP catalogue has 23 tools; update the count" },
+  { pattern: /\b(?:18|19) top-level commands\b/i, hint: "the CLI exposes 20 top-level commands; update the snapshot" },
   { pattern: /\b28 modules\b/i, hint: "the repository now has 33 modules; update the snapshot" },
   { pattern: /\b639 tests\b/i, hint: "update the test count from the current suite" },
   { pattern: /\bpending Wave-1 CLI wiring\b/i, hint: "trust is wired into the CLI; remove the stale pending note" },
@@ -316,7 +315,7 @@ function validateDocumentation(options: Options): DocError[] {
   }
 
   // 6. README CLI Commands table must document every top-level command in the
-  //    imported citty tree (18 top-level commands in v2.0).
+  //    imported citty tree (20 top-level commands in v4.22.0).
   const readmeCommands = readText(join(options.root, "README.md"));
   if (readmeCommands !== undefined) {
     const documentedRoots = new Set<string>();

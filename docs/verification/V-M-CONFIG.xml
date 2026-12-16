@@ -11,6 +11,7 @@
   <scenarios>
     <scenario-1 kind="success">Missing config yields defaults; valid overrides are applied.</scenario-1>
     <scenario-2 kind="failure">Every invalid field is reported at once as CONFIG_INVALID; no partial config is used.</scenario-2>
+    <scenario-3 kind="success">integrations.agentReach accepts enabled/bin/versionRange/timeoutMs, rejects unknown keys/out-of-range values, and cloneDefault keeps independent Agent-Reach settings.</scenario-3>
   </scenarios>
 
   <required-log-markers>
@@ -20,5 +21,6 @@
   <notes>
     <note-1>Covered by test/grace-config.test.ts.</note-1>
     <note-2>v3.11.0: trace.requirementGapSeverity / phaseGapSeverity validated (info|warning|error).</note-2>
+    <note-3>v4.22.0: integrations.agentReach block (ADR-19) validated and cloned; tests in test/grace-config.test.ts.</note-3>
   </notes>
 </V-M-CONFIG>

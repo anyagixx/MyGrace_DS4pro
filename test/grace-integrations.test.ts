@@ -160,6 +160,7 @@ describe("resolveIntegration", () => {
         archify: resolveIntegration("archify", cloneDefault(), root, emptyEnv()),
         modernWebGuidance: resolveIntegration("modern-web-guidance", cloneDefault(), root, emptyEnv()),
         trendradar: resolveTrendRadarIntegration(cloneDefault(), root, emptyEnv()),
+        agentReach: resolveIntegration("agentReach", cloneDefault(), root, emptyEnv()),
       });
       expect(findings.some((item) => item.message.includes("octocode"))).toBe(false);
       expect(findings.some((item) => item.message.includes("archify"))).toBe(true);
@@ -183,6 +184,7 @@ describe("resolveIntegration", () => {
         archify: resolveIntegration("archify", cloneDefault(), root, emptyEnv()),
         modernWebGuidance: resolveIntegration("modern-web-guidance", cloneDefault(), root, emptyEnv()),
         trendradar: resolveTrendRadarIntegration(cloneDefault(), root, emptyEnv()),
+        agentReach: resolveIntegration("agentReach", cloneDefault(), root, emptyEnv()),
       });
       expect(findings.map((item) => item.code)).toContain("INTEGRATION_UNSUPPORTED_VERSION");
       expect(findings.find((item) => item.code === "INTEGRATION_UNSUPPORTED_VERSION")?.severity).toBe("warning");
@@ -219,6 +221,7 @@ describe("resolveIntegration", () => {
         archify: resolveIntegration("archify", cloneDefault(), root, emptyEnv()),
         modernWebGuidance: resolveIntegration("modern-web-guidance", cloneDefault(), root, emptyEnv()),
         trendradar: resolveTrendRadarIntegration(cloneDefault(), root, emptyEnv()),
+        agentReach: resolveIntegration("agentReach", cloneDefault(), root, emptyEnv()),
       });
       expect(findings.find((item) => item.code === "INTEGRATION_UNAVAILABLE")?.severity).toBe("warning");
     } finally {
@@ -239,6 +242,7 @@ describe("resolveIntegration", () => {
         archify: resolveIntegration("archify", cloneDefault(), root, emptyEnv({ [INTEGRATION_ENV.killSwitch]: "off" })),
         modernWebGuidance: resolveIntegration("modern-web-guidance", cloneDefault(), root, emptyEnv({ [INTEGRATION_ENV.killSwitch]: "off" })),
         trendradar: resolveTrendRadarIntegration(cloneDefault(), root, emptyEnv({ [INTEGRATION_ENV.killSwitch]: "off" })),
+        agentReach: resolveIntegration("agentReach", cloneDefault(), root, emptyEnv({ [INTEGRATION_ENV.killSwitch]: "off" })),
       });
       expect(findings).toEqual([]);
     } finally {
@@ -337,6 +341,204 @@ describe("modern-web-guidance integration", () => {
   });
 });
 
+// ─── Agent-Reach detection (ADR-19) ────────────────────────────────────
+
+function makeFakeAgentReach(version = "1.6.2"): { bin: string; dir: string; cleanup(): void } {
+  const dir = mkdtempSync(join(tmpdir(), "mygrace-agent-reach-"));
+  const bin = join(dir, "agent-reach");
+  const output = JSON.stringify({
+    schema_version: 1,
+    ok: true,
+    action: "version",
+    result: { version, install_method: "uv" },
+    error: null,
+  });
+  writeFileSync(
+    bin,
+    [
+      "#!/bin/sh",
+      'if [ "$1" = "version" ]; then',
+      `  printf '%s\\n' '${output}'`,
+      "  exit 0",
+      "fi",
+      "exit 1",
+      "",
+    ].join("\n"),
+    { encoding: "utf-8", mode: 0o755 }
+  );
+  return { bin, dir, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
+}
+
+describe("agentReach integration", () => {
+  test("missing Agent-Reach is optional with an install hint and the agentReach id", () => {
+    const root = makeDir();
+    try {
+      const status = resolveIntegration("agentReach", cloneDefault(), root, emptyEnv());
+      expect(status.id).toBe("agentReach");
+      expect(status.available).toBe(false);
+      expect(status.supported).toBe(false);
+      expect(status.expectedRange).toBe(">=1.6 <1.7");
+      expect(status.hint).toContain("Agent-Reach");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  posixTest("a supported binary is detected from the config bin via `agent-reach version`", () => {
+    const fake = makeFakeAgentReach("1.6.2");
+    const root = makeDir();
+    try {
+      const config = cloneDefault();
+      config.integrations.agentReach.bin = fake.bin;
+      const status = resolveIntegration("agentReach", config, root, emptyEnv());
+      expect(status.available).toBe(true);
+      expect(status.supported).toBe(true);
+      expect(status.version).toBe("1.6.2");
+      expect(status.source).toBe("config");
+      expect(status.checked).toBe("version");
+      expect(status.id).toBe("agentReach");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      fake.cleanup();
+    }
+  });
+
+  posixTest("the env override beats the configured bin", () => {
+    const fake = makeFakeAgentReach("1.6.2");
+    const root = makeDir();
+    try {
+      const config = cloneDefault();
+      config.integrations.agentReach.bin = join(root, "missing-agent-reach");
+      const status = resolveIntegration(
+        "agentReach",
+        config,
+        root,
+        emptyEnv({ [INTEGRATION_ENV.agentReachBin]: fake.bin })
+      );
+      expect(status.available).toBe(true);
+      expect(status.version).toBe("1.6.2");
+      expect(status.source).toBe("env");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      fake.cleanup();
+    }
+  });
+
+  posixTest("PATH detection resolves the agent-reach executable name", () => {
+    const fake = makeFakeAgentReach("1.6.2");
+    const root = makeDir();
+    try {
+      const status = resolveIntegration("agentReach", cloneDefault(), root, emptyEnv({ PATH: fake.dir }));
+      expect(status.available).toBe(true);
+      expect(status.supported).toBe(true);
+      expect(status.source).toBe("path");
+      expect(status.bin).toBe(fake.bin);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      fake.cleanup();
+    }
+  });
+
+  posixTest("an out-of-range Agent-Reach version is unsupported and warns", () => {
+    const fake = makeFakeAgentReach("1.7.0");
+    const root = makeDir();
+    try {
+      const config = cloneDefault();
+      config.integrations.agentReach.bin = fake.bin;
+      const status = resolveIntegration("agentReach", config, root, emptyEnv());
+      expect(status.available).toBe(true);
+      expect(status.supported).toBe(false);
+      expect(status.hint ?? "").toContain(">=1.6 <1.7");
+      const findings = integrationFindings({
+        killSwitch: false,
+        root,
+        octocode: resolveIntegration("octocode", cloneDefault(), root, emptyEnv()),
+        archify: resolveIntegration("archify", cloneDefault(), root, emptyEnv()),
+        modernWebGuidance: resolveIntegration("modern-web-guidance", cloneDefault(), root, emptyEnv()),
+        trendradar: resolveTrendRadarIntegration(cloneDefault(), root, emptyEnv()),
+        agentReach: status,
+      });
+      const finding = findings.find((item) => item.code === "INTEGRATION_UNSUPPORTED_VERSION" && item.message.includes("agentReach"));
+      expect(finding?.severity).toBe("warning");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      fake.cleanup();
+    }
+  });
+
+  posixTest("the per-tool MYGRACE_AGENT_REACH=off kill switch disables only Agent-Reach", () => {
+    const fake = makeFakeAgentReach("1.6.2");
+    const root = makeDir();
+    try {
+      const config = cloneDefault();
+      config.integrations.agentReach.bin = fake.bin;
+      const env = emptyEnv({ [INTEGRATION_ENV.agentReachKillSwitch]: "off" });
+      const status = resolveIntegration("agentReach", config, root, env);
+      expect(status.enabled).toBe(false);
+      expect(status.available).toBe(false);
+      expect(status.hint ?? "").toContain("MYGRACE_AGENT_REACH");
+      const octocode = resolveIntegration("octocode", cloneDefault(), root, env);
+      expect(octocode.enabled).toBe(true);
+      const findings = integrationFindings({
+        killSwitch: false,
+        root,
+        octocode,
+        archify: resolveIntegration("archify", cloneDefault(), root, env),
+        modernWebGuidance: resolveIntegration("modern-web-guidance", cloneDefault(), root, env),
+        trendradar: resolveTrendRadarIntegration(cloneDefault(), root, env),
+        agentReach: status,
+      });
+      expect(findings.some((item) => item.message.includes("agentReach"))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      fake.cleanup();
+    }
+  });
+
+  posixTest("the global MYGRACE_INTEGRATIONS=off kill switch disables Agent-Reach", () => {
+    const fake = makeFakeAgentReach("1.6.2");
+    const root = makeDir();
+    try {
+      const config = cloneDefault();
+      config.integrations.agentReach.bin = fake.bin;
+      const status = resolveIntegration(
+        "agentReach",
+        config,
+        root,
+        emptyEnv({ [INTEGRATION_ENV.killSwitch]: "off" })
+      );
+      expect(status.enabled).toBe(false);
+      expect(status.hint ?? "").toContain("MYGRACE_INTEGRATIONS");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      fake.cleanup();
+    }
+  });
+
+  test("integrations.agentReach.enabled=true makes a missing tool a warning", () => {
+    const root = makeDir();
+    try {
+      const config = cloneDefault();
+      config.integrations.agentReach.enabled = true;
+      const status = resolveIntegration("agentReach", config, root, emptyEnv());
+      expect(status.required).toBe(true);
+      const findings = integrationFindings({
+        killSwitch: false,
+        root,
+        octocode: resolveIntegration("octocode", cloneDefault(), root, emptyEnv()),
+        archify: resolveIntegration("archify", cloneDefault(), root, emptyEnv()),
+        modernWebGuidance: resolveIntegration("modern-web-guidance", cloneDefault(), root, emptyEnv()),
+        trendradar: resolveTrendRadarIntegration(cloneDefault(), root, emptyEnv()),
+        agentReach: status,
+      });
+      const finding = findings.find((item) => item.code === "INTEGRATION_UNAVAILABLE" && item.message.includes("agentReach"));
+      expect(finding?.severity).toBe("warning");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
 // ─── Status payload + command ──────────────────────────────────────────
 
 describe("integrations status", () => {
@@ -347,6 +549,7 @@ describe("integrations status", () => {
       expect(data.killSwitch).toBe(false);
       expect(data.octocode.id).toBe("octocode");
       expect(data.archify.id).toBe("archify");
+      expect(data.agentReach.id).toBe("agentReach");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -382,6 +585,7 @@ describe("integrations status", () => {
       expect(result.stdout).toContain("MyGRACE integrations");
       expect(result.stdout).toContain("octocode");
       expect(result.stdout).toContain("archify");
+      expect(result.stdout).toContain("agentReach");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

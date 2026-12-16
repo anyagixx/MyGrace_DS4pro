@@ -14,6 +14,8 @@
     <scenario-3 kind="success">Status probes a fake MCP server via stdio and returns sanitized system data (no project_root); queries return normalized source/tool/versions/transport/result.</scenario-3>
     <scenario-4 kind="failure">Missing root, unsupported version and disabled integration refuse queries with exit 2; tool failure exits 1 with RADAR_TOOL_ERROR; invalid output/timeout are typed errors; forbidden tools are rejected before any session.</scenario-4>
     <scenario-5 kind="success">Loopback Streamable HTTP MCP works against a fake server; non-loopback URLs are rejected as unavailable.</scenario-5>
+    <scenario-6 kind="success">Explicit CLI-only live/crawl actions (collect → trigger_crawl with save_to_local, live-search → live_web_search, read-article → read_article) use argv-safe mapping, validate public URLs/args and are absent from MCP and the normal call allowlist.</scenario-6>
+    <scenario-7 kind="failure">Live/crawl actions refuse private/loopback/non-HTTP(S) URLs, missing required flags, unsupported versions and unavailable/provider errors with typed exit codes; existing read-only queries and MCP remain unchanged.</scenario-7>
   </scenarios>
 
   <required-log-markers>
@@ -21,7 +23,7 @@
   </required-log-markers>
 
   <notes>
-    <note-1>Covered by test/grace-radar.test.ts (14 tests incl. CLI E2E; MCP mapping in test/grace-mcp-runtime.test.ts): policy, detection, stdio sessions, failure modes and HTTP loopback; fake fixtures are never shipped.</note-1>
+    <note-1>Covered by test/grace-radar.test.ts (21 tests; CLI E2E; MCP mapping in test/grace-mcp-runtime.test.ts): policy, detection, stdio sessions, failure modes, HTTP loopback, and explicit CLI-only live/crawl mapping/guards; fake fixtures are never shipped. Live actions use max(config.timeoutMs, 180000) for connect/call; normal queries keep the configured timeout.</note-1>
     <note-2>Real-install smoke against TrendRadar 6.12.0 / MCP 4.2.0 is recorded in ADR-18; GPL-3.0 code never enters the repository.</note-2>
   </notes>
 </V-M-RADAR>

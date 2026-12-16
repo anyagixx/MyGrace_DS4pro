@@ -1,0 +1,28 @@
+<!-- Canonical verification entry for M-AGENT-REACH. Commands are trust-gated; review then run `mygrace trust`. -->
+<V-M-AGENT-REACH MODULE="M-AGENT-REACH" PRIORITY="high" STATUS="done">
+  <test-files>
+    <file>test/grace-reach.test.ts</file>
+    <file>test/grace-mcp-runtime.test.ts</file>
+  </test-files>
+
+  <module-checks>
+    <check-1>bun test test/grace-reach.test.ts test/grace-mcp-runtime.test.ts</check-1>
+  </module-checks>
+
+  <scenarios>
+    <scenario-1 kind="success">Detection resolves an Agent-Reach 1.6.x binary (PATH/config/env), reports version/availability/supported; status/tools are local and safe; kill switches disable detection.</scenario-1>
+    <scenario-2 kind="success">`mygrace reach call --channel web --tool search --args '{"query":"x"}'` and `reach read --url https://example.com` invoke the allowlisted Agent-Reach command with argv-only arguments, scrubbed env, timeout/output cap, and return a normalized MyGRACE envelope preserving Agent-Reach items/meta.</scenario-2>
+    <scenario-3 kind="success">MCP `mygrace_reach` maps action/channel/tool/url/args to the same CLI for status/tools/read/call; its schema does not expose management/login/update/install actions; all 14 channels' listed read-only actions are accepted.</scenario-3>
+    <scenario-4 kind="failure">Missing/disabled/out-of-range binary, forbidden channel/action or management command, invalid/private/non-HTTP(S) URL, malformed JSON args, missing required parameters and Agent-Reach ok:false/timeout/non-JSON/oversized output produce typed errors with correct exit codes; forbidden commands never spawn and no secrets/cookies are printed.</scenario-4>
+    <scenario-5 kind="success">Agent-Reach optional login/setup/update guidance stays outside MyGRACE; the integration never writes account/config/settings files and never auto-installs or auto-updates.</scenario-5>
+  </scenarios>
+
+  <required-log-markers>
+    <marker-1>No runtime log markers; assertions use typed errors, data envelopes and process/argv fakes.</marker-1>
+  </required-log-markers>
+
+  <notes>
+    <note-1>Covered by test/grace-reach.test.ts (14 tests, 366 assertions) with a fake Agent-Reach CLI; no network or accounts in CI. It proves argv construction, all 14 channels/actions, allowlist refusal, URL guards, env/timeout/cap errors and CLI/MCP surfaces.</note-1>
+    <note-2>MCP schema/argv mapping is asserted in test/grace-mcp-runtime.test.ts; live smoke on this machine is recorded after install in ADR-19.</note-2>
+  </notes>
+</V-M-AGENT-REACH>

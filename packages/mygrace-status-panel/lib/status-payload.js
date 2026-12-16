@@ -15,8 +15,10 @@
  *   - NEVER rely on PATH alone: the CLI comes from `MYGRACE_BIN`, else the
  *     launcher written by `mygrace setup install`
  *     (`$DSH_HOME/mygrace/bin/mygrace`), else a clear error;
- *   - project root resolution order: validated `?path=` → `MYGRACE_PROJECT_ROOT`
- *     (validated) → walk up from the harness cwd to `docs/graph-index.xml`;
+ *   - project root resolution order: validated `?path=` (absolute directory;
+ *     walks up to the nearest `docs/graph-index.xml`) → `MYGRACE_PROJECT_ROOT`
+ *     (validated at that exact directory) → remembered MCP project → newest DSH
+ *     session workspace → walk up from the harness cwd;
  *   - `mygrace status --format json` is the single data source (no duplicated
  *     XML parsing in the panel);
  *   - `trust` mirrors ADR-1's precedence for a read-only observer:
@@ -40,7 +42,7 @@
 //   PANEL_ROUTE_PATH            — "/api/mygrace.status" (host registration path)
 //   PANEL_BROWSER_ROUTE         — "api/mygrace.status" (document-relative client fetch URL)
 //   PANEL_TIMEOUT_MS            — 5 s subprocess deadline
-//   resolveProjectRoot()        — ?path= → MYGRACE_PROJECT_ROOT → remembered project → latest DSH session workspace → cwd walk-up
+//   resolveProjectRoot()        — ?path= (walk-up) → MYGRACE_PROJECT_ROOT → remembered project → latest DSH session workspace → cwd walk-up
 //   resolveCliCommand()         — MYGRACE_BIN → $DSH_HOME launcher → actionable error (never PATH-only)
 //   createCliRunner()           — async execFile runner with timeout/abort/ENOENT classification
 //   parseStatusOutput()         — validate/normalize `mygrace status --format json`
@@ -57,6 +59,9 @@
 //   `$HOME/.mygrace/active-project` root before falling back to cwd walking.
 //   v1.3.3: when no explicit/remembered root exists yet (fresh harness start),
 //   the newest DSH session workspace is used instead of the launch directory.
+//   v4.22.0: workspace/worktree-aware query roots: ?path= accepts the active
+//   session cwd, walks up to the nearest docs/graph-index.xml, and reports a
+//   clear error for missing or non-MyGRACE directories (UC-012).
 // END_CHANGE_SUMMARY
 
 import { execFile } from "node:child_process";
@@ -113,6 +118,31 @@ function projectMarker(dir) {
   return join(dir, "docs", "graph-index.xml");
 }
 
+/** @param {string} pathValue */
+function isDirectory(pathValue) {
+  try {
+    return statSync(pathValue).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Walk up from `startDir` to the nearest directory containing
+ * `docs/graph-index.xml` (the same rule as `mygrace status --path`).
+ * @param {string} startDir
+ * @returns {string|null} the project root, or null when no ancestor has the marker
+ */
+function findRootAtOrAbove(startDir) {
+  let dir = resolve(startDir);
+  for (;;) {
+    if (existsSync(projectMarker(dir))) return dir;
+    const parent = resolve(dir, "..");
+    if (parent === dir) return null;
+    dir = parent;
+  }
+}
+
 // ─── Project discovery ──────────────────────────────────────────────────
 
 /**
@@ -123,9 +153,15 @@ function projectMarker(dir) {
  * Resolve the MyGRACE project root the card should report on.
  *
  * Order (first valid wins): validated `?path=` query → validated
- * `MYGRACE_PROJECT_ROOT` env var → walk up from `cwd` to a
- * `docs/graph-index.xml`. A supplied-but-invalid path is reported instead of
- * silently ignored, so a stale bookmark is visible to the user.
+ * `MYGRACE_PROJECT_ROOT` env var → remembered MCP project → newest DSH
+ * session workspace → walk up from `cwd` to a `docs/graph-index.xml`.
+ *
+ * A `?path=` value is the active DSH session workspace/worktree root. It must
+ * be an absolute directory; if it has no `docs/graph-index.xml` itself, the
+ * nearest enclosing project wins (a workspace opened in a project
+ * subdirectory still reports that project). A supplied-but-invalid path is
+ * reported instead of silently ignored, so a stale session or bookmark is
+ * visible to the user.
  *
  * @param {{queryPath?: string|null, env?: Record<string,string|undefined>, cwd?: string}} options
  * @returns {ProjectResolution}
@@ -223,12 +259,22 @@ function readLatestSessionProject(env) {
 export function resolveProjectRoot(options) {
   const queryPath = typeof options.queryPath === "string" ? options.queryPath.trim() : "";
   if (queryPath !== "") {
+    if (queryPath.includes("\0")) {
+      return { ok: false, error: "The ?path= parameter must not contain a NUL byte." };
+    }
     if (!isAbsolute(queryPath)) {
       return { ok: false, error: `The ?path= parameter must be an absolute path (received "${queryPath}").` };
     }
-    const root = resolve(queryPath);
-    if (!existsSync(projectMarker(root))) {
-      return { ok: false, error: `No MyGRACE project at "${root}" (docs/graph-index.xml not found).` };
+    const requested = resolve(queryPath);
+    if (!existsSync(requested)) {
+      return { ok: false, error: `No MyGRACE project at or above "${requested}" (path does not exist).` };
+    }
+    if (!isDirectory(requested)) {
+      return { ok: false, error: `The ?path= parameter must point to a directory (received "${requested}").` };
+    }
+    const root = findRootAtOrAbove(requested);
+    if (root === null) {
+      return { ok: false, error: `No MyGRACE project at or above "${requested}" (docs/graph-index.xml not found).` };
     }
     return { ok: true, root, source: "query" };
   }
@@ -254,13 +300,8 @@ export function resolveProjectRoot(options) {
   const sessionRoot = readLatestSessionProject(options.env ?? process.env);
   if (sessionRoot !== undefined) return { ok: true, root: sessionRoot, source: "session" };
 
-  let dir = resolve(options.cwd ?? process.cwd());
-  for (;;) {
-    if (existsSync(projectMarker(dir))) return { ok: true, root: dir, source: "cwd" };
-    const parent = resolve(dir, "..");
-    if (parent === dir) break;
-    dir = parent;
-  }
+  const root = findRootAtOrAbove(options.cwd ?? process.cwd());
+  if (root !== null) return { ok: true, root, source: "cwd" };
   return {
     ok: false,
     error:

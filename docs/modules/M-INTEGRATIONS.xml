@@ -1,12 +1,12 @@
 <!-- Module contract for M-INTEGRATIONS. Target 30-80 lines (sizeBudgets.module); keep it a contract, not an implementation log. -->
 <M-INTEGRATIONS NAME="Optional integrations registry" TYPE="INTEGRATION" STATUS="done">
-  <purpose>Detect, version-check and describe optional external tools (Octocode, Archify, Modern Web Guidance) behind ADR-9, so core gates stay deterministic, offline and dependency-free while adapters can add depth.</purpose>
+  <purpose>Detect, version-check and describe optional external tools (Octocode, Archify, Modern Web Guidance, TrendRadar, Agent-Reach) behind ADR-9, so core gates stay deterministic, offline and dependency-free while adapters can add depth.</purpose>
   <path>src/grace-integrations.ts</path>
   <depends>M-CONFIG,M-COMMON,M-ERRORS,M-TEST</depends>
   <verification-ref>V-M-INTEGRATIONS</verification-ref>
 
   <annotations>
-    <export-INTEGRATION_ENV PURPOSE="Env knobs: MYGRACE_INTEGRATIONS kill switch, MYGRACE_OCTOCODE_BIN, MYGRACE_ARCHIFY_BIN." />
+    <export-INTEGRATION_ENV PURPOSE="Env knobs: MYGRACE_INTEGRATIONS kill switch, MYGRACE_OCTOCODE_BIN, MYGRACE_ARCHIFY_BIN, MYGRACE_AGENT_REACH (per-tool off), MYGRACE_AGENT_REACH_BIN." />
     <export-INTEGRATION_FINDING_CODES PURPOSE="Stable codes: INTEGRATION_UNAVAILABLE, INTEGRATION_UNSUPPORTED_VERSION, INTEGRATION_INVALID_OUTPUT, INTEGRATION_TIMEOUT." />
     <export-IntegrationsConfig PURPOSE="Validated integrations.* block (enabled/bin/versionRange/timeoutMs/outputDir/capsules) owned by M-CONFIG." />
     <export-parseVersionText PURPOSE="First semver in a --version banner, or null; no heuristics beyond the first x.y.z." />
@@ -14,7 +14,7 @@
     <export-versionSatisfies PURPOSE="Range membership; unknown versions never satisfy a range." />
     <export-findExecutableOnPath PURPOSE="PATH scan with POSIX exec-bit and Windows extension rules; no shell." />
     <export-integrationChildEnv PURPOSE="Scrubbed child environment (PATH/HOME/TMPDIR + explicit vars); no secrets, no update checks." />
-    <export-resolveIntegration PURPOSE="config.bin → env bin → PATH, then --version probe and tested-range check; never throws for missing/broken tools." />
+    <export-resolveIntegration PURPOSE="config.bin → env bin → PATH, then version probe (--version or Agent-Reach version) and tested-range check; never throws for missing/broken tools." />
     <export-buildIntegrationsStatus PURPOSE="Status payload for CLI, MCP and doctor; includes the kill-switch and both tool entries." />
     <export-integrationFindings PURPOSE="ADR-3 findings: info when optional, warning when enabled:true; info-only entries never change exit codes." />
     <export-integrationsCommand PURPOSE="mygrace integrations status [--path] [--format text|json]; advisory, always exits 0." />
@@ -32,7 +32,7 @@
       <param name="env" type="NodeJS.ProcessEnv" description="Optional env override for tests (defaults to process.env)." />
     </inputs>
     <outputs>
-      <param name="status" type="IntegrationsData" description="killSwitch, octocode/archify/modern-web-guidance/trendradar {enabled, required, available, supported, bin, source, version, expectedRange, timeoutMs, checked, hint, error} (trendradar also mcpVersion/mcpExpectedRange/transport/root/installDir/managed/url)." />
+      <param name="status" type="IntegrationsData" description="killSwitch, octocode/archify/modern-web-guidance/trendradar/agentReach {enabled, required, available, supported, bin, source, version, expectedRange, timeoutMs, checked, hint, error} (trendradar also mcpVersion/mcpExpectedRange/transport/root/installDir/managed/url)." />
       <param name="findings" type="Finding[]" description="INTEGRATION_UNAVAILABLE/UNSUPPORTED_VERSION (info or warning), INTEGRATION_INVALID_OUTPUT/TIMEOUT notes in adapter output." />
     </outputs>
     <errors>
@@ -42,9 +42,9 @@
 
   <notes>
     <note-1>ADR-9: allowlist only, argv-only, shell:false, timeouts, scrubbed env; external output is untrusted data and is never executed.</note-1>
-    <note-2>Pinned tested ranges: octocode >=0.29 &lt;0.30, archify >=3.2 &lt;4, modern-web-guidance >=1.0 &lt;2, trendradar >=6.12 &lt;6.13 / mcp >=4.2 &lt;4.3. Out-of-range tools are reported, never used. v4.20.0: when trendradar root is unset, an existing managed installDir is auto-detected (managed=true).</note-2>
+    <note-2>Pinned tested ranges: octocode >=0.29 &lt;0.30, archify >=3.2 &lt;4, modern-web-guidance >=1.0 &lt;2, trendradar >=6.12 &lt;6.13 / mcp >=4.2 &lt;4.3, agentReach >=1.6 &lt;1.7. Out-of-range tools are reported, never used. v4.20.0: when trendradar root is unset, an existing managed installDir is auto-detected (managed=true).</note-2>
     <note-3>Modern Web Guidance is detected as a global binary, a config/env entry, or an npx-cache package (`npx --no-install`; no download).</note-3>
     <note-4>MYGRACE_INTEGRATIONS=off disables every adapter for reproducible CI (release gate G13); the status command itself always exits 0.</note-4>
-    <note-5>No network in detection: only a --version probe; the adapter's MCP session uses the same scrubbed env.</note-5>
+    <note-5>No network in detection: only a local version probe (`--version`; Agent-Reach uses `version`, which reads no account/network state); the adapter session uses the same scrubbed env. Agent-Reach detection is advisory and its management/login commands are never exposed.</note-5>
   </notes>
 </M-INTEGRATIONS>
