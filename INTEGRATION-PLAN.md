@@ -45,13 +45,13 @@ Companion documents: `ROADMAP.md` (waves), `docs/architecture.md` (invariants), 
 | `trace` proves docs→verification→tests, but not that `MODULE_MAP` symbols exist in code | Octocode `view_signatures` / `structural_search` | Warning-level by default; strict mode opt-in |
 | No human-facing, explorable architecture artifact (`docs/architecture.md` is prose) | Archify architecture/workflow/tree HTML | Generated, never hand-authored → no drift |
 | No coupling/cycle/hotspot diagnosis from real code | Archify Code Analysis (manual advisory) | HTML/LLM-advisory only → **not** a MyGRACE gate |
-| Every session re-interprets 15 skills; orchestration tokens are paid repeatedly | SkillCache capsule model | Implemented for deterministic `mygrace` commands only; source skills remain the source of truth |
+| Every session re-interprets 16 skills; orchestration tokens are paid repeatedly | SkillCache capsule model | Implemented for deterministic `mygrace` commands only; source skills remain the source of truth |
 
 Rejected / explicitly out of scope:
 
 - Octocode **embeddings + index** as a MyGRACE feature (1.2 GB models, non-deterministic, separate lifecycle). Document as "run Octocode separately if you want semantic search".
 - Octocode `grep --rewrite` (writes source files) — never exposed through MyGRACE.
-- Archify DSH plugin for our host (version mismatch + duplicate skill-root scanning warnings with our 15 skills). Optional direct use only; MyGRACE integrates the CLI renderer.
+- Archify DSH plugin for our host (version mismatch + duplicate skill-root scanning warnings with our 16 skills). Optional direct use only; MyGRACE integrates the CLI renderer.
 - Archify Code Analysis as a gate (non-deterministic, no machine-readable graph API).
 - SkillCache's LLM compiler as shipped code (no public implementation; would introduce a second non-deterministic compiler). We implement its *architecture* (trace → capsule → replay → executor → deopt) over deterministic commands.
 
@@ -362,7 +362,7 @@ Archify 3.2.0 / 3.3.x (CLI: node archify/bin/archify.mjs; Node >=18; tested with
 
 DSH note: this plan integrates the Archify CLI, not the DSH plugin.
   If a user also wants the plugin: our host is 0.2.1-rc.2 → pin @tt-a1i/archify-dsh@1.1.0
-  (1.2.0 targets 0.2.2-rc.5); expect duplicate-skill-root warnings with our 15 skills.
+  (1.2.0 targets 0.2.2-rc.5); expect duplicate-skill-root warnings with our 16 skills.
 
 SkillCache: arXiv:2611.10022v1 — no public code; only the architectural ideas are adopted
   (one-trace capsule, replay qualification, executor-driven replay, deopt to source skill).

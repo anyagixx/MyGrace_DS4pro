@@ -1,10 +1,10 @@
 # MyGRACE Roadmap — from audit findings to a professional agent engineering harness
 
-> Status: **v4.20.2 shipped 2026-12-16** — managed external TrendRadar lifecycle added (plus Windows test-path fixes in 4.20.1/4.20.2) (explicit install/update/uninstall, tested-tag selection, config/output preservation, backup, update checks; read-only queries/MCP never auto-download). CLI 19 commands / 22 MCP tools / 15 skills. Phase-5 stays wip for external adoption; remaining gaps are external evaluators/users, a second security reviewer and a second maintainer. Baseline: v1.0.1 as audited on 2026-11-22
+> Status: **v4.21.0 shipped 2026-12-16** — global `/mygrace-radar` skill (MCP-first, CLI fallback) added; managed external TrendRadar lifecycle added (plus Windows test-path fixes in 4.20.1/4.20.2) (explicit install/update/uninstall, tested-tag selection, config/output preservation, backup, update checks; read-only queries/MCP never auto-download). CLI 19 commands / 22 MCP tools / 16 skills. Phase-5 stays wip for external adoption; remaining gaps are external evaluators/users, a second security reviewer and a second maintainer. Baseline: v1.0.1 as audited on 2026-11-22
 > (see `analysis/00-EXECUTIVE-ASSESSMENT.md` and appendices 01–04).
 > Target: a tool that AI coding agents can use with confidence on software of **any complexity** —
 > from a 3-module script to a 500-module monorepo, on repos you do not fully trust.
-> **v4.20.2 shipped evidence:** `bun run release:check` green (typecheck 0,
+> **v4.21.0 shipped evidence:** `bun run release:check` green (typecheck 0,
 > **856 tests / 45 files**, coverage 90.31% functions / 85.64% lines (gate thresholds 90/85), demo lint,
 > doc-truth gates, pack-smoke, diagram IR freshness, capsule validation),
 > `mygrace ci --path .` PASS on this repository (**35 modules / 5 phases /
@@ -12,7 +12,7 @@
 > the publish artifact. TrendRadar external integration and managed installer are covered
 > by security regression tests; `validate:docs --all` passes across README,
 > AGENTS, SECURITY, architecture, skills, templates, rules and extensions.
-> Surface: **19 CLI commands · 22 MCP tools · 15 skills** (v2.0 breaking consolidation; migration guides in `docs/migrations/v2.0.md` and `docs/migrations/v4.0.md`; quickstart keeps the daily path to `next` + `ci`). Committed deterministic diagram IRs for
+> Surface: **19 CLI commands · 22 MCP tools · 16 skills** (v2.0 breaking consolidation; migration guides in `docs/migrations/v2.0.md` and `docs/migrations/v4.0.md`; quickstart keeps the daily path to `next` + `ci`). Committed deterministic diagram IRs for
 > three kinds; experimental capsules with allowlisted read-only programs, replay qualification,
 > judgment hand-back and deopt-to-skill (no token-savings claims; a 12-session
 > pre-registered pilot was inconclusive, see analysis/capsule-eval/report.md).
@@ -366,6 +366,7 @@ not code changes to the core.
 - ✅ v4.12.0: `mygrace phase freeze <Phase-N>` writes committed `docs/freeze.json` (requirements + all V-M files + optional decisions hash); `lint/ci --frozen` warns FREEZE_MISSING/FREEZE_DRIFT/FREEZE_DECISIONS_DRIFT/FREEZE_INVALID; `--force` refreezes after review; decision-ledger template `docs/decisions/README.md`.
 - ✅ v4.13.0: cross-review ledger template/rules (`docs/reviews/README.md`, honest `NOT PERFORMED` path when no second family/human exists); `phase freeze` hashes `docs/reviews/<Phase>.md` and `--frozen` reports `FREEZE_REVIEWS_DRIFT`; test extended. Wave 19 code scope complete.
 - v4.16.1: CRLF-safe `validate:skills`/generator frontmatter parsing (Windows CI fix; fixture covers CRLF).
+- v4.21.0: global `/mygrace-radar` skill (MCP-first `mygrace_radar` → `mygrace radar` CLI fallback; explicit-only install/update guidance); DSH/opencode skill copies refreshed; generated bundle and catalogs now 16 skills (856 tests / 45 files).
 - v4.20.2: Windows CI test-path fix (second pass) — temp paths + resolve() in installer path expectations; no runtime change.
 - v4.20.1: Windows CI fix — installer test expectations use platform-aware `node:path` join/resolve; no runtime change (v4.20.0 Windows unit job failed only this test; release artifacts were green).
 - v4.20.0: managed external TrendRadar lifecycle (M-RADAR-INSTALL/V-M-RADAR-INSTALL; CLI-only install/update/uninstall + status --check-updates; tested-tag selection, verified staging, uv sync, config/output/.env preservation, atomic swap + backup; read-only queries and MCP never download/auto-update; installDir auto-detection; real install/status/query smoke).

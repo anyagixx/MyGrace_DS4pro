@@ -6,7 +6,7 @@ Decisions and their rationale live in [`ROADMAP.md`](../ROADMAP.md) §4 (ADR-1 �
 ADR-8); the change workflow lives in [`CONTRIBUTING.md`](../CONTRIBUTING.md); the
 trust boundary lives in [`SECURITY.md`](../SECURITY.md).
 
-> **Snapshot:** **v4.20.2** source tree after the managed-TrendRadar installer pass (Windows-safe installer test paths): strict XML
+> **Snapshot:** **v4.21.0** source tree after the managed-TrendRadar installer pass (Windows-safe installer test paths): strict XML
 > layer, typed errors/exit codes, safe ids/paths, project config (including
 > `trace`), lint teeth with incremental `--changed`, trust-gated argv execution
 > with command-level hashes, hardened read-only MCP trust surface, atomic
@@ -363,7 +363,7 @@ The tool's credibility depends on this table being true.
 | One-command gate agrees with the individual checks | `mygrace ci` runs the same strict-lint/status/coverage logic (and the same trust-gated test runner) and must return the same verdict as the individual commands | `grace-ci.ts` (`runCiGate`, `collectCoverage`), composed from `grace-lint.ts`, `grace-status.ts`, `grace-test.ts`/`grace-verify.ts` | **enforced** (unit-tested gate + self-check on this repo: `mygrace ci --path .` PASS) |
 | The packaged CLI works | Every runtime file is in the tarball and the packaged CLI starts | `scripts/pack-smoke.ts` via `bun run pack:smoke` (`ci`, `release:check`) | **enforced** |
 | Documented surface matches the code | Counts, commands, flags and MCP names checked against source in CI | `scripts/validate-skills.ts` | Skill truth check: frontmatter, catalog counts/names, CLI refs, generated bundle | `scripts/lib/docs-scan.ts`, `src/grace.ts` |
-| `scripts/validate-docs.ts`, `scripts/validate-marketplace.ts`, `.github/workflows/ci.yml` | **enforced** by CI — both validators pass; counted claims come from source (19 commands, 22 MCP tools, 15 skills) |
+| `scripts/validate-docs.ts`, `scripts/validate-marketplace.ts`, `.github/workflows/ci.yml` | **enforced** by CI — both validators pass; counted claims come from source (19 commands, 22 MCP tools, 16 skills) |
 
 ## 7. Where to change things
 

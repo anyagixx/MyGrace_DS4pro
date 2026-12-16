@@ -9,11 +9,11 @@ entity they need, instead of re-reading the tree.
 and a five-minute path. Upgrading from v1.x? See
 [`docs/migrations/v2.0.md`](docs/migrations/v2.0.md). Full reference is below.
 
-It is a CLI (`mygrace`, 19 commands) plus an agent methodology (15 skills) and
+It is a CLI (`mygrace`, 19 commands) plus an agent methodology (16 skills) and
 an MCP server (22 tools). It does not generate code, call a model, or send telemetry — it
 enforces traceability and context discipline for the agent you already use.
 
-Current version: `4.20.2` (Windows-safe installer test paths; managed external TrendRadar lifecycle: explicit `radar install/update/uninstall`, compatible-tag selection, config/output preservation, atomic swap + backup, update checks; read-only queries and `mygrace_radar` never download or auto-update — see [Optional TrendRadar integration](#optional-trendradar-integration-external-gpl-30))
+Current version: `4.21.0` (global `/mygrace-radar` skill with MCP-first/CLI fallback; managed external TrendRadar lifecycle: explicit `radar install/update/uninstall`, compatible-tag selection, config/output preservation, atomic swap + backup, update checks; read-only queries and `mygrace_radar` never download or auto-update — see [Optional TrendRadar integration](#optional-trendradar-integration-external-gpl-30))
 
 > Distribution is **GitHub Releases + source**: there is no npm publication
 > (decision 2026-11-25). `@osovv` is a third-party scope (the project's starting
@@ -63,7 +63,7 @@ machine-readable finding codes for:
 
 Everything MyGRACE ships, grouped by job. Every command accepts `--help`; MCP
 tool names are listed in full in [MCP tools (22)](#mcp-tools-22); the 15 bundled
-agent skills are in [Skills](#skills-15-shared-from-skillsmygrace).
+agent skills are in [Skills](#skills-16-shared-from-skillsmygrace).
 
 | Area | Functions and tools | Where to read / run |
 |---|---|---|
@@ -73,14 +73,14 @@ agent skills are in [Skills](#skills-15-shared-from-skillsmygrace).
 | **Verification readiness** | `setup init --from-code --verify-kit`, PLAYBOOK, feature maps, scenario scripts, zero-dependency `_kit.mjs` + runner + evidence, blind spots, counterexamples, trace readiness | [Verification readiness](#verification-readiness-provenance-and-freeze) |
 | **Independent evidence and acceptance freeze** | evidence provenance attrs, `--require-independent`, `phase freeze`/`--frozen`, `docs/freeze.json`, decision and cross-review ledgers, review rules | [Verification readiness](#verification-readiness-provenance-and-freeze), [`docs/review-rules.md`](docs/review-rules.md) |
 | **Guardrails and adoption** | `setup hooks` (pre-commit/pre-push), `setup guard` (DSH guard, advisory/strict, audit events, `stats`), `setup ci` (GitHub Actions gate), `docs/guard-pilot.md` | [Setup](#setup-guardrails-and-adoption-tooling), [`docs/guard-pilot.md`](docs/guard-pilot.md) |
-| **Context and token control** | `context packet/focus/cost`, measured context model, 15 skills, 22 MCP tools, evidence/report digests | [Skills](#skills-15-shared-from-skillsmygrace), [Measured context](#measured-context-tokenizer--linebyte-model) |
+| **Context and token control** | `context packet/focus/cost`, measured context model, 16 skills, 22 MCP tools, evidence/report digests | [Skills](#skills-16-shared-from-skillsmygrace), [Measured context](#measured-context-tokenizer--linebyte-model) |
 | **Optional external extensions** | Octocode code graph, Archify diagrams, Modern Web Guidance, **TrendRadar read-only news/trend intel with managed installer/update** (external GPL-3.0 MCP, stdio/loopback HTTP), trust-gated lint providers, guidance packs (lock/sign/registry), capsules, sharded indexes, monorepo projects, Node bundles, status panel, DSH skill bundle | [Optional integrations](#optional-integrations-adr-9) and [TrendRadar](#optional-trendradar-integration-external-gpl-30) |
 | **Distribution and release** | Bun/Node runtime, packed tarball, SHA-256 + build-provenance attestation, GitHub Releases, MCP stdio server, DSH skills, plugin manifests, README/docs/scorecard/visuals/case studies | [Install](#install), [Release engineering](#release-engineering-and-distribution), [`docs/scorecard.md`](docs/scorecard.md) |
 | **Project truth and release gates** | 856-test suite + OS matrix CI, `validate:docs`, `validate:skills`, `check:generated`, `diagram:check`, `capsule:validate`, `pack:smoke`, `node:check`, `audit:prod`, `release:check`, `publish:dry` | [Development](#development), [Release engineering](#release-engineering-and-distribution) |
 
-**At a glance:** 19 CLI commands, 22 MCP tools, 15 skills, 35 modules / 5 phases /
-35 verifications in this repository, 856 tests / 45 files, 90-file release
-tarball (891 KB). Limits and honest evidence status are in
+**At a glance:** 19 CLI commands, 22 MCP tools, 16 skills, 35 modules / 5 phases /
+35 verifications in this repository, 856 tests / 45 files, 91-file release
+tarball (896 KB). Limits and honest evidence status are in
 [`docs/MATURITY.md`](docs/MATURITY.md) and [`docs/scorecard.md`](docs/scorecard.md).
 
 ## Trust model (security)
@@ -173,7 +173,7 @@ bun run src/grace.ts --version
 ### DeepSeek Harness integration
 
 ```bash
-# installs the 15 skills into $DSH_HOME/skills and a PATH-free MCP row
+# installs the 16 skills into $DSH_HOME/skills and a PATH-free MCP row
 # into the profile's cordis.patch.yml (YAML-validated, atomic, backed up)
 bun run src/grace.ts setup install --dry-run      # inspect planned actions
 bun run src/grace.ts setup install                # apply (idempotent)
@@ -807,7 +807,7 @@ committed IRs; `--format json --out <path>` refreshes an IR without Archify.
 Tested against Archify CLI 3.2.0 and 3.3.x (fake-CLI contract in `bun test`,
 real-binary smoke manual: `bun run test:integrations:archify`).
 
-## Skills (15, shared from `skills/mygrace/`)
+## Skills (16, shared from `skills/mygrace/`)
 
 | Skill | Purpose |
 |---|---|
@@ -826,6 +826,7 @@ real-binary smoke manual: `bun run test:integrations:archify`).
 | `mygrace-grilling` | Relentless frontier-based interview before planning (also `grill-me` / `grill-with-docs`) |
 | `mygrace-domain-modeling` | Glossary + sparse ADRs; terminology and boundaries |
 | `mygrace-show-me` | Visual explanations: call/component/file trees, Mermaid, focused diffs, bounded HTML (user-invoked) |
+| `mygrace-radar` | TrendRadar read-only intel: MCP-first with CLI fallback; dates/trends/RSS/stored web-search; explicit install/update only |
 
 `mygrace-grilling`, `mygrace-domain-modeling` and `mygrace-show-me` are adapted from MIT-licensed third-party skills; see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 

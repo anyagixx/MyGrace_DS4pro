@@ -35,7 +35,7 @@ describe("validate:skills", () => {
   test("the repository skills are valid and match the generated bundle", () => {
     const result = validateSkills(ROOT);
     expect(result.issues).toEqual([]);
-    expect(result.skills.length).toBe(15);
+    expect(result.skills.length).toBe(16);
     expect(result.skills).toContain("mygrace-reviewer");
     expect(result.skills).toContain("mygrace-multiagent-execute");
   });

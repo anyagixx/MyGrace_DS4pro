@@ -9,6 +9,34 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.21.0] — 2026-12-16
+
+Global `/mygrace-radar` skill: TrendRadar from any project with MCP-first routing and CLI fallback.
+
+### Added
+
+- **`skills/mygrace/grace-radar/SKILL.md`** — model- and user-invocable skill
+  named `mygrace-radar`. It routes TrendRadar requests to the read-only
+  `mygrace_radar` MCP tool first (passing the absolute project `path`), falls
+  back to `mygrace radar ... --path .` when the MCP server/tool is unavailable,
+  and documents honest local-data/date handling plus explicit-only managed
+  `install`/`update`/`uninstall` commands. Ordinary queries never download or
+  auto-update.
+- Generated DSH bundle (`packages/dsh-skill-mygrace`) now ships 16 skills and
+  exposes `mygrace-radar` in DSH's watched skill catalog; DSH and opencode
+  installed skill copies refreshed (including the updated `mygrace-cli`
+  lifecycle reference).
+
+### Changed
+
+- Skill catalogs/counts (README, AGENTS, template, function matrix, validators,
+  DSH provider test) updated from 15 to 16; marketplace/docs/skills truth gates
+  cover the new skill. New provider assertion verifies the radar skill is
+  model-invocable and documents both MCP and CLI paths.
+- `/mygrace-radar` is not `disable-model-invocation`: agents can auto-select it
+  for TrendRadar/trend requests, while the body keeps lifecycle actions gated
+  on an explicit user request.
+
 ## [4.20.2] — 2026-12-16
 
 Second Windows CI test-path fix for the managed installer; no runtime behavior change.
