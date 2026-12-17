@@ -105,6 +105,11 @@ The full report is preserved by the run; key findings:
 | Empty/whitespace `?path=` | Treated as absent and silently falls back; invalid non-empty paths error without fallback. | Code; empty-param case not tested. |
 | Snapshot/startup lag | Before session projection hydrates, first fetch can use plain route and briefly show fallback project; later URL change refetches. | Inferred from React/host lifecycle; no live test. |
 | Multiple `mainView` rows | First `Object.keys(byId)` row wins; if it has no directory, other rows are not tried. DSH 0.3.0 may briefly retain two rows during `replaceMain`. | Code + DSH source; no test. |
+
+**Phase 2 update:** the Agent Teams pilot fixed the multiple-main-view case
+(`selectActiveSessionCwd` now scans retained rows and skips directory-less
+ones); see [docs/pstack-agent-poc.md](pstack-agent-poc.md). The table above
+records the pre-fix PoC finding.
 | Symlinks / non-local execution | `findRootAtOrAbove` uses lexical `resolve`, not `realpath`; non-local execution hosts are not followed (local projection shown). | Code/inference; documented limit. |
 | Error label | On `{ok:false}` payload is cleared; label/title use active cwd, so a workspace name may appear beside "not connected" even though no project exists there. | Code; not data spoofing, but potentially confusing. |
 

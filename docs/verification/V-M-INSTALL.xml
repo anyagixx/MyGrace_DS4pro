@@ -22,6 +22,8 @@
     <scenario-4 kind="failure">Uninstalling the panel restores the profile byte-for-byte, and a missing project/route/CLI/timeout renders the graceful "MyGRACE: not connected — reason" line rather than breaking the GUI.</scenario-4>
     <scenario-6 kind="success">Workspace/worktree-aware panel: the browser client derives the active DSH session cwd (main-view session), sends ?path=&lt;cwd&gt; to /api/mygrace.status, refetches on workspace/worktree change and shows the project label instead of a globally remembered project.</scenario-6>
     <scenario-7 kind="failure">When no active session/path exists the panel falls back to the existing resolution; a non-MyGRACE or invalid ?path= returns a clear error, not stale data.</scenario-7>
+    <scenario-12 kind="success">setup install --pstack extracts the pinned pstack 0.15.51 archive to $DSH_HOME/pstack-pack, installs one bridge skill with the pack path rewritten for the chosen DSH home, leaves core skills/MCP unchanged, is idempotent, and --uninstall --pstack removes the managed pack and bridge.</scenario-12>
+    <scenario-13 kind="failure">setup install --pstack refuses an existing unmanaged or differently pinned pstack-pack without overwriting it, and dry-run writes no pack or bridge.</scenario-13>
   </scenarios>
 
   <required-log-markers>
@@ -29,7 +31,8 @@
   </required-log-markers>
 
   <notes>
-    <note-1>Covered by test/grace-install.test.ts, test/grace-install-e2e.test.ts, test/grace-panel.test.ts (78 tests incl. a React hooks harness for workspace/worktree switching and stale-response abort).</note-1>
+    <note-4>pstack installer coverage lives in test/grace-install.test.ts: pinned archive/pin/adapter/license extraction, bridge path rewriting, core-skill coexistence, idempotent reinstall, uninstall, dry-run and unmanaged-pack refusal. Archive extraction uses system `tar`, like the managed TrendRadar installer; tests are POSIX-only (skip on win32).</note-4>
+    <note-1>Covered by test/grace-install.test.ts, test/grace-install-e2e.test.ts, test/grace-panel.test.ts (installer tests include the pstack assertions; the panel suite uses a React hooks harness for workspace/worktree switching and stale-response abort).</note-1>
     <note-3>v4.5.0: --node row shape is unit-tested; installed smoke uses dist/grace-mcp.mjs + node.</note-3>
     <note-2>Live-route evidence in test/grace-panel.test.ts is against the real DSH 0.2.1-rc.2 loader (route registration + profile composition); workspace-aware behavior uses DSH source-verified root standard prop `useSessions` and `selectSessionDirectory` precedence. A live `dsh web` browser session was not exercised in CI, so the README states that limit honestly; a human should confirm once in the running GUI.</note-2>
   </notes>

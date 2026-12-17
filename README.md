@@ -134,7 +134,7 @@ The full threat model and the agent guidance for untrusted repositories are in
 | Tier | Surfaces |
 |---|---|
 | **Core** | `lint`, `ci`, `next`, `status`, `trust`, `verify`, `trace`, `impact`, module/phase/verification scaffolding, onboarding (`setup init`), `setup install` (Bun default), `doctor`, MCP read/verify tools |
-| **Optional** | Node 22.6+ bundles + `setup install --node`, `setup init --from-code` + `--verify-kit`, verification evidence/provenance/freeze (`phase freeze`, `--frozen`), git hooks (`setup hooks`), DSH guard (`setup guard`), GitHub Actions gate (`setup ci`), LIVE status panel, external integrations (Octocode/Archify/MWG), lint providers, guidance packs, monorepo shards, decision/cross-review ledgers |
+| **Optional** | Node 22.6+ bundles + `setup install --node`, pinned pstack companion pack + bridge (`setup install --pstack`), `setup init --from-code` + `--verify-kit`, verification evidence/provenance/freeze (`phase freeze`, `--frozen`), git hooks (`setup hooks`), DSH guard (`setup guard`), GitHub Actions gate (`setup ci`), LIVE status panel, external integrations (Octocode/Archify/MWG), lint providers, guidance packs, monorepo shards, decision/cross-review ledgers |
 | **Experimental** | Capsules (disabled by default), compiled standalone binaries (deferred) |
 
 `mygrace setup doctor` prints the active optional/experimental surface. Change policy
@@ -181,11 +181,17 @@ bun run src/grace.ts setup install                # apply (idempotent)
 # optional, opt-in: the LIVE status card in the DSH web sidebar (private package)
 bun run src/grace.ts setup install --panel
 
+# optional, opt-in: pinned pstack companion pack + one bridge skill (third-party MIT; no core skill change)
+bun run src/grace.ts setup install --pstack
+
 # Node 22.6+ MCP row: command node + dist/grace-mcp.mjs (requires build:node or release tarball)
 bun run src/grace.ts setup install --node
 
 # remove everything setup install added (byte-identical config restore)
 bun run src/grace.ts setup install --uninstall
+
+# also remove the optional pstack pack/bridge when you installed them with --pstack
+bun run src/grace.ts setup install --uninstall --pstack
 
 # optional git guardrails (any agent/editor): pre-commit ci, pre-push ci + trust-gated verify
 bun run src/grace.ts setup hooks install --path .
@@ -451,9 +457,20 @@ Non-interactive scaffolding of `docs/`, indexes, `AGENTS.md`, and
 
 Installs skills to `$DSH_HOME/skills`, a PATH-free MCP row and launcher into the
 selected DSH profile, and optionally the LIVE status panel. Flags: `--profile`
-(default `web`), `--dry-run`, `--uninstall`, `--panel`, `--node` (Node 22.6+
-bundle), `--dsh-home`. Writes are atomic and marker-managed; uninstall restores
-the profile patch byte-for-byte. `--bundle` was removed in v1.1.
+(default `web`), `--dry-run`, `--uninstall`, `--panel`, `--pstack` (pinned
+pstack companion pack), `--node` (Node 22.6+ bundle), `--dsh-home`. Writes are
+atomic and marker-managed; uninstall restores the profile patch byte-for-byte.
+`--bundle` was removed in v1.1.
+
+`--pstack` is off by default. It extracts the pinned pstack 0.15.51 archive
+(MIT, upstream commit pinned; full upstream pack + `DSH_ADAPTER.md` +
+`PSTACK_PIN.json`) to `$DSH_HOME/pstack-pack` and installs the single bridge
+skill to `$DSH_HOME/skills/pstack` with the pack path rewritten for that DSH
+home. It does not register the full pack's skills individually in the MyGRACE
+catalog or change the core 17-skill count; an existing unmanaged or differently pinned pack is refused
+untouched. Remove it with `setup install --uninstall --pstack`; no network or
+auto-update is involved. See [ADR-20](docs/adr/ADR-20-pstack-optional-companion-pack.md)
+and the [DSH adapter](docs/harness/pstack-dsh.md).
 
 ### `mygrace setup hooks` — managed git guardrails
 

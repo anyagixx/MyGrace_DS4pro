@@ -144,6 +144,16 @@
       <RelatedModules>M-INSTALL,M-CONFIG,M-CLI</RelatedModules>
     </UC-012>
 
+    <UC-013>
+      <Actor>Operator</Actor>
+      <Action>Opts into the pinned pstack companion pack with `mygrace setup install --pstack` (and removes it with `--uninstall --pstack`).</Action>
+      <Goal>Use pstack's Cursor-origin workflow pack in DSH without changing MyGRACE's core skill set, trust model, verification or source-of-truth rules.</Goal>
+      <Preconditions>A MyGRACE release tarball/source with packages/pstack-pack and skills/pstack; DSH home/profile; `tar` available for the opt-in pack extraction.</Preconditions>
+      <AcceptanceCriteria>Only `--pstack` extracts the pinned pstack 0.15.51 pack to $DSH_HOME/pstack-pack and installs the single rewritten bridge skill; core 17 skills remain unchanged; dry-run writes nothing; idempotent reinstall is safe; unmanaged or differently pinned packs are refused untouched; `--uninstall --pstack` removes the managed pack and bridge.</AcceptanceCriteria>
+      <Priority>high</Priority>
+      <RelatedModules>M-INSTALL,M-CLI</RelatedModules>
+    </UC-013>
+
   </UseCases>
 
   <NonGoals>

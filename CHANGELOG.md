@@ -7,7 +7,28 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- **Optional pstack companion pack installer (ADR-20, Phase 2):** opt-in
+  `mygrace setup install --pstack` extracts the pinned pstack 0.15.51 archive
+  (cursor/plugins commit `52d0bb07a1618e8b5e097efa206f5f5352ae5898`, MIT) into
+  `$DSH_HOME/pstack-pack` and installs one DSH bridge skill to
+  `$DSH_HOME/skills/pstack` with the pack path rewritten for the selected DSH
+  home. Dry-run, idempotent reinstall, unmanaged-pack refusal and
+  `--uninstall --pstack` removal are supported; core 17 skills, MCP tools and
+  trust semantics are unchanged. The full upstream pack stays outside the
+  default skill catalog.
+
+### Fixed
+
+- **Status panel active-session selection with retained main-view rows:** the
+  DSH root standard prop `useSessions` client now scans every retained
+  `mainView > 0` row in `Object.keys(byId)` order and returns the first row with
+  a directory, instead of giving up when the first retained row has none. This
+  avoids a transient fallback project during DSH 0.3.0 `replaceMain` overlaps.
+  Four focused tests added; verified through trust-gated
+  `mygrace verify --module M-INSTALL` in the Phase 2 Agent Teams pilot
+  (`docs/pstack-agent-poc.md`).
 
 ## [4.22.0] — 2026-12-17
 

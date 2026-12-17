@@ -12,8 +12,10 @@ named pstack skill/playbook.
 
 ## Location and loading
 
-- Installed pack: `~/.dsh/pstack-pack/` (version 0.15.51, pinned by
-  `PSTACK_PIN.json`; upstream `cursor/plugins/pstack`, MIT).
+- Install with `mygrace setup install --pstack` (the installer rewrites this
+  pack path for a custom `$DSH_HOME`; default `~/.dsh/pstack-pack/`). Version
+  0.15.51, pinned by `PSTACK_PIN.json`; upstream `cursor/plugins/pstack`, MIT.
+  The manual PoC install is recorded in `docs/pstack-poc.md`.
 - Adapter: read `~/.dsh/pstack-pack/DSH_ADAPTER.md` (repo copy:
   `docs/harness/pstack-dsh.md`) before running a pstack playbook.
 - Enter pstack with `~/.dsh/pstack-pack/skills/poteto-mode/SKILL.md`. Its

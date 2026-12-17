@@ -703,6 +703,68 @@ describe.skipIf(process.platform === "win32")("LIVE status panel (--panel)", () 
   });
 });
 
+// `tar` extraction is POSIX-tested here; Windows 10+ also ships tar, but the
+// fixture paths are covered on ubuntu/macos like the panel package-manager test.
+describe.skipIf(process.platform === "win32")("optional pstack companion pack (--pstack)", () => {
+  test("installs the pinned pack + rewritten bridge, is idempotent, and uninstalls both", () => {
+    const home = tempHome();
+    const install = runInstall({ home, profile: "web", pstack: true });
+    expect(install.exitCode).toBe(EXIT.OK);
+    expect(install.problems).toEqual([]);
+
+    const packDir = join(home, "pstack-pack");
+    const pin = JSON.parse(readFileSync(join(packDir, "PSTACK_PIN.json"), "utf-8"));
+    expect(pin.version).toBe("0.15.51");
+    expect(pin.upstreamCommit).toBe("52d0bb07a1618e8b5e097efa206f5f5352ae5898");
+    expect(existsSync(join(packDir, "skills", "poteto-mode", "SKILL.md"))).toBe(true);
+    expect(existsSync(join(packDir, "DSH_ADAPTER.md"))).toBe(true);
+    expect(existsSync(join(packDir, "LICENSE"))).toBe(true);
+
+    const bridge = readFileSync(join(home, "skills", "pstack", "SKILL.md"), "utf-8");
+    expect(bridge).toContain(join(home, "pstack-pack"));
+    expect(bridge).not.toContain("~/.dsh/pstack-pack");
+    // Core skills still install alongside the optional pack (no count change).
+    expect(existsSync(join(home, "skills", "mygrace-ask", "SKILL.md"))).toBe(true);
+
+    const second = runInstall({ home, profile: "web", pstack: true });
+    expect(second.exitCode).toBe(EXIT.OK);
+    expect(second.problems).toEqual([]);
+
+    const uninstall = runInstall({ home, profile: "web", uninstall: true, pstack: true });
+    expect(uninstall.exitCode).toBe(EXIT.OK);
+    expect(existsSync(packDir)).toBe(false);
+    expect(existsSync(join(home, "skills", "pstack"))).toBe(false);
+  });
+
+  test("--dry-run plans pstack without writing the pack or bridge", () => {
+    const home = tempHome();
+    const result = runInstall({ home, profile: "web", pstack: true, dryRun: true });
+    expect(result.exitCode).toBe(EXIT.OK);
+    expect(result.actions.some((action) => action.status === "planned" && action.message.includes("pstack"))).toBe(true);
+    expect(existsSync(join(home, "pstack-pack"))).toBe(false);
+    expect(existsSync(join(home, "skills", "pstack"))).toBe(false);
+  });
+
+  test("without --pstack the pack and bridge are not installed", () => {
+    const home = tempHome();
+    const result = runInstall({ home, profile: "web" });
+    expect(result.exitCode).toBe(EXIT.OK);
+    expect(existsSync(join(home, "pstack-pack"))).toBe(false);
+    expect(existsSync(join(home, "skills", "pstack"))).toBe(false);
+  });
+
+  test("refuses an unmanaged existing pstack-pack and leaves it untouched", () => {
+    const home = tempHome();
+    mkdirSync(join(home, "pstack-pack"), { recursive: true });
+    writeFileSync(join(home, "pstack-pack", "keep.txt"), "keep\n");
+    const result = runInstall({ home, profile: "web", pstack: true });
+    expect(result.exitCode).toBe(EXIT.FINDINGS);
+    expect(result.problems.some((entry) => entry.code === "PSTACK_PACK_UNMANAGED")).toBe(true);
+    expect(readFileSync(join(home, "pstack-pack", "keep.txt"), "utf-8")).toBe("keep\n");
+    expect(existsSync(join(home, "skills", "pstack", "SKILL.md"))).toBe(false);
+  });
+});
+
 // ─── Existing status snapshot coverage (kept from v1 test file) ─────────
 
 import { buildStatusSnapshot } from "../src/grace-status";

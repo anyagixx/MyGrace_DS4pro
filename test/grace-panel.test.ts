@@ -1272,6 +1272,76 @@ describe("browser client behavior (active workspace/worktree)", () => {
     expect(helpers.selectActiveSessionCwd(sessionState([{ id: "s1", cwd: "/work/alpha" }]))).toBeUndefined();
   });
 
+  test("scans past a main-view row without a directory to the next main-view row", () => {
+    const helpers = helpersOf();
+    // First retained main-view row has no cwd/projection: keep scanning rather than give up.
+    expect(
+      helpers.selectActiveSessionCwd(
+        sessionState([
+          { id: "s1", mainView: 1 },
+          { id: "s2", cwd: "/work/beta", mainView: 1 },
+        ])
+      )
+    ).toBe("/work/beta");
+    // A projection on the second row counts as its directory too.
+    expect(
+      helpers.selectActiveSessionCwd(
+        sessionState([
+          { id: "s1", mainView: 1 },
+          { id: "s2", workingDirectory: "/work/beta-worktree", mainView: 1 },
+        ])
+      )
+    ).toBe("/work/beta-worktree");
+  });
+
+  test("keeps the first main-view row with a directory in Object.keys(byId) order", () => {
+    const helpers = helpersOf();
+    expect(
+      helpers.selectActiveSessionCwd(
+        sessionState([
+          { id: "s1", cwd: "/work/alpha", mainView: 1 },
+          { id: "s2", cwd: "/work/beta", mainView: 1 },
+        ])
+      )
+    ).toBe("/work/alpha");
+    // Insertion order (Object.keys(byId)), not an id sort, decides the winner.
+    expect(
+      helpers.selectActiveSessionCwd(
+        sessionState([
+          { id: "s2", cwd: "/work/beta", mainView: 1 },
+          { id: "s1", cwd: "/work/alpha", mainView: 1 },
+        ])
+      )
+    ).toBe("/work/beta");
+  });
+
+  test("ignores mainView 0 rows even when they have a directory", () => {
+    const helpers = helpersOf();
+    expect(
+      helpers.selectActiveSessionCwd(
+        sessionState([
+          { id: "s1", cwd: "/work/other-view", mainView: 0 },
+          { id: "s2", cwd: "/work/beta", mainView: 1 },
+        ])
+      )
+    ).toBe("/work/beta");
+    expect(
+      helpers.selectActiveSessionCwd(sessionState([{ id: "s1", cwd: "/work/other-view", mainView: 0 }]))
+    ).toBeUndefined();
+  });
+
+  test("returns undefined when every main-view row lacks a directory", () => {
+    const helpers = helpersOf();
+    expect(
+      helpers.selectActiveSessionCwd(
+        sessionState([
+          { id: "s1", mainView: 1 },
+          { id: "s2", mainView: 1 },
+        ])
+      )
+    ).toBeUndefined();
+  });
+
   test("builds status URLs with an encoded ?path= and falls back without one", () => {
     const helpers = helpersOf();
     const worktree = "/work/My Project/wt#1";

@@ -7,13 +7,17 @@ but maps Cursor/Claude primitives to DSH and MyGRACE.
 
 - **Pack version:** pstack 0.15.51, upstream commit `52d0bb07a1618e8b5e097efa206f5f5352ae5898`
   (cursor/plugins, 2026-12-16; see `PSTACK_PIN.json` in the installed pack).
-- **PoC install:** pack at `~/.dsh/pstack-pack/`; bridge skill at
-  `~/.dsh/skills/pstack/SKILL.md` (`name: pstack`). The pack keeps the original
-  directory layout (`skills/<name>/SKILL.md`, playbooks/references/scripts), so
-  pstack's relative links and bundled paths keep working.
-- **Scope:** PoC prefers read-only/investigation workflows. Code-writing
-  playbooks are allowed only when the user asks and after applying the MyGRACE
-  rules below. Core MyGRACE skills and gates are not modified.
+- **Install (Phase 2, opt-in):** `mygrace setup install --pstack` extracts the
+  pinned archive to `$DSH_HOME/pstack-pack/` and installs the bridge skill to
+  `$DSH_HOME/skills/pstack/SKILL.md` (`name: pstack`) with the pack path
+  rewritten for that DSH home. The PoC's manual `~/.dsh` install is retained in
+  `docs/pstack-poc.md` for history. The pack keeps the original directory layout
+  (`skills/<name>/SKILL.md`, playbooks/references/scripts), so pstack's relative
+  links and bundled paths keep working.
+- **Scope:** PoC validated one read-only investigation and one single-agent
+  code-writing feature pilot (`docs/pstack-code-poc.md`). Code-writing playbooks
+  remain allowed only when the user asks and after applying the MyGRACE rules
+  below. Core MyGRACE skills, counts and gates are not modified.
 
 ## Loading pstack skills
 

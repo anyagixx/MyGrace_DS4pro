@@ -1,0 +1,14 @@
+{
+  "name": "pstack",
+  "version": "0.15.51",
+  "source": "https://github.com/cursor/plugins/tree/main/pstack",
+  "upstreamCommit": "52d0bb07a1618e8b5e097efa206f5f5352ae5898",
+  "upstreamCommitDate": "2026-12-16T14:31:13-08:00",
+  "license": "MIT",
+  "copyright": "Copyright (c) 2026 Lauren Tan",
+  "archive": "assets/pstack-0.15.51.tgz",
+  "archiveSha256": "37e57264e9b18f7f6fdb253d0638f647f020bb0a6edf008b5d0ecbc89e9a9fde",
+  "archiveBytes": 3287261,
+  "skillsCount": 60,
+  "note": "Pinned optional companion pack; extracted by `mygrace setup install --pstack`; no auto-update."
+}

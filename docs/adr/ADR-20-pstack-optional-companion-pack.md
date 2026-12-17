@@ -1,6 +1,6 @@
-# ADR-20 — pstack as an optional companion workflow pack (PoC)
+# ADR-20 — pstack as an optional companion workflow pack
 
-- **Status:** Proposed / PoC (2026-12-17, after v4.22.0)
+- **Status:** Accepted — Phase 2 productized installer (2026-12-17, after v4.22.0)
 - **Context:** pstack (`cursor/plugins/pstack`, MIT, snapshot **0.15.51**,
   upstream commit `52d0bb07a1618e8b5e097efa206f5f5352ae5898`, 2026-12-16) is a
   Cursor-origin methodology pack: 60 skills, 22 playbooks behind `poteto-mode`,
@@ -13,37 +13,51 @@
   skill delivery and Agent Teams. Wholesale adoption in the core skill set
   would create a second source of truth and inflate the default catalog.
 - **Decision:** treat pstack as an **optional companion workflow pack**, not as
-  a MyGRACE core dependency. A thin DSH adapter and a single launcher skill load
-  the pinned external pack on demand. MyGRACE core skills, gates, CLI/MCP and
-  trust semantics remain unchanged. The PoC installs the full upstream pack in a
-  separate namespace (`~/.dsh/pstack-pack`), exposes one bridge skill
-  (`~/.dsh/skills/pstack`), and exercises one read-only task under MyGRACE.
+  a MyGRACE core dependency. It is installed explicitly with
+  `mygrace setup install --pstack` from a pinned archive shipped by MyGRACE;
+  only one launcher skill appears in the DSH catalog. MyGRACE core skills,
+  counts, gates, CLI/MCP and trust semantics remain unchanged. The PoC
+  validated read-only and single-agent code workflows; Phase 2 productized the
+  installer and kept the adapter/bridge thin.
 
-## Scope of this PoC
+## Status and scope
 
-In scope:
+Completed:
 
 - `docs/harness/pstack-dsh.md` — DSH adapter: tool/model/file/security mapping.
-- `skills/pstack/SKILL.md` — launcher bridge installed as `pstack` in DSH. It
-  points to the external pack; pstack skills are not individually registered in
-  the DSH catalog (avoids 60 extra catalog entries during evaluation).
-- Local pack install under `~/.dsh/pstack-pack` with version/commit metadata,
-  upstream LICENSE and MyGRACE's adapter copy.
-- One read-only investigation run through `poteto-mode` + the investigation
-  playbook, recorded in `docs/pstack-poc.md`.
-- ADR (this file), license/attribution note and install/rollback instructions.
+- `skills/pstack/SKILL.md` — bridge skill; loads the pack on demand. The 60
+  pstack skills are not registered individually in the DSH catalog.
+- PoC install under `~/.dsh/pstack-pack` with version/commit metadata,
+  upstream LICENSE and the adapter copy; one read-only investigation recorded
+  in `docs/pstack-poc.md` and one single-agent feature pilot recorded in
+  `docs/pstack-code-poc.md`.
+- Phase 2 installer: `mygrace setup install --pstack` (ADR-7 installer module)
+  extracts the pinned archive to `$DSH_HOME/pstack-pack`, installs the single
+  rewritten bridge skill to `$DSH_HOME/skills/pstack`, refuses unmanaged or
+  differently pinned directories, supports `--dry-run`, idempotent reinstall
+  and `--uninstall --pstack`. Tests/lint cover it; core 17 skills unchanged.
+- Pack archive `packages/pstack-pack/assets/pstack-0.15.51.tgz`, manifest,
+  MIT license and `THIRD_PARTY_NOTICES.md` entry; pinned, no auto-update/network.
+- Agent Teams panel pilot: two DSH workers (disjoint source/test files) fixed
+  `selectActiveSessionCwd` to scan all retained main-view rows; trust-gated
+  `mygrace verify --module M-INSTALL` passed after the human trust checkpoint.
+  Evidence and limits: `docs/pstack-agent-poc.md`.
 
-Out of scope (future phases):
+Out of scope for this ADR/phase (future decisions):
 
-- Core `skills/mygrace/grace-*` changes, skill-count changes or new CLI/MCP
-  tools. No `M-PSTACK` module or verification entry is created for the PoC.
-- Full code-writing playbooks, Cursor Automations/Bugbot/cloud agents, Cursor
-  model routing (`~/.cursor/rules/pstack-models.mdc`), `cursor-team-kit`
-  dependencies, `watch-pr`/shipping automation, formal TLA+/Lean runs and
-  multi-model panels.
-- Packaging the pack as `packages/dsh-skill-pstack` or a `setup install --pstack`
-  option. If the PoC succeeds, that becomes the productization path; the pack is
-  pinned and opt-in, with no automatic install/update.
+- Core `skills/mygrace/grace-*` changes or skill-count changes; no new
+  `M-PSTACK` module/command/MCP tool. The installer extends `M-INSTALL`.
+- A separate DSH provider package (`packages/dsh-skill-pstack`) — the PoC
+  showed the copy-based bridge + external pack is sufficient; a provider can
+  replace it later without changing the pack contract.
+- The verification bridge (`create-verification-skill`/
+  `maintain-verification-skill` → MyGRACE PLAYBOOK/feature maps/`V-M-*`) and
+  formal/statechart opt-in remain the next integration pilots. The Agent Teams
+  multi-worker code scenario and trust-gated `mygrace verify` are complete
+  (`docs/pstack-agent-poc.md`).
+- Cursor Automations/Bugbot/cloud agents, Cursor model routing
+  (`~/.cursor/rules/pstack-models.mdc`), `cursor-team-kit` dependencies,
+  `watch-pr`/shipping automation, formal TLA+/Lean runs and multi-model panels.
 
 ## Boundaries and invariants
 
@@ -52,11 +66,11 @@ Out of scope (future phases):
    `.mygrace/`. pstack plans/todos are ephemeral; `poteto-mode` steps must route
    through MyGRACE's planning/verification/execution skills for governed work.
 2. **No `.cursor` writes.** pstack generators that would write
-   `.cursor/skills/verify-*`, `.cursor/rules/pstack-models.mdc` or
-   `.cursor` feature maps are adapted: verification output belongs in the
-   MyGRACE verification kit (`docs/verification/PLAYBOOK.md`, feature maps,
-   scenario scripts, `V-M-*`, `<module-checks>`/evidence); model choices belong
-   to DSH/MyGRACE config, not Cursor rules.
+   `.cursor/skills/verify-*`, `.cursor/rules/pstack-models.mdc` or `.cursor`
+   feature maps are adapted: verification output belongs in the MyGRACE
+   verification kit (`docs/verification/PLAYBOOK.md`, feature maps, scenario
+   scripts, `V-M-*`, `<module-checks>`/evidence); model choices belong to
+   DSH/MyGRACE config, not Cursor rules.
 3. **Trust and safety override pstack autonomy.** pstack permits many external
    actions; in MyGRACE, project-declared commands stay trust-gated, network/
    install/login/update and irreversible actions need explicit user intent, and
@@ -71,31 +85,45 @@ Out of scope (future phases):
    subagents/Agent Teams with disjoint write scopes and controller-owned
    indexes/trust; no concurrent global writes. Model panels run only when
    models are actually available; otherwise `inherit-parent` and honest limits.
-6. **License.** pstack is MIT (Copyright 2026 Lauren Tan). The PoC does not
-   vendor pstack into the MyGRACE package; the external pack keeps its LICENSE.
-   Any future vendored/provider distribution must preserve copyright/license
-   and update `THIRD_PARTY_NOTICES.md`. This ADR is not legal advice.
+6. **License and distribution.** pstack is MIT (Copyright 2026 Lauren Tan).
+   Since Phase 2 the pinned archive is distributed inside the optional
+   `packages/pstack-pack` assets and extracted only on explicit opt-in; the
+   archive preserves upstream LICENSE and attribution, and
+   `THIRD_PARTY_NOTICES.md` carries the notice. The MyGRACE adapter and bridge
+   are original MyGRACE material. This ADR is not legal advice.
+7. **Human trust checkpoint.** Productization edits `M-INSTALL`/`V-M-INSTALL`
+   docs/scenarios; a human reviews and re-records `mygrace trust` before
+   trust-gated verification. The installer never records trust itself.
 
-## Install model (PoC)
+## Install model (Phase 2)
 
-The pack is pinned by version and upstream commit. Installation is explicit and
-local; no auto-update. The bridge skill lives in the repo and is copied to
-`~/.dsh/skills/pstack/SKILL.md`; the pack is copied to `~/.dsh/pstack-pack/`
-along with `PSTACK_PIN.json` and the adapter copy. Full commands and rollback
-are recorded in `docs/pstack-poc.md`. A future product version should use a
-separate provider package and explicit setup flag, never the core skill
-directory.
+- Explicit opt-in only: `mygrace setup install --pstack`; no network, no
+  auto-update/auto-install. It needs the DSH profile patch and system `tar`.
+- Extracts `packages/pstack-pack/assets/pstack-0.15.51.tgz` (full upstream pack
+  plus `DSH_ADAPTER.md` and `PSTACK_PIN.json`) to `$DSH_HOME/pstack-pack`.
+- Installs `skills/pstack/SKILL.md` to `$DSH_HOME/skills/pstack/SKILL.md` and
+  rewrites the pack path in the bridge for the selected DSH home (default
+  `~/.dsh`).
+- Refuses an existing unmanaged or differently pinned `pstack-pack` without
+  overwriting it; reinstall is idempotent; `--dry-run` writes nothing;
+  `--uninstall --pstack` removes only the managed pack and bridge. Uninstall
+  without `--pstack` leaves the optional pack alone.
+- Core installer still installs the 17 `mygrace-*` skills and MCP row as
+  before; pstack adds one optional `pstack` skill to the DSH catalog. The
+  bridge's manual PoC commands are retained in `docs/pstack-poc.md` for history.
 
 ## Consequences
 
-- Users can invoke pstack's rigorous workflow from DSH inside a MyGRACE-governed
-  project without changing MyGRACE's core gates or asking the model to discover
-  60 new skills.
-- The bridge adds one optional skill to the DSH catalog and 8 MB of external
-  pack state outside the repo; MyGRACE release artifacts and trust record are
-  unchanged.
-- The adapter may lag upstream pstack. Version/commit pinning and explicit
-  update review are required.
-- If the PoC shows value, Phase 2 should productize the pack/provider and
-  verification bridge; if not, removing the bridge and `~/.dsh/pstack-pack`
-  fully rolls it back.
+- Users can install/remove the pinned pstack workflow pack explicitly without
+  changing MyGRACE's core gates, module/command/tool counts or default 17-skill
+  set.
+- The MyGRACE release tarball grows by the compressed pinned pack (about 3.2 MB)
+  plus the bridge; installation is opt-in and the full pack stays out of the
+  default skill catalog.
+- The adapter may lag upstream pstack. Version/commit pinning, archive hash and
+  explicit update review are required; no auto-update is provided.
+- The installer has a new dependency on `tar` for the opt-in extraction and
+  POSIX-focused tests; Windows behavior needs a manual check if used there.
+- Phase 2 leaves verification-bridge/Agent Teams/trust-gated verification as
+  follow-up pilots; if pstack proves unsuitable, removing the bridge and
+  `~/.dsh/pstack-pack` (or the archive from the package) fully rolls it back.

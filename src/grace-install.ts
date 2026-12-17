@@ -14,7 +14,10 @@
  *      the harness spawns `src/grace-mcp.ts` as a stdio MCP server;
  *   4. optionally (`--panel`) links the LIVE status card
  *      (`packages/mygrace-status-panel`: host route `/api/mygrace.status` +
- *      polling browser card) into the profile.
+ *      polling browser card) into the profile;
+ *   5. optionally (`--pstack`) extracts the pinned pstack companion pack to
+ *      `$DSH_HOME/pstack-pack` and installs its single DSH bridge skill (the
+ *      MyGRACE core skill set and MCP row do not change).
  *
  * Design rules (ROADMAP ADR-3/ADR-7, Wave 1.4):
  *   - user config is parsed with the `yaml` package BEFORE and AFTER every
@@ -36,7 +39,7 @@
 
 // START_MODULE_CONTRACT
 //   PURPOSE: Install/uninstall MyGRACE into DeepSeek Harness with validated, atomic config edits and honest exit codes.
-//   SCOPE: Writes only under $DSH_HOME (skills/, mygrace/bin/, profiles/<profile>/cordis.patch.yml and profile package manager for --panel). No network.
+//   SCOPE: Writes only under $DSH_HOME (skills/, mygrace/bin/, profiles/<profile>/cordis.patch.yml, profile package manager for --panel, and pstack-pack + skills/pstack for --pstack). No network; --pstack needs system tar.
 //   DEPENDS: grace-errors (typed errors/exit codes), yaml (structured patch parsing), node:fs, node:path, node:child_process
 //   LINKS: ROADMAP.md (ADR-3, ADR-7, W1.4), analysis/04-integration-packaging.md
 // END_MODULE_CONTRACT
@@ -53,6 +56,7 @@
 //   atomicWriteFile()                  — tmp file + rename in the same directory, preserving file mode
 //   createTimestampedBackup()/cleanupBackups() — never-overwritten backups + residue cleanup
 //   writeLauncherFile()                — PATH-free launcher script for the MCP server's CLI calls
+//   installPstack()/uninstallPstack()  — opt-in pinned pstack pack + single bridge skill (--pstack)
 //   runInstall()                       — orchestrator returning actions + typed problems + exit code
 //   installDshCommand                  — `mygrace setup install` citty command
 // END_MODULE_MAP
@@ -66,6 +70,10 @@
 //   - `--bundle` removed (honest error); bundle kept as unpublished preview;
 //   - status panel is opt-in and LIVE (host route + polling card), documented in packages/mygrace-status-panel/README.md;
 //   - package-manager failures produce actionable errors instead of silent skips.
+//   Phase 2 (v4.23):
+//   - opt-in `--pstack` installs the pinned pstack 0.15.51 companion pack under
+//     $DSH_HOME/pstack-pack and one bridge skill; dry-run/idempotent/uninstall,
+//     unmanaged existing packs refused; core 17 skills and MCP unchanged.
 // END_CHANGE_SUMMARY
 
 import { defineCommand } from "citty";
@@ -76,6 +84,7 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readFileSync,
   readdirSync,
   renameSync,
@@ -102,6 +111,12 @@ export const MCP_ENTRY_ID = "mcp-mygrace";
 export const PANEL_ENTRY_ID = "mygrace-status-panel";
 /** Package name of the optional LIVE status panel. */
 const PANEL_PACKAGE = "mygrace-status-panel";
+/** Optional pstack companion pack (installed only with `--pstack`). */
+const PSTACK_PACK_DIR = "pstack-pack";
+const PSTACK_SKILL_NAME = "pstack";
+const PSTACK_PACK_VERSION = "0.15.51";
+const PSTACK_PACK_COMMIT = "52d0bb07a1618e8b5e097efa206f5f5352ae5898";
+const PSTACK_ARCHIVE_NAME = `pstack-${PSTACK_PACK_VERSION}.tgz`;
 /** Marker id used in the DSH MCP-client config (must match the row). */
 const MCP_SERVER_NAME = "mygrace";
 
@@ -921,6 +936,8 @@ export interface InstallOptions {
   panel?: boolean;
   /** Use the Node 22.6+ MCP bundle (dist/grace-mcp.mjs) instead of Bun/TS. */
   node?: boolean;
+  /** Install the opt-in pinned pstack companion pack + single DSH bridge skill. */
+  pstack?: boolean;
 }
 
 function problem(code: string, message: string, options: { hint?: string; exitCode?: ExitCode } = {}): InstallProblem {
@@ -1389,6 +1406,234 @@ function finalExitCode(problems: readonly InstallProblem[]): ExitCode {
   return EXIT.OK;
 }
 
+// ─── Optional pstack companion pack (--pstack) ──────────────────────────
+
+interface PstackPin {
+  version?: unknown;
+  upstreamCommit?: unknown;
+}
+
+function pstackArchivePath(): string {
+  return join(dirname(import.meta.dirname), "packages", "pstack-pack", "assets", PSTACK_ARCHIVE_NAME);
+}
+
+function pstackBridgeSourcePath(): string {
+  return join(dirname(import.meta.dirname), "skills", "pstack", "SKILL.md");
+}
+
+function readPstackPin(packDir: string): PstackPin | null {
+  const pinFile = join(packDir, "PSTACK_PIN.json");
+  if (!existsSync(pinFile)) return null;
+  try {
+    const parsed = JSON.parse(readFileSync(pinFile, "utf-8")) as unknown;
+    return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as PstackPin) : null;
+  } catch {
+    return null;
+  }
+}
+
+function pstackPinMatches(pin: PstackPin | null): boolean {
+  return pin !== null && pin.version === PSTACK_PACK_VERSION && pin.upstreamCommit === PSTACK_PACK_COMMIT;
+}
+
+function pstackArchiveProblem(archivePath: string): string | null {
+  const listing = spawnSync("tar", ["-tzf", archivePath], { encoding: "utf-8", timeout: 120_000, windowsHide: true });
+  if (listing.error !== undefined || listing.status !== 0) {
+    return `Cannot read pstack archive: ${listing.error?.message ?? listing.stderr?.trim() ?? "tar failed"}`;
+  }
+  for (const raw of (listing.stdout ?? "").split(/\r?\n/u)) {
+    const entry = raw.trim();
+    if (entry === "") continue;
+    const segments = entry.split("/");
+    if (entry.startsWith("/") || segments.includes("..") || (entry !== "pstack/" && !entry.startsWith("pstack/"))) {
+      return `Refusing to extract unsafe pstack archive entry "${entry}".`;
+    }
+  }
+  return null;
+}
+
+function extractPstackArchive(archivePath: string, destDir: string): string | null {
+  const archiveProblem = pstackArchiveProblem(archivePath);
+  if (archiveProblem !== null) return archiveProblem;
+  const extracted = spawnSync("tar", ["-xzf", archivePath, "-C", destDir, "--strip-components=1"], {
+    encoding: "utf-8",
+    timeout: 120_000,
+    windowsHide: true,
+  });
+  if (extracted.error !== undefined || extracted.status !== 0) {
+    return `Cannot extract pstack archive: ${extracted.error?.message ?? extracted.stderr?.trim() ?? "tar failed"}`;
+  }
+  const pin = readPstackPin(destDir);
+  if (!pstackPinMatches(pin)) return "Extracted pstack archive has no matching PSTACK_PIN.json.";
+  return null;
+}
+
+/**
+ * Install the opt-in pstack companion pack and its single DSH bridge skill.
+ * The pack is pinned to the archive shipped with mygrace-cli; existing
+ * unmanaged or differently pinned directories are never overwritten.
+ */
+function installPstack(home: string, dryRun: boolean, actions: InstallAction[], problems: InstallProblem[]): void {
+  const archivePath = pstackArchivePath();
+  const bridgeSource = pstackBridgeSourcePath();
+  const packDir = join(home, PSTACK_PACK_DIR);
+  const bridgeDir = join(home, "skills", PSTACK_SKILL_NAME);
+  const bridgePath = join(bridgeDir, "SKILL.md");
+
+  if (!existsSync(archivePath)) {
+    problems.push(
+      problem("PSTACK_ARCHIVE_MISSING", `pstack archive not found at "${archivePath}".`, {
+        hint: "The release tarball must ship packages/pstack-pack/assets; reinstall mygrace-cli or omit --pstack.",
+      })
+    );
+    return;
+  }
+  if (!existsSync(bridgeSource)) {
+    problems.push(
+      problem("PSTACK_BRIDGE_MISSING", `pstack bridge skill not found at "${bridgeSource}".`, {
+        hint: "The release tarball must ship skills/pstack/SKILL.md; reinstall mygrace-cli or omit --pstack.",
+      })
+    );
+    return;
+  }
+
+  let needExtract = true;
+  if (existsSync(packDir)) {
+    const existingPin = readPstackPin(packDir);
+    if (existingPin === null) {
+      problems.push(
+        problem("PSTACK_PACK_UNMANAGED", `Existing "${packDir}" is not a MyGRACE-managed pstack pack; refusing to overwrite it.`, {
+          hint: "Remove or move that directory, or choose a different DSH home; no files were changed.",
+        })
+      );
+      return;
+    }
+    if (!pstackPinMatches(existingPin)) {
+      problems.push(
+        problem("PSTACK_PACK_VERSION", `Existing pstack pack at "${packDir}" is not the pinned ${PSTACK_PACK_VERSION} snapshot.`, {
+          hint: `Run \`mygrace setup install --uninstall --pstack\` or remove the folder, then install the pinned ${PSTACK_PACK_VERSION} pack; nothing was overwritten.`,
+        })
+      );
+      return;
+    }
+    needExtract = false;
+    actions.push({ status: "info", message: `pstack pack ${PSTACK_PACK_VERSION} already installed at ${packDir}` });
+  }
+
+  if (dryRun) {
+    if (needExtract) actions.push({ status: "planned", message: `would extract pstack ${PSTACK_PACK_VERSION} → ${packDir}` });
+    actions.push({ status: "planned", message: `would write pstack bridge skill → ${bridgePath}` });
+    return;
+  }
+
+  if (needExtract) {
+    try {
+      mkdirSync(home, { recursive: true });
+      const staging = mkdtempSync(join(home, ".pstack-pack-staging-"));
+      try {
+        const error = extractPstackArchive(archivePath, staging);
+        if (error !== null) {
+          problems.push(
+            problem("PSTACK_EXTRACT_FAILED", error, {
+              hint: "Ensure `tar` is available and the mygrace-cli package is complete; no pstack files were installed.",
+            })
+          );
+          return;
+        }
+        renameSync(staging, packDir);
+        actions.push({ status: "done", message: `installed pstack ${PSTACK_PACK_VERSION} pack → ${packDir}` });
+      } finally {
+        rmSync(staging, { recursive: true, force: true });
+      }
+    } catch (error) {
+      problems.push(
+        problem("PSTACK_EXTRACT_FAILED", `Cannot install pstack pack: ${error instanceof Error ? error.message : String(error)}`, {
+          hint: "Check permissions and available disk space; no pstack files were installed.",
+        })
+      );
+      return;
+    }
+  }
+
+  try {
+    const source = readFileSync(bridgeSource, "utf-8");
+    const content = source.replaceAll("~/.dsh/pstack-pack", packDir);
+    if (existsSync(bridgePath) && readFileSync(bridgePath, "utf-8") === content) {
+      actions.push({ status: "info", message: `pstack bridge already current at ${bridgePath}` });
+    } else {
+      mkdirSync(bridgeDir, { recursive: true });
+      writeFileSync(bridgePath, content);
+      actions.push({ status: "done", message: `installed pstack bridge skill → ${bridgePath}` });
+    }
+  } catch (error) {
+    problems.push(
+      problem("PSTACK_BRIDGE_FAILED", `Cannot install pstack bridge skill: ${error instanceof Error ? error.message : String(error)}`, {
+        hint: "Check permissions for $DSH_HOME/skills; the pack may already be installed.",
+      })
+    );
+  }
+}
+
+/** Remove the opt-in pstack pack and bridge; leave unmanaged folders alone. */
+function uninstallPstack(home: string, dryRun: boolean, actions: InstallAction[], problems: InstallProblem[]): void {
+  const packDir = join(home, PSTACK_PACK_DIR);
+  const bridgeDir = join(home, "skills", PSTACK_SKILL_NAME);
+  const hadPack = existsSync(packDir);
+  const hadBridge = existsSync(bridgeDir);
+  let removedPack = false;
+  let packUnmanaged = false;
+  if (existsSync(packDir)) {
+    const pin = readPstackPin(packDir);
+    if (pin === null) {
+      packUnmanaged = true;
+      actions.push({ status: "info", message: `left unmanaged ${packDir} in place (no PSTACK_PIN.json)` });
+    } else if (dryRun) {
+      actions.push({ status: "planned", message: `would remove ${packDir}` });
+    } else {
+      try {
+        rmSync(packDir, { recursive: true, force: true });
+        actions.push({ status: "done", message: `removed ${packDir}` });
+        removedPack = true;
+      } catch (error) {
+        problems.push(
+          problem("PSTACK_REMOVE_FAILED", `Cannot remove pstack pack "${packDir}": ${error instanceof Error ? error.message : String(error)}`)
+        );
+      }
+    }
+  }
+
+  if (existsSync(bridgeDir)) {
+    let bridgeLooksManaged = removedPack || dryRun && existsSync(packDir);
+    if (!bridgeLooksManaged) {
+      try {
+        const bridge = readFileSync(join(bridgeDir, "SKILL.md"), "utf-8");
+        bridgeLooksManaged = bridge.includes("pstack-pack") && bridge.includes("name: pstack");
+      } catch {
+        bridgeLooksManaged = false;
+      }
+    }
+    if (bridgeLooksManaged && !packUnmanaged) {
+      if (dryRun) actions.push({ status: "planned", message: `would remove ${bridgeDir}` });
+      else {
+        try {
+          rmSync(bridgeDir, { recursive: true, force: true });
+          actions.push({ status: "done", message: `removed ${bridgeDir}` });
+        } catch (error) {
+          problems.push(
+            problem("PSTACK_BRIDGE_REMOVE_FAILED", `Cannot remove pstack bridge "${bridgeDir}": ${error instanceof Error ? error.message : String(error)}`)
+          );
+        }
+      }
+    } else if (!packUnmanaged) {
+      actions.push({ status: "info", message: `left unrecognized ${bridgeDir} in place` });
+    }
+  }
+
+  if (!hadPack && !hadBridge) {
+    actions.push({ status: "info", message: "pstack pack and bridge not installed — nothing to remove" });
+  }
+}
+
 /**
  * Run the installer without printing: returns the actions performed and the
  * typed problems that make the command exit non-zero. `dryRun` never writes.
@@ -1424,6 +1669,7 @@ export function runInstall(options: InstallOptions): InstallResult {
     // Panel row/package removal always runs: the package dependency is not part
     // of the patch original, and row removal is a no-op once restored.
     uninstallPanel(home, options.profile, dryRun, actions, problems, outcome.restored);
+    if (options.pstack === true) uninstallPstack(home, dryRun, actions, problems);
     // Keep backups when an edit failed: they are the only reliable restore point.
     if (problems.length === 0 || dryRun) cleanupPatchBackups(home, options.profile, dryRun, actions, problems);
     if (!dryRun) {
@@ -1451,6 +1697,7 @@ export function runInstall(options: InstallOptions): InstallResult {
     installLauncher(home, dryRun, actions, problems);
     installMcpRow(home, options.profile, dryRun, actions, problems, options.node === true);
     if (options.panel === true) installPanel(home, options.profile, dryRun, actions, problems);
+    if (options.pstack === true) installPstack(home, dryRun, actions, problems);
     if (!dryRun) rememberInstall(home, options.profile, patchPath, before, actions, problems);
   }
 
@@ -1943,6 +2190,11 @@ export const installDshCommand = defineCommand({
       default: false,
       description: "Also install the opt-in LIVE MyGRACE status card (reads `mygrace status` via /api/mygrace.status; needs a working package manager)",
     },
+    pstack: {
+      type: "boolean",
+      default: false,
+      description: "Also install the opt-in pinned pstack companion pack to $DSH_HOME/pstack-pack and its single DSH bridge skill to $DSH_HOME/skills/pstack (no core skill count change)",
+    },
     node: {
       type: "boolean",
       default: false,
@@ -1974,6 +2226,7 @@ export const installDshCommand = defineCommand({
       dryRun,
       uninstall,
       panel: args.panel === true,
+      pstack: args.pstack === true,
       node: args.node === true,
     });
 

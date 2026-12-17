@@ -26,10 +26,11 @@
  * `dsh-client-ui-renderer/src/client/scoped-slots.tsx` (standard kit spread
  * into every root entry) and
  * `dsh-cordis-client-runner/src/client/slot-catalog.ts` (the slot lists
- * `useSessions` among its standard props). The active main-view session is the
- * row in `SessionListState.byId` whose `retainedBy.mainView > 0`; its directory
- * is `projectionsBySession[id].values.workingDirectory` (a worktree move
- * records `workspace-root/change`), else
+ * `useSessions` among its standard props). Retained main-view rows are the rows
+ * in `SessionListState.byId` whose `retainedBy.mainView > 0`; the first row
+ * with a directory wins. A row's directory is
+ * `projectionsBySession[id].values.workingDirectory` (a worktree move records
+ * `workspace-root/change`), else
  * `byId[id].projectionValues.workingDirectory`, else `Summary.cwd` — the same
  * precedence as DSH's `selectSessionDirectory`.
  *
@@ -68,6 +69,8 @@
 //   v4.22.0 (UC-012): follows the active DSH workspace/worktree via the root
 //   `useSessions` standard prop, sends ?path=<encoded cwd>, aborts stale
 //   requests and refetches on workspace switch, shows the project label.
+//   Unreleased: selectActiveSessionCwd scans every retained main-view row in
+//   `byId` order, skipping rows that have no directory.
 // END_CHANGE_SUMMARY
 
 window.__ModuleLoader__.load({
@@ -160,9 +163,11 @@ window.__ModuleLoader__.load({
      * Active main-view Session directory from a SessionListState snapshot.
      *
      * DSH retains the displayed main-view session with `retainedBy.mainView`;
-     * like `ui-session`'s publishMain, the row with a positive count is the
-     * active session. Returns undefined when no active row/directory exists so
-     * the caller can fall back to the server's own project resolution.
+     * like `ui-session`'s publishMain, rows with a positive count are retained
+     * main-view sessions. Scans them in `byId` order and returns the first
+     * defined directory, skipping rows without one. Returns undefined when no
+     * retained row has a directory so the caller can fall back to the server's
+     * own project resolution.
      */
     function selectActiveSessionCwd(state) {
       if (!state || typeof state !== "object") return undefined;
@@ -175,7 +180,10 @@ window.__ModuleLoader__.load({
         if (!row || typeof row !== "object") continue;
         var retain = row.retainedBy;
         var mainView = retain && typeof retain.mainView === "number" ? retain.mainView : 0;
-        if (mainView > 0) return sessionDirectoryOf(state, id);
+        if (mainView > 0) {
+          var directory = sessionDirectoryOf(state, id);
+          if (directory !== undefined) return directory;
+        }
       }
       return undefined;
     }
