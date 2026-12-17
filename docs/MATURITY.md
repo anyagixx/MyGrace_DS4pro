@@ -4,7 +4,7 @@ MyGRACE is a young project. This page states plainly which surfaces are core,
 which are optional, and which are experimental, so users can decide what to
 depend on. It is the canonical tier list; `mygrace doctor` prints a summary row.
 
-Last reviewed: **v4.22.0** (2026-12-17).
+Last reviewed: **v4.23.0** (2026-12-17).
 
 ## Tiers
 
@@ -23,7 +23,7 @@ Last reviewed: **v4.22.0** (2026-12-17).
 - `mygrace setup install` (Bun/TS default) and `mygrace setup doctor`
 - `mygrace context packet|focus|cost`, `mygrace inspect ...`, `mygrace projects`
 - `mygrace diagram` JSON/Mermaid IR and `--check`
-- The MCP server's 21 read/verify tools, including the read-only trust check and
+- The MCP server's 23 tools, including the read-only trust check and
   the CLI-only unsafe-command override (see `SECURITY.md`)
 
 ## Optional (opt-in, supported)
@@ -43,6 +43,7 @@ Last reviewed: **v4.22.0** (2026-12-17).
 | **`setup init --from-code --verify-kit`** | Explicit flag | Draft playbook + scenario runner; no fake maps/scenarios; review and trust the runner before MyGRACE executes it. |
 | **`setup init --from-code`** | Explicit flag | Draft only; docs-only; never edits source/tests; requires review and `trust` before checks run. Python and JS/TS detection are conservative (npm/pnpm/yarn/bun, scripts.test or vitest/jest/mocha); modules without matched tests get planned placeholders. Go/Rust runners take packages, not files, so review commands manually. |
 | **LIVE status panel** | `setup install --panel` (+ private `mygrace-status-panel` package) | Requires a package manager; browser card is opt-in; failures render a "not connected" line rather than breaking the GUI. |
+| **pstack companion pack** | `setup install --pstack` (pinned MIT archive + single DSH bridge skill; ADR-20) | Opt-in, offline, no auto-update; 60 upstream skills stay out of the default DSH catalog; verification/formal generators follow `docs/harness/pstack-verification-bridge.md`; formal toolchains stay opt-in and are never auto-installed. |
 | **External integrations** (Octocode, Archify, Modern Web Guidance) | `integrations` in `mygrace.config.json`; advisory detection | Missing tools are non-fatal unless marked required; tested version ranges are reported honestly. |
 | **Lint providers** | `lintProviders` in config + trusted commands | Runs only when project commands are trusted; audited; warnings by default. |
 | **Guidance packs** | `guidancePacks` in config | Retrieved text is untrusted reference; never executed or persisted automatically. |

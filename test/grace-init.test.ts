@@ -251,6 +251,7 @@ describe("setup init", () => {
           "",
           "### cli",
           "- `checkout.submit#1` — smoke passes; scenario: `docs/verification/scenarios/checkout/submit-ok.mjs`",
+          "- `checkout.submit#2` — second criterion on the same sub-feature stays distinct; scenario: `docs/verification/scenarios/checkout/submit-ok2.mjs`",
           "",
           "## Not covered",
           "- none",
@@ -261,11 +262,15 @@ describe("setup init", () => {
         join(project, "docs", "verification", "scenarios", "checkout", "submit-ok.mjs"),
         'import { writeFileSync } from "node:fs";\nimport { join } from "node:path";\nwriteFileSync(join(process.env.MYGRACE_EVIDENCE_DIR, "note.txt"), "ok");\nconsole.log("checkout.submit#1 PASS");\n'
       );
+      writeFileSync(
+        join(project, "docs", "verification", "scenarios", "checkout", "submit-ok2.mjs"),
+        'console.log("checkout.submit#2 PASS");\n'
+      );
       const out = execFileSync("node", ["scripts/mygrace-verify/verify.mjs", "run", "--evidence-dir", ".mygrace/evidence/test-run"], { cwd: project, encoding: "utf-8" });
-      expect(out).toContain("1 passed, 0 failed");
+      expect(out).toContain("2 passed, 0 failed");
       expect(existsSync(join(project, ".mygrace", "evidence", "test-run", "checkout", "submit-ok", "note.txt"))).toBe(true);
       const summary = JSON.parse(readFileSync(join(project, ".mygrace", "evidence", "test-run", "summary.json"), "utf-8")) as { passed: number; scenarios: Array<{ id: string }> };
-      expect(summary.passed).toBe(1);
+      expect(summary.passed).toBe(2);
       expect(summary.scenarios[0]?.id).toBe("checkout/submit-ok.mjs");
 
       // Failing scenarios make the runner exit non-zero and record the failure.

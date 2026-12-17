@@ -46,8 +46,11 @@ Completed:
   `docs/harness/pstack-verification-bridge.md` (also shipped in the pack as
   `PSTACK_VERIFICATION_BRIDGE.md`) maps pstack verification generators into the
   MyGRACE verification kit and forbids `.cursor` outputs, automatic toolchain
-  installs and formal gates. The bridge/adapter and pack archive are updated;
-  an end-to-end pstack generator pilot and any formal run remain future.
+  installs and formal gates. The bridge/adapter and pack archive are updated.
+  The verification-generator pilot and an opt-in scratch TLA+ statechart pilot
+  ran on 2026-12-17 (`docs/pstack-verification-poc.md`); they exposed the
+  feature-map `#n` duplicate lint bug (fixed in v4.23.0) and a cumulative-stock
+  model counterexample in the demo-store (reported, not fixed).
 - First-class `M-PANEL` module and verification entry plus the Agent Teams
   multi-main-view tests; see `docs/pstack-phase3.md`.
 
@@ -58,12 +61,13 @@ Out of scope for this ADR/phase (future decisions):
 - A separate DSH provider package (`packages/dsh-skill-pstack`) — the PoC
   showed the copy-based bridge + external pack is sufficient; a provider can
   replace it later without changing the pack contract.
-- An end-to-end pstack generator pilot and an actual formal/statechart run
-  remain future; the bridge is delivered as an adapter guide, and formal tools
-  are explicitly opt-in and never installed automatically. The Agent Teams
-  multi-worker code scenario and trust-gated `mygrace verify` are complete
+- A persistent formal toolchain and generated formal skill kept in sync remain
+  future; the opt-in pilot used a scratch-only pinned TLA+ jar and reported its
+  counterexample without installing tools or changing demo-store. The Agent
+  Teams multi-worker code scenario and trust-gated `mygrace verify` are complete
   (`docs/pstack-agent-poc.md`); the panel module and Phase 3 bridge are recorded
-  in `docs/pstack-phase3.md`.
+  in `docs/pstack-phase3.md`; the Phase 4 pilots are in
+  `docs/pstack-verification-poc.md`.
 - Cursor Automations/Bugbot/cloud agents, Cursor model routing
   (`~/.cursor/rules/pstack-models.mdc`), `cursor-team-kit` dependencies,
   `watch-pr`/shipping automation, formal TLA+/Lean runs and multi-model panels.

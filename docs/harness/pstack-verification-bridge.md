@@ -4,8 +4,10 @@ This bridge adapts pstack's verification and formal-verification generators to
 MyGRACE. It is part of the optional pstack companion pack; it does **not** add
 core skills, change the 17-skill count, or create a second verification system.
 **Status:** delivered as an adapter/bridge guide (also shipped in the pack as
-`PSTACK_VERIFICATION_BRIDGE.md`); an end-to-end pstack verification-generator
-pilot and an actual formal/statechart run have not yet been executed.
+`PSTACK_VERIFICATION_BRIDGE.md`); an end-to-end verification-generator pilot
+and an opt-in TLA+/statechart formal pilot were executed in scratch on
+2026-12-17 — see [pstack-verification-poc.md](../pstack-verification-poc.md).
+Formal tools remain opt-in and are never part of the default gates.
 Read it before running `/create-verification-skill`,
 `/maintain-verification-skill`, `/create-formal-verification-skill`,
 `/maintain-formal-verification-skill` or `/statechart` inside a MyGRACE project.

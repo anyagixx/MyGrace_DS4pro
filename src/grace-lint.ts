@@ -1540,7 +1540,11 @@ export function lintFeatureMaps(root: string): LintIssue[] {
       if (!line.startsWith("- `")) continue;
       const criterion = line.match(FEATURE_CRITERION_RE);
       if (criterion === null) continue;
-      const [whole, id, , description] = criterion;
+      // Criterion IDs are the full `map.sub#n` tokens shown in the docs (the
+      // template uses `checkout.submit#1` + `#2`); keep the numeric suffix so
+      // distinct criteria on one sub-feature are not reported as duplicates.
+      const [whole, baseId, index, description] = criterion;
+      const id = `${baseId}#${index}`;
       if (mapName !== "" && !id!.startsWith(`${mapName}.`)) {
         issues.push(finding("error", "FEATURE_MAP_CRITERION_INVALID", `${rel}: criterion ${id} must start with "${mapName}."`, { file: rel }));
       }

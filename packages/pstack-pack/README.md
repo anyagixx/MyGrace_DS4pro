@@ -11,8 +11,8 @@ MyGRACE core skill set (17 `mygrace-*` skills).
 | Upstream commit | `52d0bb07a1618e8b5e097efa206f5f5352ae5898` (2026-12-16) |
 | License | MIT, Copyright (c) 2026 Lauren Tan |
 | Archive | `assets/pstack-0.15.51.tgz` |
-| Archive SHA-256 | `43ec7802b44975693aeeb77b3a7174b2712b88448d0ec35b33bfc99f0c9d657f` |
-| Archive size | 3,290,027 bytes (approx. 3.2 MB) |
+| Archive SHA-256 | `9d7c0005b9fc01a2934e2ad7e75a1436c8d044ace542b325a62c35ac83d14023` |
+| Archive size | 3,290,104 bytes (approx. 3.2 MB) |
 | Payload | full pinned `pstack/` tree (60 skills, playbooks, references, scripts, agents, automations, docs), plus `DSH_ADAPTER.md`, `PSTACK_VERIFICATION_BRIDGE.md` and `PSTACK_PIN.json` at its root |
 
 The archive is extracted by `mygrace setup install --pstack` into

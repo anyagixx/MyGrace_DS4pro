@@ -7,8 +7,8 @@
   "license": "MIT",
   "copyright": "Copyright (c) 2026 Lauren Tan",
   "archive": "assets/pstack-0.15.51.tgz",
-  "archiveSha256": "43ec7802b44975693aeeb77b3a7174b2712b88448d0ec35b33bfc99f0c9d657f",
-  "archiveBytes": 3290027,
+  "archiveSha256": "9d7c0005b9fc01a2934e2ad7e75a1436c8d044ace542b325a62c35ac83d14023",
+  "archiveBytes": 3290104,
   "skillsCount": 60,
   "note": "Pinned optional companion pack; extracted by `mygrace setup install --pstack`; no auto-update.",
   "verificationBridge": "PSTACK_VERIFICATION_BRIDGE.md"

@@ -3,7 +3,7 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "MyGRACE — MyGRACE",
-    "subtitle": "36 modules · 156 dependencies · 36 verifications",
+    "subtitle": "37 modules · 156 dependencies · 37 verifications",
     "output": "architecture.html",
     "quality_profile": "standard"
   },
@@ -399,6 +399,21 @@
       ]
     },
     {
+      "id": "M-PANEL",
+      "type": "external",
+      "label": "LIVE status panel",
+      "sublabel": "INTEGRATION · done",
+      "tag": "V-M-PANEL",
+      "pos": [
+        160,
+        332
+      ],
+      "size": [
+        280,
+        72
+      ]
+    },
+    {
       "id": "M-PATHS",
       "type": "backend",
       "label": "Ids and path safety",
@@ -595,6 +610,7 @@
         "M-LINT-PROVIDERS",
         "M-MCP",
         "M-MCP-COMMANDS",
+        "M-PANEL",
         "M-RADAR",
         "M-RADAR-INSTALL"
       ]
@@ -805,16 +821,16 @@
       "dot": "cyan",
       "title": "Graph",
       "items": [
-        "36 modules · 156 declared dependencies",
-        "35 primary edges drawn · 5 phases · 36 verifications"
+        "37 modules · 156 declared dependencies",
+        "35 primary edges drawn · 5 phases · 37 verifications"
       ]
     },
     {
       "dot": "emerald",
       "title": "Verification",
       "items": [
-        "36/36 modules reference a verification file",
-        "49 declared test files"
+        "37/37 modules reference a verification file",
+        "50 declared test files"
       ]
     },
     {

@@ -13,7 +13,7 @@ It is a CLI (`mygrace`, 20 commands) plus an agent methodology (17 skills) and
 an MCP server (23 tools). It does not generate code, call a model, or send telemetry — it
 enforces traceability and context discipline for the agent you already use.
 
-Current version: `4.22.0` (workspace/worktree-aware LIVE status panel; explicit CLI-only TrendRadar live/crawl actions `collect`/`live-search`/`read-article`; optional live Agent-Reach adapter `mygrace reach` / `mygrace_reach` with a read-only allowlist, `/mygrace-reach` skill, and management/login excluded — see [Optional TrendRadar integration](#optional-trendradar-integration-external-gpl-30) and [Optional Agent-Reach integration](#optional-agent-reach-integration-external-mit-live-reads))
+Current version: `4.23.0` (opt-in pinned pstack companion pack + DSH bridge + verification bridge; first-class `M-PANEL` LIVE status panel module and multi-main-view fix; plus the v4.22.0 workspace-aware panel, explicit CLI-only TrendRadar live/crawl actions and optional live Agent-Reach adapter — see [ADR-20](docs/adr/ADR-20-pstack-optional-companion-pack.md), [Optional TrendRadar integration](#optional-trendradar-integration-external-gpl-30) and [Optional Agent-Reach integration](#optional-agent-reach-integration-external-mit-live-reads))
 
 > Distribution is **GitHub Releases + source**: there is no npm publication
 > (decision 2026-11-25). `@osovv` is a third-party scope (the project's starting

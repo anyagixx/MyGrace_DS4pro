@@ -46,7 +46,7 @@ verification bridge document.
   referenced from `skills/pstack/SKILL.md`, the DSH adapter and the pack bridge
   documentation. The pack archive was rebuilt and installed; current SHA-256:
   `43ec7802b44975693aeeb77b3a7174b2712b88448d0ec35b33bfc99f0c9d657f`
-  (3,290,027 bytes). A repository-wide `*.tgz` ignore accidentally excluded the
+  (3,290,104 bytes; hash refreshed in v4.23.0 with the executed-status bridge document). A repository-wide `*.tgz` ignore accidentally excluded the
   Phase 2 archive from git; Phase 3 adds
   `!packages/pstack-pack/assets/*.tgz` and tracks the current archive so fresh
   checkouts/CI releases contain it.

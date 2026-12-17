@@ -3,7 +3,7 @@
   "diagram_type": "workflow",
   "meta": {
     "title": "MyGRACE — MyGRACE delivery plan",
-    "subtitle": "5 phases · 65 steps",
+    "subtitle": "5 phases · 67 steps",
     "output": "workflow.html"
   },
   "lanes": [
@@ -71,7 +71,7 @@
       "col": 5,
       "type": "backend",
       "label": "Hardening and product evidence",
-      "sublabel": "27 steps · wip",
+      "sublabel": "29 steps · wip",
       "width": 300
     }
   ],
@@ -110,7 +110,7 @@
       "dot": "cyan",
       "title": "Plan",
       "items": [
-        "5 phases · 65 steps"
+        "5 phases · 67 steps"
       ]
     },
     {

@@ -7,6 +7,12 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [4.23.0] — 2026-12-17
+
+Optional pstack companion pack (pinned installer, DSH bridge and verification bridge), first-class LIVE status panel module (`M-PANEL`) and multi-main-view fix.
+
 ### Added
 
 - **Optional pstack companion pack installer (ADR-20, Phase 2):** opt-in
@@ -17,16 +23,15 @@ release time (see `ROADMAP.md` §6, gate G10).
   home. Dry-run, idempotent reinstall, unmanaged-pack refusal and
   `--uninstall --pstack` removal are supported; core 17 skills, MCP tools and
   trust semantics are unchanged. The full upstream pack stays outside the
-  default skill catalog.
-
-### Added
-
+  default skill catalog. The archive is tracked under
+  `packages/pstack-pack/assets/` (`.gitignore` exception added).
 - **pstack verification bridge + formal/statechart opt-in mapping (ADR-20,
   Phase 3):** `docs/harness/pstack-verification-bridge.md` (shipped in the
   pinned pack as `PSTACK_VERIFICATION_BRIDGE.md`) maps pstack's verification
   generators into the MyGRACE PLAYBOOK/feature-map/scenario/`V-M-*` kit and
   keeps formal tools opt-in (no automatic toolchain install, no `.cursor`
-  outputs). The bridge/adapter and pack archive are updated.
+  outputs). Verification-generator and opt-in TLA+/statechart pilots ran in
+  scratch (`docs/pstack-verification-poc.md`).
 - **`M-PANEL` / `V-M-PANEL` (Phase 3):** the LIVE status panel is now a
   first-class MyGRACE module with its own contract, verification entry and
   multi-main-view tests; UC-012 links `M-PANEL` and repository counts are now
@@ -43,6 +48,11 @@ release time (see `ROADMAP.md` §6, gate G10).
   Four focused tests added; verified through trust-gated
   `mygrace verify --module M-INSTALL` in the Phase 2 Agent Teams pilot
   (`docs/pstack-agent-poc.md`).
+- **Feature-map criterion IDs with `#n`:** `lintFeatureMaps` now keeps the
+  full `map.sub#n` id when checking uniqueness instead of dropping the numeric
+  suffix, so the documented template pattern (`checkout.submit#1` and `#2`) is
+  valid and only exact duplicate ids are rejected. Regression updated in
+  `test/grace-init.test.ts`; found by the verification-generator pilot.
 
 ## [4.22.0] — 2026-12-17
 
