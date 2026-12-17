@@ -109,6 +109,15 @@ Out of scope for this ADR/phase (future decisions):
    docs/scenarios; a human reviews and re-records `mygrace trust` before
    trust-gated verification. The installer never records trust itself.
 
+## Activation policy
+
+pstack is off by default. It is enabled per session by an explicit user
+request, by a session-start prompt that authorizes the MyGRACE + pstack workflow,
+or by `pstack: enabled` in the project's `AGENTS.md`. Installation alone does
+not activate it, and a previous session's authorization does not carry over.
+The owner chose manual startup prompts over automatic AGENTS/guard injection;
+the copy-paste prompt lives in `docs/harness/pstack-startup-prompt.md`.
+
 ## Install model (Phase 2)
 
 - Explicit opt-in only: `mygrace setup install --pstack`; no network, no

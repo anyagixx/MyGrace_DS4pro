@@ -7,7 +7,15 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- **Manual pstack activation contract:** the optional `pstack` bridge now
+  activates only on an explicit user request, a user's session-start
+  authorization prompt, or `pstack: enabled` in the project's `AGENTS.md`;
+  installation alone does not enable it and sessions do not inherit it. Added
+  `docs/harness/pstack-startup-prompt.md` with a copy-paste MyGRACE + pstack
+  startup prompt for manual use (no automatic AGENTS/guard injection). The
+  bridge reporting/run-scope text is productized beyond the PoC wording.
 
 ## [4.23.1] — 2026-12-17
 

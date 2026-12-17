@@ -473,6 +473,11 @@ auto-update is involved. See [ADR-20](docs/adr/ADR-20-pstack-optional-companion-
 the [DSH adapter](docs/harness/pstack-dsh.md), and the
 [verification bridge](docs/harness/pstack-verification-bridge.md) (maps pstack
 verification/formal generators into the MyGRACE kit; formal tools stay opt-in).
+The pstack bridge is off by default: activate it per session with an explicit
+request or a manual [startup prompt](docs/harness/pstack-startup-prompt.md), or
+mark a project with `pstack: enabled` in `AGENTS.md`. There is no automatic
+AGENTS/guard prompt injection.
+
 
 ### `mygrace setup hooks` — managed git guardrails
 
