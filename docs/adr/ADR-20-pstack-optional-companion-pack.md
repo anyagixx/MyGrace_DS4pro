@@ -50,7 +50,8 @@ Completed:
   The verification-generator pilot and an opt-in scratch TLA+ statechart pilot
   ran on 2026-12-17 (`docs/pstack-verification-poc.md`); they exposed the
   feature-map `#n` duplicate lint bug (fixed in v4.23.0) and a cumulative-stock
-  model counterexample in the demo-store (reported, not fixed).
+  model counterexample in the demo-store (fixed in v4.23.1, with the frozen
+  catalog and whitespace-parsing gaps found by the verification pilot).
 - First-class `M-PANEL` module and verification entry plus the Agent Teams
   multi-main-view tests; see `docs/pstack-phase3.md`.
 

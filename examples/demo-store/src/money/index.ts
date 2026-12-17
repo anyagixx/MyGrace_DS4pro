@@ -30,7 +30,7 @@ export class MoneyError extends Error {
 // END_CONTRACT: parseAmount
 export function parseAmount(value: string): number {
   // START_BLOCK_VALIDATE_AMOUNT
-  const text = value.trim().replace(/\s+/g, "").replace(",", ".");
+  const text = value.trim().replace(",", ".");
   if (text === "") throw new MoneyError("amount must not be empty");
   if (!/^-?\d+(?:\.\d{1,2})?$/.test(text)) throw new MoneyError(`invalid amount: ${value}`);
   if (text.startsWith("-")) throw new MoneyError("amount must not be negative");

@@ -9,6 +9,28 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.23.1] — 2026-12-17
+
+Demo-store correctness patch from the Phase 4 verification/formal pilots: cumulative-stock,
+frozen-catalog and internal-whitespace parsing fixes.
+
+### Fixed
+
+- **Demo-store cumulative stock:** `addItem` now validates `existing.quantity + quantity`
+  against `product.stock`, so repeated adds cannot exceed stock (e.g. stock 3 can no
+  longer reach quantity 4 via two adds of 2). The generated example, tests and
+  `M-CART` docs are updated.
+- **Demo-store catalog immutability:** `createCatalog` returns frozen isolated product
+  copies inside a frozen catalog; mutating the input array/objects or the returned
+  catalog cannot change validated products. `Product` fields are readonly.
+- **Demo-store amount parsing:** `parseAmount` trims only leading/trailing whitespace
+  and rejects internal whitespace (`parseAmount("1 2")` now throws `MoneyError`
+  instead of returning 1200). Generated tests/docs and module notes updated.
+- Generated example regenerated (`scripts/gen-example.ts` → 22 files, 3 modules);
+  `bun run test:demo` → 18 tests, 0 failures; `lint:demo` clean;
+  `check:generated` in sync. Phase 4 findings are recorded (now as fixed) in
+  `docs/pstack-verification-poc.md` and ADR-20.
+
 ## [4.23.0] — 2026-12-17
 
 Optional pstack companion pack (pinned installer, DSH bridge and verification bridge), first-class LIVE status panel module (`M-PANEL`) and multi-main-view fix.

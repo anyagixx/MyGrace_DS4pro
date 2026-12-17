@@ -9,10 +9,11 @@
 
   <scenarios>
     <scenario-1 kind="success">createCatalog returns a catalog for valid products.</scenario-1>
-    <scenario-2 kind="success">duplicate product ids throw CatalogError.</scenario-2>
-    <scenario-3 kind="failure">non-positive price throws CatalogError.</scenario-3>
-    <scenario-4 kind="failure">findProduct('missing') throws CatalogError.</scenario-4>
-    <scenario-5 kind="success">describeProduct formats the price through the money module.</scenario-5>
+    <scenario-2 kind="success">The returned catalog and products are frozen copies isolated from caller mutations.</scenario-2>
+    <scenario-3 kind="success">duplicate product ids throw CatalogError.</scenario-3>
+    <scenario-4 kind="failure">non-positive price throws CatalogError.</scenario-4>
+    <scenario-5 kind="failure">findProduct('missing') throws CatalogError.</scenario-5>
+    <scenario-6 kind="success">describeProduct formats the price through the money module.</scenario-6>
   </scenarios>
 
   <required-log-markers>

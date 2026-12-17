@@ -9,10 +9,11 @@
 
   <scenarios>
     <scenario-1 kind="success">addItem accumulates quantity for an existing product.</scenario-1>
-    <scenario-2 kind="failure">quantity 0 throws CartError.</scenario-2>
-    <scenario-3 kind="failure">an unknown product id throws CatalogError.</scenario-3>
-    <scenario-4 kind="failure">quantity above stock throws CartError.</scenario-4>
-    <scenario-5 kind="success">subtotalCents/renderSubtotal return exact integer-cent totals.</scenario-5>
+    <scenario-2 kind="success">Adding more than the remaining stock rejects without changing the cart.</scenario-2>
+    <scenario-3 kind="failure">quantity 0 throws CartError.</scenario-3>
+    <scenario-4 kind="failure">an unknown product id throws CatalogError.</scenario-4>
+    <scenario-5 kind="failure">quantity above stock throws CartError.</scenario-5>
+    <scenario-6 kind="success">subtotalCents/renderSubtotal return exact integer-cent totals.</scenario-6>
   </scenarios>
 
   <required-log-markers>

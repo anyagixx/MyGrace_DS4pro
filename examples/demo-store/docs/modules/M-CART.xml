@@ -28,7 +28,7 @@
   </contract>
 
   <notes>
-    Cart mutations validate quantity and stock before storing an item.
+    Cart mutations validate quantity and remaining stock (existing quantity plus the request) before storing an item.
     Totals are computed in cents through the money module, never with floats.
   </notes>
 </M-CART>

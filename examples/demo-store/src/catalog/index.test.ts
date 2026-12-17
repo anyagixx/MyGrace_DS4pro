@@ -21,6 +21,19 @@ describe("M-CATALOG createCatalog", () => {
     expect(() => createCatalog([{ id: "x", name: "Free", priceCents: 0, stock: 1 }])).toThrow(CatalogError);
     expect(() => createCatalog([{ id: "y", name: "Broken", priceCents: 100, stock: -1 }])).toThrow(CatalogError);
   });
+
+  test("returns frozen copies isolated from caller mutations", () => {
+    const input = [{ id: "sku-1", name: "Keyboard", priceCents: 4900, stock: 3 }];
+    const catalog = createCatalog(input);
+    input[0]!.priceCents = 1;
+    expect(findProduct(catalog, "sku-1").priceCents).toBe(4900);
+    expect(Object.isFrozen(catalog)).toBe(true);
+    expect(Object.isFrozen(catalog.products)).toBe(true);
+    expect(Object.isFrozen(catalog.products[0])).toBe(true);
+    expect(() => {
+      (catalog.products[0] as { priceCents: number }).priceCents = 1;
+    }).toThrow(TypeError);
+  });
 });
 
 describe("M-CATALOG findProduct / describeProduct", () => {

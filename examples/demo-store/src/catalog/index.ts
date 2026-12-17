@@ -18,10 +18,10 @@
 import { formatAmount } from "../money/index";
 
 export interface Product {
-  id: string;
-  name: string;
-  priceCents: number;
-  stock: number;
+  readonly id: string;
+  readonly name: string;
+  readonly priceCents: number;
+  readonly stock: number;
 }
 
 export interface Catalog {
@@ -56,7 +56,10 @@ export function createCatalog(products: readonly Product[]): Catalog {
     seen.add(product.id);
   }
   // END_BLOCK_VALIDATE_PRODUCTS
-  return { products: [...products] };
+  // Freeze isolated copies: mutating the caller's array/objects or the
+  // returned catalog must not change a validated catalog.
+  const frozenProducts = products.map((product) => Object.freeze({ ...product }));
+  return Object.freeze({ products: Object.freeze(frozenProducts) });
 }
 
 // START_CONTRACT: findProduct

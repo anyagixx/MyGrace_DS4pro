@@ -28,6 +28,7 @@
 
   <notes>
     Catalog validation rejects duplicate ids, non-positive prices and negative stock.
+    The returned catalog and its products are frozen copies isolated from caller mutations.
     Unknown product lookups throw instead of returning undefined so callers cannot ignore them.
   </notes>
 </M-CATALOG>

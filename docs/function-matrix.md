@@ -1,6 +1,6 @@
 # MyGRACE — матрица функций: что делает, как вызывать, кому
 
-**Версия:** v4.23.0 · **Актуальный справочник:** [README — Complete tool and feature catalog](../README.md#complete-tool-and-feature-catalog)
+**Версия:** v4.23.1 · **Актуальный справочник:** [README — Complete tool and feature catalog](../README.md#complete-tool-and-feature-catalog)
 
 Это практическая карта всех поверхностей MyGRACE: CLI (20 команд), MCP (23 инструмента),
 17 навыков (skills), git/DSH/CI guardrails, опциональные интеграции и служебные
@@ -262,7 +262,7 @@
 | Команда | Что делает | Кому |
 |---|---|---|
 | `bun run typecheck` | `tsc --noEmit` (strict). | CI / H / A |
-| `bun test` | Полный тестовый набор (913 тестов / 46 файлов на v4.23.0). | CI / H / A |
+| `bun test` | Полный тестовый набор (913 тестов / 46 файлов на v4.23.1). | CI / H / A |
 | `bun run test:scoped` | Тесты `test/` (без demo). | H / A |
 | `bun run test:demo` | Интеграционные тесты `examples/demo-store`. | H / CI |
 | `bun run coverage:check` | Coverage gate (90% functions / 85% lines). | CI |
@@ -295,4 +295,4 @@
 - **Freeze — дисциплина дрейфа, а не неизменяемый ledger:** `--force` перезаписывает после ревью.
 - **Провенанс evidence — метаданные**, не криптографическое доказательство независимого ревью.
 - **TrendRadar — внешний GPL-3.0 процесс:** не входит в MIT-артефакты MyGRACE; 21 read-only инструмент разрешён, 10 сетевых/мутирующих/секретных исключены; промпт-инъекции из внешних новостей рассматриваются как untrusted data.
-- **Счётчики v4.23.0:** 20 CLI-команд, 23 MCP-инструмента, 17 skills, 37 модулей, 5 фаз (4 done, 1 wip), 37 верификаций, 913 тестов / 46 файлов. Опционально: pstack companion pack (`setup install --pstack`, ADR-20) + verification bridge; LIVE status panel теперь первый класс (`M-PANEL`/`V-M-PANEL`, multi-main-view фикс); из v4.22.0 — workspace-aware панель, CLI-only TrendRadar live/crawl и Agent-Reach адаптер; нормальные запросы TrendRadar/MCP остаются локальными read-only.
+- **Счётчики v4.23.1:** 20 CLI-команд, 23 MCP-инструмента, 17 skills, 37 модулей, 5 фаз (4 done, 1 wip), 37 верификаций, 913 тестов / 46 файлов. Опционально: pstack companion pack (`setup install --pstack`, ADR-20) + verification bridge; Демо-store исправления (накопление stock, frozen catalog, внутренние пробелы в суммах) из v4.23.1; LIVE status panel теперь первый класс (`M-PANEL`/`V-M-PANEL`, multi-main-view фикс); из v4.22.0 — workspace-aware панель, CLI-only TrendRadar live/crawl и Agent-Reach адаптер; нормальные запросы TrendRadar/MCP остаются локальными read-only.

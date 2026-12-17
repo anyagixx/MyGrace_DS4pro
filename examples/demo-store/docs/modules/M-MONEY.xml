@@ -28,5 +28,6 @@
   <notes>
     All demo arithmetic is performed on integer cents so subtotals are exact.
     Floats are never used for storage; formatting is the only place decimals appear.
+    Leading/trailing whitespace is ignored; internal whitespace is invalid.
   </notes>
 </M-MONEY>

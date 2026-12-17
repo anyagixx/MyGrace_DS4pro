@@ -55,8 +55,9 @@ export function addItem(cart: Cart, catalog: Catalog, productId: string, quantit
 
   // START_BLOCK_RESOLVE_AND_STORE
   const product = findProduct(catalog, productId);
-  if (quantity > product.stock) throw new CartError(`not enough stock for ${productId}`);
   const existing = cart.items.find((item) => item.productId === productId);
+  const currentQuantity = existing?.quantity ?? 0;
+  if (currentQuantity + quantity > product.stock) throw new CartError(`not enough stock for ${productId}`);
   if (existing !== undefined) existing.quantity += quantity;
   else cart.items.push({ productId, quantity, unitPriceCents: product.priceCents });
   return cart;

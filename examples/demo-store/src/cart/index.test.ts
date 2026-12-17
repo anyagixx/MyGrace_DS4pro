@@ -26,6 +26,13 @@ describe("M-CART addItem", () => {
     expect(() => addItem(cart, catalog, "missing", 1)).toThrow(CatalogError);
     expect(() => addItem(cart, catalog, "sku-2", 2)).toThrow("not enough stock for sku-2");
   });
+
+  test("rejects a cumulative quantity above the remaining stock", () => {
+    const cart = createCart();
+    addItem(cart, catalog, "sku-1", 2);
+    expect(() => addItem(cart, catalog, "sku-1", 2)).toThrow("not enough stock for sku-1");
+    expect(cart.items).toEqual([{ productId: "sku-1", quantity: 2, unitPriceCents: 4900 }]);
+  });
 });
 
 describe("M-CART totals", () => {

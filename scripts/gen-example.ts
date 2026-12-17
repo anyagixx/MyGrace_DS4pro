@@ -60,6 +60,7 @@ const MODULES: readonly ModuleSpec[] = [
     notes: [
       "All demo arithmetic is performed on integer cents so subtotals are exact.",
       "Floats are never used for storage; formatting is the only place decimals appear.",
+      "Leading/trailing whitespace is ignored; internal whitespace is invalid.",
     ],
   },
   {
@@ -74,6 +75,7 @@ const MODULES: readonly ModuleSpec[] = [
     errors: ["CATALOG_INVALID"],
     notes: [
       "Catalog validation rejects duplicate ids, non-positive prices and negative stock.",
+      "The returned catalog and its products are frozen copies isolated from caller mutations.",
       "Unknown product lookups throw instead of returning undefined so callers cannot ignore them.",
     ],
   },
@@ -88,7 +90,7 @@ const MODULES: readonly ModuleSpec[] = [
     exports: ["createCart", "addItem", "subtotalCents", "renderSubtotal"],
     errors: ["CART_INVALID"],
     notes: [
-      "Cart mutations validate quantity and stock before storing an item.",
+      "Cart mutations validate quantity and remaining stock (existing quantity plus the request) before storing an item.",
       "Totals are computed in cents through the money module, never with floats.",
     ],
   },
@@ -245,12 +247,14 @@ function verificationDoc(module: ModuleSpec, priority: string): string {
     "M-MONEY": [
       'parseAmount("12.34") returns 1234 cents.',
       'parseAmount("abc") throws MoneyError.',
+      'parseAmount("1 2") throws MoneyError (internal whitespace is invalid).',
       'parseAmount("12.345") throws MoneyError.',
       'parseAmount("-1") throws MoneyError.',
       'formatAmount(1234) returns "12.34".',
     ],
     "M-CATALOG": [
       "createCatalog returns a catalog for valid products.",
+      "The returned catalog and products are frozen copies isolated from caller mutations.",
       "duplicate product ids throw CatalogError.",
       "non-positive price throws CatalogError.",
       "findProduct('missing') throws CatalogError.",
@@ -258,6 +262,7 @@ function verificationDoc(module: ModuleSpec, priority: string): string {
     ],
     "M-CART": [
       "addItem accumulates quantity for an existing product.",
+      "Adding more than the remaining stock rejects without changing the cart.",
       "quantity 0 throws CartError.",
       "an unknown product id throws CatalogError.",
       "quantity above stock throws CartError.",
@@ -398,7 +403,7 @@ export class MoneyError extends Error {
 // END_CONTRACT: parseAmount
 export function parseAmount(value: string): number {
   // START_BLOCK_VALIDATE_AMOUNT
-  const text = value.trim().replace(/\\s+/g, "").replace(",", ".");
+  const text = value.trim().replace(",", ".");
   if (text === "") throw new MoneyError("amount must not be empty");
   if (!/^-?\\d+(?:\\.\\d{1,2})?$/.test(text)) throw new MoneyError(\`invalid amount: \${value}\`);
   if (text.startsWith("-")) throw new MoneyError("amount must not be negative");
@@ -444,6 +449,7 @@ describe("M-MONEY parseAmount", () => {
 
   test("rejects non-numeric and over-precise amounts", () => {
     expect(() => parseAmount("abc")).toThrow(MoneyError);
+    expect(() => parseAmount("1 2")).toThrow(MoneyError);
     expect(() => parseAmount("12.345")).toThrow(MoneyError);
   });
 
@@ -486,10 +492,10 @@ describe("M-MONEY formatAmount", () => {
 import { formatAmount } from "../money/index";
 
 export interface Product {
-  id: string;
-  name: string;
-  priceCents: number;
-  stock: number;
+  readonly id: string;
+  readonly name: string;
+  readonly priceCents: number;
+  readonly stock: number;
 }
 
 export interface Catalog {
@@ -524,7 +530,10 @@ export function createCatalog(products: readonly Product[]): Catalog {
     seen.add(product.id);
   }
   // END_BLOCK_VALIDATE_PRODUCTS
-  return { products: [...products] };
+  // Freeze isolated copies: mutating the caller's array/objects or the
+  // returned catalog must not change a validated catalog.
+  const frozenProducts = products.map((product) => Object.freeze({ ...product }));
+  return Object.freeze({ products: Object.freeze(frozenProducts) });
 }
 
 // START_CONTRACT: findProduct
@@ -568,6 +577,19 @@ describe("M-CATALOG createCatalog", () => {
   test("rejects non-positive prices and negative stock", () => {
     expect(() => createCatalog([{ id: "x", name: "Free", priceCents: 0, stock: 1 }])).toThrow(CatalogError);
     expect(() => createCatalog([{ id: "y", name: "Broken", priceCents: 100, stock: -1 }])).toThrow(CatalogError);
+  });
+
+  test("returns frozen copies isolated from caller mutations", () => {
+    const input = [{ id: "sku-1", name: "Keyboard", priceCents: 4900, stock: 3 }];
+    const catalog = createCatalog(input);
+    input[0]!.priceCents = 1;
+    expect(findProduct(catalog, "sku-1").priceCents).toBe(4900);
+    expect(Object.isFrozen(catalog)).toBe(true);
+    expect(Object.isFrozen(catalog.products)).toBe(true);
+    expect(Object.isFrozen(catalog.products[0])).toBe(true);
+    expect(() => {
+      (catalog.products[0] as { priceCents: number }).priceCents = 1;
+    }).toThrow(TypeError);
   });
 });
 
@@ -641,8 +663,9 @@ export function addItem(cart: Cart, catalog: Catalog, productId: string, quantit
 
   // START_BLOCK_RESOLVE_AND_STORE
   const product = findProduct(catalog, productId);
-  if (quantity > product.stock) throw new CartError(\`not enough stock for \${productId}\`);
   const existing = cart.items.find((item) => item.productId === productId);
+  const currentQuantity = existing?.quantity ?? 0;
+  if (currentQuantity + quantity > product.stock) throw new CartError(\`not enough stock for \${productId}\`);
   if (existing !== undefined) existing.quantity += quantity;
   else cart.items.push({ productId, quantity, unitPriceCents: product.priceCents });
   return cart;
@@ -685,6 +708,13 @@ describe("M-CART addItem", () => {
     const cart = createCart();
     expect(() => addItem(cart, catalog, "missing", 1)).toThrow(CatalogError);
     expect(() => addItem(cart, catalog, "sku-2", 2)).toThrow("not enough stock for sku-2");
+  });
+
+  test("rejects a cumulative quantity above the remaining stock", () => {
+    const cart = createCart();
+    addItem(cart, catalog, "sku-1", 2);
+    expect(() => addItem(cart, catalog, "sku-1", 2)).toThrow("not enough stock for sku-1");
+    expect(cart.items).toEqual([{ productId: "sku-1", quantity: 2, unitPriceCents: 4900 }]);
   });
 });
 

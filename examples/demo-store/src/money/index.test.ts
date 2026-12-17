@@ -16,6 +16,7 @@ describe("M-MONEY parseAmount", () => {
 
   test("rejects non-numeric and over-precise amounts", () => {
     expect(() => parseAmount("abc")).toThrow(MoneyError);
+    expect(() => parseAmount("1 2")).toThrow(MoneyError);
     expect(() => parseAmount("12.345")).toThrow(MoneyError);
   });
 

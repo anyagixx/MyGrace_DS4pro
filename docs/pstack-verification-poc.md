@@ -13,11 +13,13 @@ was recorded, and no persistent toolchains were installed.
 - **Verification generator (`create-verification-skill` → MyGRACE kit):** PASS
   with a faithful library-API adaptation; 3 feature maps, 12 scenario scripts,
   a generated runner and evidence all worked. It exposed one real MyGRACE lint
-  bug (fixed for v4.23.0).
+  bug (fixed in v4.23.0) and three demo-store gaps (fixed in v4.23.1).
 - **Formal opt-in (`create-formal-verification-skill` / TLA+ + `statechart`):**
   executed with an explicitly opted-in scratch-only pinned `tla2tools.jar`
   (checksum verified, not installed system-wide/committed). TLC found a real
-  counterexample: two valid `addItem` calls can exceed stock.
+  counterexample: two valid `addItem` calls could exceed stock. The demo-store
+  code was fixed in v4.23.1; the scratch model and its historical counterexample
+  output remain unchanged as pilot evidence.
 
 ## 1. Verification-generator pilot
 
@@ -78,14 +80,17 @@ MyGRACE `templates/verify-kit/*`, and `mygrace lint` map validation rules.
    regression updated in `test/grace-init.test.ts` (the verify-kit test now uses
    two `#n` criteria on the same sub-feature). `bun test test/grace-init.test.ts`
    → 22 pass, lint 0/0.
-2. **Demo-store product gaps (reported, not fixed):**
-   - cumulative stock: `sku-1` stock 3 can reach quantity 4 through two
-     `addItem(cart, catalog, "sku-1", 2)` calls (validation checks the requested
+2. **Demo-store product gaps (all fixed in v4.23.1, generator + tests + docs):**
+   - cumulative stock: `sku-1` stock 3 could reach quantity 4 through two
+     `addItem(cart, catalog, "sku-1", 2)` calls (validation checked the requested
      quantity, not accumulated + requested); confirmed both by TLC below and
-     directly with `bun --eval`;
-   - catalog is documented as immutable/frozen but `createCatalog` returns a
-     mutable array/object;
-   - `parseAmount("1 2")` returns `1200` because internal whitespace is stripped.
+     directly with `bun --eval`; `addItem` now checks existing + requested stock;
+   - catalog was documented as immutable/frozen but `createCatalog` returned a
+     mutable array/object; it now returns frozen product copies in a frozen
+     catalog, isolated from caller input;
+   - `parseAmount("1 2")` returned `1200` because internal whitespace was
+     stripped; it now trims only leading/trailing whitespace and rejects
+     internal whitespace (`parseAmount("1 2")` throws `MoneyError`).
 3. **Workaround before the fix:** the pilot named criteria uniquely per
    sub-feature (`money.parse-valid#1`, etc.). With the lint fix, both naming
    styles are valid as long as full `sub#n` ids are unique.
@@ -120,9 +125,9 @@ Add: qty=4 inCart=TRUE
 
 This is the same cumulative-stock gap found by the verification pilot; actual
 code confirmed with `addItem(..., 2); addItem(..., 2)` → quantity 4 for stock 3.
-The finding is reported, not fixed; pstack formal rules say findings stay
-findings. No other formal toolchain is installed; default MyGRACE gates do not
-run formal checks.
+The finding was reported first and fixed in v4.23.1; the scratch model is kept
+as historical formal evidence. No other formal toolchain is installed; default
+MyGRACE gates do not run formal checks.
 
 ## Limits and follow-ups
 
@@ -133,8 +138,9 @@ run formal checks.
   generated project-local formal skill kept in sync; no Lean/TLC toolchain was
   installed persistently. A future opt-in formal record belongs under
   `docs/verification/formal/<area>/README.md` per the bridge.
-- Demo-store gaps (stock accumulation, catalog immutability, whitespace parsing)
-  are pre-existing and remain for a separate fix (would require updating
-  `scripts/gen-example.ts` and its tests).
-- The lint fix is included in v4.23.0; pilot scratch artifacts live only under
-  `/tmp/` and are not release artifacts.
+- The demo-store gaps were fixed in v4.23.1 by updating the generator
+  (`scripts/gen-example.ts`), generated tests/docs and module notes; the demo
+  suite now has 18 tests (was 16).
+- The lint fix is included in v4.23.0 and the three demo-store fixes in
+  v4.23.1; pilot scratch artifacts live only under `/tmp/` and are not release
+  artifacts.
