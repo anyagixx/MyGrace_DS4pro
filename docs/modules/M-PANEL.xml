@@ -1,0 +1,42 @@
+<!-- Module contract for M-PANEL. Target 30-80 lines (sizeBudgets.module); keep it a contract, not an implementation log. -->
+<M-PANEL NAME="LIVE status panel" TYPE="INTEGRATION" STATUS="done">
+  <purpose>Provide the opt-in LIVE MyGRACE status card: the DSH browser client selects the active main-view session's workspace/worktree directory, fetches `api/mygrace.status?path=...`, and renders fresh project/module/phase/verification, lint and trust data; the package host route and payload layer under the same `lib/` directory serve it without throwing for expected failures.</purpose>
+  <path>packages/mygrace-status-panel/lib/client.js</path>
+  <depends></depends>
+  <verification-ref>V-M-PANEL</verification-ref>
+
+  <annotations>
+    <fn-selectActiveSessionCwd PURPOSE="Scan retained main-view rows in Object.keys(byId) order and return the first defined session directory; skip rows without one." />
+    <fn-sessionDirectoryOf PURPOSE="Use DSH selectSessionDirectory precedence: workingDirectory projection, then summary projection, then Summary.cwd." />
+    <fn-statusUrl PURPOSE="Encode the known active cwd as api/mygrace.status?path=; use the plain route when no cwd is known." />
+    <fn-LiveStatusCard PURPOSE="Render project label, counts, lint/trust badges, freshness and a graceful not-connected line in sidebar.footer.action." />
+    <fn-useLiveStatus PURPOSE="Fetch on mount/URL change, poll every 30 s, refresh on visibility, abort the old request and ignore late responses by generation." />
+    <fn-buildStatusPayload PURPOSE="Host/payload sibling: spawn mygrace status via PATH-free CLI resolution, validate ?path=, resolve the project root, and return {ok:false,error} for expected failures (never throw)." />
+  </annotations>
+
+  <CrossLink to="M-INSTALL" relation="setup install --panel adds the status-panel host route and browser card; M-PANEL is the runtime panel itself and is covered by its own module/verification entry." />
+  <CrossLink to="M-CONFIG" relation="trust badge mirrors config opt-in/current trust record; no trust is written by the panel." />
+
+  <contract>
+    <purpose>Keep the optional sidebar card honest about the MyGRACE project of the active DSH workspace/worktree, refreshing without user action and degrading to a compact error line.</purpose>
+    <inputs>
+      <param name="state" type="SessionListState" description="useSessions snapshot: byId rows with retainedBy.mainView and workingDirectory/projection/cwd." />
+      <param name="path" type="string" description="Absolute workspace/worktree cwd encoded as ?path=; resolved to the nearest docs/graph-index.xml by the host." />
+      <param name="root" type="string" description="Selected project root; host fallback order applies only when no cwd is available." />
+    </inputs>
+    <outputs>
+      <param name="card" type="ReactElement" description="Sidebar card with project label, module/phase/verification counts, lint/trust badges, freshness, and a safe not-connected state." />
+      <param name="payload" type="StatusPayload" description="Host JSON: {ok, project, modules, phases, verifications, lint, trust, generatedAt, durationMs, error?}; cache-control no-store." />
+    </outputs>
+    <errors>
+      <error code="not-connected" description="Missing route, non-JSON response, {ok:false,error}, invalid/non-MyGRACE path or CLI failure renders a compact reason; stale data is not shown." />
+      <error code="PSTACK_NOTE" description="No panel-side trust writes, network calls or source-of-truth edits; all data comes from mygrace status." />
+    </errors>
+  </contract>
+
+  <notes>
+    <note-1>M-PANEL PATH is `lib/client.js`; impact's directory-prefix rule also maps its sibling `lib/index.js` (host route) and `lib/status-payload.js` (payload data layer) under `packages/mygrace-status-panel/lib/` to this module. The package README is the operator guide.</note-1>
+    <note-2>v4.22.0: active workspace/worktree awareness via the root DSH standard prop `useSessions`; unfiltered fallback behavior and project-label limits are documented in the panel README. Tests: test/grace-panel.test.ts.</note-2>
+    <note-3>Phase 2 (unreleased): selectActiveSessionCwd scans every retained main-view row in byId order and skips directory-less rows; four focused tests cover multi-row ordering, scan-past, mainView 0 exclusion and all-directory-less behavior.</note-3>
+  </notes>
+</M-PANEL>

@@ -14,6 +14,7 @@
   <M-FILE NAME="File-local markup view" TYPE="CORE_LOGIC" STATUS="done" PATH="src/grace-file.ts" DEPENDS="M-LINT,M-COMMON,M-ERRORS" VERIFICATION_REF="V-M-FILE" />
   <M-INIT NAME="Project bootstrap" TYPE="UTILITY" STATUS="done" PATH="src/grace-init.ts" DEPENDS="M-CONFIG,M-COMMON,M-ERRORS" VERIFICATION_REF="V-M-INIT" />
   <M-INSTALL NAME="DeepSeek Harness installer" TYPE="INTEGRATION" STATUS="done" PATH="src/grace-install.ts" DEPENDS="M-ERRORS" VERIFICATION_REF="V-M-INSTALL" />
+  <M-PANEL NAME="LIVE status panel" TYPE="INTEGRATION" STATUS="done" PATH="packages/mygrace-status-panel/lib/client.js" DEPENDS="" VERIFICATION_REF="V-M-PANEL" />
   <M-STATUS NAME="Project health status" TYPE="UTILITY" STATUS="done" PATH="src/grace-status.ts" DEPENDS="M-COMMON,M-LINT,M-ERRORS" VERIFICATION_REF="V-M-STATUS" />
   <M-DOCTOR NAME="Environment doctor" TYPE="UTILITY" STATUS="done" PATH="src/grace-doctor.ts" DEPENDS="M-COMMON,M-LINT,M-CONFIG,M-INSTALL,M-ERRORS,M-INTEGRATIONS" VERIFICATION_REF="V-M-DOCTOR" />
   <M-TEST NAME="Trusted command execution" TYPE="CORE_LOGIC" STATUS="done" PATH="src/grace-test.ts" DEPENDS="M-COMMON,M-XML,M-PATHS,M-CONFIG,M-ERRORS" VERIFICATION_REF="V-M-TEST" />

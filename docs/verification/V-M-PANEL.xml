@@ -1,0 +1,28 @@
+<!-- Canonical verification entry. <module-checks> is read by mygrace verify; commands are trust-gated (run `mygrace trust` after review). -->
+<V-M-PANEL MODULE="M-PANEL" PRIORITY="medium" STATUS="done">
+  <test-files>
+    <file>test/grace-panel.test.ts</file>
+  </test-files>
+
+  <module-checks>
+    <check-1>bun test test/grace-panel.test.ts</check-1>
+  </module-checks>
+
+  <scenarios>
+    <scenario-1 kind="success">Active workspace card: the client derives the active DSH main-view session directory (workingDirectory projection, else summary projection, else Summary.cwd), encodes it as ?path= for /api/mygrace.status, refetches on workspace/worktree switch, and shows the project label.</scenario-1>
+    <scenario-2 kind="failure">Stale/error handling: switching URL aborts the previous request and ignores late responses; a non-MyGRACE/invalid ?path= or missing route shows a compact not-connected reason instead of stale project data.</scenario-2>
+    <scenario-3 kind="success">Multiple retained main-view rows: selectActiveSessionCwd scans rows in Object.keys(byId) order, skips a directory-less row, returns the next row with a directory, and preserves insertion order when both have directories.</scenario-3>
+    <scenario-4 kind="failure">Rows with mainView 0 are ignored even when they have a cwd; when every main-view row lacks a directory the client returns undefined and the host fallback (or its error) is used.</scenario-4>
+    <scenario-5 kind="success">Host/payload safety: buildStatusPayload resolves explicit ?path= via upward marker search (and fallback only without it), uses MYGRACE_BIN/$DSH_HOME launcher, never throws on expected failure, and returns cache-control no-store.</scenario-5>
+  </scenarios>
+
+  <required-log-markers>
+    <marker-1>Browser/host library code asserts outcomes through the React harness and payload tests; no runtime log markers are emitted by these modules.</marker-1>
+  </required-log-markers>
+
+  <notes>
+    <note-1>Tests use a React hooks harness and installed DSH source inspection, not a live browser round-trip; a human should confirm once in a running `dsh web` (README states this limit).</note-1>
+    <note-2>M-PANEL is the dedicated module for packages/mygrace-status-panel/lib; M-INSTALL remains the installer/route wiring owner. Directory-prefix impact maps sibling lib files to M-PANEL.</note-2>
+    <note-3>v4.22.0 panel workspace/worktree tests and the Phase 2 multi-main-view tests are in test/grace-panel.test.ts; the Agent Teams pilot evidence is docs/pstack-agent-poc.md.</note-3>
+  </notes>
+</V-M-PANEL>

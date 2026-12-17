@@ -141,7 +141,7 @@
       <Preconditions>LIVE status panel installed; active DSH session has a workspace/worktree cwd; project has docs/graph-index.xml.</Preconditions>
       <AcceptanceCriteria>The client derives the active session cwd from DSH context and passes ?path= to the host route; switching workspace/worktree triggers a fresh request; the card identifies the project; missing/non-MyGRACE paths show a clear error instead of stale data.</AcceptanceCriteria>
       <Priority>high</Priority>
-      <RelatedModules>M-INSTALL,M-CONFIG,M-CLI</RelatedModules>
+      <RelatedModules>M-INSTALL,M-PANEL,M-CONFIG,M-CLI</RelatedModules>
     </UC-012>
 
     <UC-013>

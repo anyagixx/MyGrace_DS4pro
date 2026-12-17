@@ -718,6 +718,7 @@ describe.skipIf(process.platform === "win32")("optional pstack companion pack (-
     expect(pin.upstreamCommit).toBe("52d0bb07a1618e8b5e097efa206f5f5352ae5898");
     expect(existsSync(join(packDir, "skills", "poteto-mode", "SKILL.md"))).toBe(true);
     expect(existsSync(join(packDir, "DSH_ADAPTER.md"))).toBe(true);
+    expect(existsSync(join(packDir, "PSTACK_VERIFICATION_BRIDGE.md"))).toBe(true);
     expect(existsSync(join(packDir, "LICENSE"))).toBe(true);
 
     const bridge = readFileSync(join(home, "skills", "pstack", "SKILL.md"), "utf-8");

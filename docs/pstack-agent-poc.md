@@ -32,7 +32,7 @@ Phase 2 is implemented and verified:
   dry-run, unmanaged/different-pin refusal, managed uninstall.
 - `packages/pstack-pack/`: pinned `assets/pstack-0.15.51.tgz` (3,287,261 bytes),
   `PACK_MANIFEST.json`, `README.md`, `LICENSE` (MIT, Copyright 2026 Lauren Tan).
-  Archive SHA-256: `37e57264e9b18f7f6fdb253d0638f647f020bb0a6edf008b5d0ecbc89e9a9fde`.
+  Archive SHA-256: phase 2 snapshot `37e57264…a9fde`; the current archive in `packages/pstack-pack/README.md` includes the verification bridge and supersedes that snapshot.
   The archive contains the full upstream pack, `DSH_ADAPTER.md` and
   `PSTACK_PIN.json`.
 - `skills/pstack/SKILL.md`: bridge now documents `setup install --pstack` and
@@ -110,10 +110,9 @@ other's file, docs or trust.
 
 ## 3. Findings and follow-ups
 
-- **Panel is still not a first-class module:** `packages/mygrace-status-panel` has
-  no module `PATH` in `docs/graph-index.xml`; it is covered indirectly via
-  `M-INSTALL`/`V-M-INSTALL`/UC-012. A future planner should decide whether to add
-  a dedicated module rather than continuing indirect coverage.
+- **Panel module (resolved in Phase 3):** `packages/mygrace-status-panel` was
+  covered only indirectly via `M-INSTALL`/`V-M-INSTALL`/UC-012 during this pilot.
+  Phase 3 adds first-class `M-PANEL` + `V-M-PANEL`; see `docs/pstack-phase3.md`.
 - **Verification scenario specificity:** the multi-main-view fix is covered by
   tests and passes `V-M-INSTALL`, but no new V-M scenario was added after the
   trust checkpoint (adding one would require another human trust cycle). The

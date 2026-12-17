@@ -25,6 +25,13 @@ named pstack skill/playbook.
   pstack says "run `/name`", read `<pack>/skills/<name>/SKILL.md` and follow it.
   Do not call a non-existent DSH slash command. Load only the skills you
   actually need.
+- Before pstack's verification/formal generators (`create-verification-skill`,
+  `maintain-verification-skill`, `create-formal-verification-skill`,
+  `maintain-formal-verification-skill`, `statechart`), read the verification
+  bridge at `~/.dsh/pstack-pack/PSTACK_VERIFICATION_BRIDGE.md` (repo copy:
+  `docs/harness/pstack-verification-bridge.md`) and MyGRACE's verification kit.
+  Map outputs to `docs/verification/PLAYBOOK.md`, feature maps, scenario
+  scripts and `V-M-*`; never create `.cursor` artifacts.
 - Follow `poteto-mode` and the selected playbook, but apply the MyGRACE adapter
   rules below. Keep the main thread's context small; delegate broad reads to
   read-only subagents where the playbook calls for it.

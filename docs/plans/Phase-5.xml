@@ -29,6 +29,7 @@
   <step-26 module="M-CLI" description="Register mygrace reach as the 20th top-level command and update CLI help/docs counts." status="done" />
   <step-27 module="M-MCP-COMMANDS" description="Add mygrace_reach as the 23rd MCP tool (live read-only account actions, management excluded) with schema/argv mapping tests." status="done" />
   <step-28 module="M-INSTALL" description="Add opt-in setup install --pstack: extract the pinned pstack 0.15.51 companion pack into $DSH_HOME/pstack-pack, install the single rewritten bridge skill, refuse unmanaged packs, support dry-run/idempotent reinstall/uninstall; keep core 17 skills and trust unchanged." status="done" />
+  <step-29 module="M-PANEL" description="Make the LIVE status panel a first-class MyGRACE module with its own contract/verification entry; record the scan-all-main-view-rows fix and multi-row tests." status="done" />
   <step-16 module="M-CODE-GRAPH" description="Octocode code-graph adapter remains optional, trust-gated and scoped." status="done" />
 
   <outcome>

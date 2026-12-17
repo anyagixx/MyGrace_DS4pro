@@ -78,8 +78,8 @@ agent skills are in [Skills](#skills-17-shared-from-skillsmygrace).
 | **Distribution and release** | Bun/Node runtime, packed tarball, SHA-256 + build-provenance attestation, GitHub Releases, MCP stdio server, DSH skills, plugin manifests, README/docs/scorecard/visuals/case studies | [Install](#install), [Release engineering](#release-engineering-and-distribution), [`docs/scorecard.md`](docs/scorecard.md) |
 | **Project truth and release gates** | 856-test suite + OS matrix CI, `validate:docs`, `validate:skills`, `check:generated`, `diagram:check`, `capsule:validate`, `pack:smoke`, `node:check`, `audit:prod`, `release:check`, `publish:dry` | [Development](#development), [Release engineering](#release-engineering-and-distribution) |
 
-**At a glance:** 20 CLI commands, 23 MCP tools, 17 skills, 36 modules / 5 phases /
-36 verifications in this repository, 905 tests / 46 files; the release tarball and
+**At a glance:** 20 CLI commands, 23 MCP tools, 17 skills, 37 modules / 5 phases /
+37 verifications in this repository, 913 tests / 46 files; the release tarball and
 packed CLI are checked by `pack:smoke`. Limits and honest evidence status are in
 [`docs/MATURITY.md`](docs/MATURITY.md) and [`docs/scorecard.md`](docs/scorecard.md).
 
@@ -464,13 +464,15 @@ atomic and marker-managed; uninstall restores the profile patch byte-for-byte.
 
 `--pstack` is off by default. It extracts the pinned pstack 0.15.51 archive
 (MIT, upstream commit pinned; full upstream pack + `DSH_ADAPTER.md` +
-`PSTACK_PIN.json`) to `$DSH_HOME/pstack-pack` and installs the single bridge
+`PSTACK_VERIFICATION_BRIDGE.md` + `PSTACK_PIN.json`) to `$DSH_HOME/pstack-pack` and installs the single bridge
 skill to `$DSH_HOME/skills/pstack` with the pack path rewritten for that DSH
 home. It does not register the full pack's skills individually in the MyGRACE
 catalog or change the core 17-skill count; an existing unmanaged or differently pinned pack is refused
 untouched. Remove it with `setup install --uninstall --pstack`; no network or
-auto-update is involved. See [ADR-20](docs/adr/ADR-20-pstack-optional-companion-pack.md)
-and the [DSH adapter](docs/harness/pstack-dsh.md).
+auto-update is involved. See [ADR-20](docs/adr/ADR-20-pstack-optional-companion-pack.md),
+the [DSH adapter](docs/harness/pstack-dsh.md), and the
+[verification bridge](docs/harness/pstack-verification-bridge.md) (maps pstack
+verification/formal generators into the MyGRACE kit; formal tools stay opt-in).
 
 ### `mygrace setup hooks` — managed git guardrails
 
@@ -992,7 +994,7 @@ mygrace inspect module shard [--group-by type|status|prefix] [--apply] [--path <
 
 Measured on the synthetic large-project fixture (150 modules in 3 shards):
 `lint` ≈44 ms in-process, CLI `status` ≈137 ms, `module list` 150/150,
-`runCiGate` 0 findings. This repository stays flat (36 modules) and keeps its
+`runCiGate` 0 findings. This repository stays flat (37 modules) and keeps its
 `0 errors / 0 warnings` result, so sharding is opt-in, not required.
 
 ## Multi-language projects
@@ -1108,7 +1110,7 @@ bun run release:check           # release:check == ci (what a tag must pass befo
 bun run ci                      # all of the above (release gate)
 
 # repo self-check (dogfooding): the project's own docs/ graph
-# (36 modules, 5 phases, 36 verifications, 905 tests / 46 files; PASS)
+# (37 modules, 5 phases, 37 verifications, 913 tests / 46 files; PASS)
 bun run src/grace.ts ci --path .
 ```
 

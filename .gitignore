@@ -20,6 +20,7 @@ docs/diagrams/*.delivery.json
 dist/
 coverage/
 *.tgz
+!packages/pstack-pack/assets/*.tgz
 
 # capsule-eval raw headless session logs stay local (may contain model output)
 analysis/capsule-eval/runs/

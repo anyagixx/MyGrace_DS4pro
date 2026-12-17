@@ -19,6 +19,20 @@ release time (see `ROADMAP.md` §6, gate G10).
   trust semantics are unchanged. The full upstream pack stays outside the
   default skill catalog.
 
+### Added
+
+- **pstack verification bridge + formal/statechart opt-in mapping (ADR-20,
+  Phase 3):** `docs/harness/pstack-verification-bridge.md` (shipped in the
+  pinned pack as `PSTACK_VERIFICATION_BRIDGE.md`) maps pstack's verification
+  generators into the MyGRACE PLAYBOOK/feature-map/scenario/`V-M-*` kit and
+  keeps formal tools opt-in (no automatic toolchain install, no `.cursor`
+  outputs). The bridge/adapter and pack archive are updated.
+- **`M-PANEL` / `V-M-PANEL` (Phase 3):** the LIVE status panel is now a
+  first-class MyGRACE module with its own contract, verification entry and
+  multi-main-view tests; UC-012 links `M-PANEL` and repository counts are now
+  37 modules / 37 verifications / 913 tests. Trust-gated verify passed for
+  both `M-PANEL` and `M-INSTALL` after the human trust checkpoint.
+
 ### Fixed
 
 - **Status panel active-session selection with retained main-view rows:** the

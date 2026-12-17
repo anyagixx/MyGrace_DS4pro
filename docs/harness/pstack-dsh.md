@@ -21,6 +21,11 @@ but maps Cursor/Claude primitives to DSH and MyGRACE.
 
 ## Loading pstack skills
 
+0. Before pstack's verification/formal generators (`create-verification-skill`,
+   `maintain-verification-skill`, `create-formal-verification-skill`,
+   `maintain-formal-verification-skill`, `statechart`), read the
+   [verification bridge](pstack-verification-bridge.md) and map their output to
+   the MyGRACE verification kit — never `.cursor/`.
 1. Invoke the bridge skill `pstack` (or read `~/.dsh/skills/pstack/SKILL.md`).
 2. Read the requested pstack skill directly from the pack:
    `<pack>/skills/<name>/SKILL.md`. `poteto-mode` is the default entry point;
@@ -49,7 +54,7 @@ but maps Cursor/Claude primitives to DSH and MyGRACE.
 | Cursor model slug / `~/.cursor/rules/pstack-models.mdc` | DSH `provider`/`model`/`reasoning_effort` if available, otherwise `inherit-parent`; never invent an unavailable slug |
 | Cursor Automations / Bugbot / `/loop` / cloud PR tool | skip with one explicit line: `Skipped in DSH: <step>. <reason>.` or map to an explicit user-approved `git`/GitHub/MyGRACE release action |
 | `cursor-team-kit` (`/deslop`, `control-ui`, `control-cli`) | not part of pstack; skip with the same explicit line unless separately installed and adapted |
-| `.cursor/skills/verify-<app>/features/...` | MyGRACE verification kit: `docs/verification/PLAYBOOK.md`, `docs/verification/features/`, `docs/verification/scenarios/`; use `V-M-*` for checks/evidence |
+| `.cursor/skills/verify-<app>/features/...` | MyGRACE verification kit per [verification bridge](pstack-verification-bridge.md): `docs/verification/PLAYBOOK.md`, `docs/verification/features/`, `docs/verification/scenarios/`; use `V-M-*` for checks/evidence; no project-local `.cursor` skill |
 | `~/.cursor/...` transcript/rules paths | DSH session/evidence tools only for the current workspace; no Cursor paths |
 | `show-me-your-work` TSV | record in `docs/decisions/<Phase-N>.md` or a local `.mygrace/` evidence/TSV file; do not commit a second decision system |
 | `decisions.tsv` / `scripts/log.sh` | optional local trail; if committed, keep it consistent with MyGRACE decisions/evidence; no hidden write |
