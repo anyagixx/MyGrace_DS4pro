@@ -245,13 +245,16 @@ docs/ (shard union) ─► trace: entity → verification → test files → com
 
 ```
 browser card (packages/mygrace-status-panel/lib/client.js)
-  fetch("api/mygrace.status") on mount + every 30 s + visibilitychange
+  useSessions root prop → active main-view session cwd (workingDirectory projection
+  → summary projection → Summary.cwd); fetch("api/mygrace.status?path=<cwd>")
+  on mount/URL change + every 30 s + visibilitychange; no cwd → plain route
         │
         ▼
-host plugin (lib/index.js)  GET /api/mygrace.status  (ctx.connection.fetch.register,
+host plugin (lib/index.js)  GET /api/mygrace.status[?path=<workspace/worktree>]  (ctx.connection.fetch.register,
         │                    disposed with the plugin, cache-control: no-store)
         ▼
-buildStatusPayload()  root: validated ?path= → MYGRACE_PROJECT_ROOT → cwd walk-up
+buildStatusPayload()  root: validated ?path= (walk up to nearest marker) → MYGRACE_PROJECT_ROOT
+        │                    → remembered MCP project → newest DSH session cache → cwd walk-up
         │             CLI: MYGRACE_BIN → $DSH_HOME/mygrace/bin/mygrace
         ▼
 spawn "status --path <root> --format json"  (5 s timeout, never throws)

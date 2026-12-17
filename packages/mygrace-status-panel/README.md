@@ -163,15 +163,17 @@ it, and a broken package manager must not silently degrade a default install.
 - **Not verified without a live `dsh web`:** an actual browser round-trip
   (route reachable from the page origin, real `useSessions` subscription in the
   slot, 30 s refresh). The route/format follows DSH's own plugins, the
-  standard-prop availability was verified by reading the installed DSH 0.2.x
-  source, and the payload is plain JSON, but a human should confirm once in a
+  standard-prop availability was verified by reading the installed DSH 0.2.x and
+  0.3.0-rc.2 source, and the payload is plain JSON, but a human should confirm once in a
   running GUI.
-- **Limits:** a shell without the `useSessions` standard prop falls back to the
-  server's remembered/last-session/cwd resolution. A workspace directory
-  without its own `docs/graph-index.xml` resolves to an enclosing MyGRACE
-  project, so a git worktree reports itself only when the worktree contains
-  that marker. A session moved to a non-local execution host is not followed
-  (the client reports the local directory projection).
+- **Limits:** a shell without the `useSessions` standard prop (or with no
+  active main-view cwd) falls back to the server's remembered/last-session/cwd
+  resolution; that fallback can show a stale project. The newest-session cache
+  uses the immutable session `identity.cwd`, so it does not follow a worktree
+  move. A workspace directory without its own `docs/graph-index.xml` resolves
+  to an enclosing MyGRACE project, so a git worktree reports itself only when
+  the worktree contains that marker. A session moved to a non-local execution
+  host is not followed (the client reports the local directory projection).
 
 ## Files
 
