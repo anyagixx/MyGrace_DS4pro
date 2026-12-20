@@ -13,7 +13,7 @@ It is a CLI (`mygrace`, 20 commands) plus an agent methodology (17 skills) and
 an MCP server (23 tools). It does not generate code, call a model, or send telemetry — it
 enforces traceability and context discipline for the agent you already use.
 
-Current version: `4.26.0` (hardening: requirement/scenario integrity, critical V-M counterexamples, deterministic CycloneDX SBOM + SHA-pinned GitHub Actions, real Playwright/Oracles pilot follow-through, coverage uplift and Phase-5 freeze; optional Oracles 0.0.7/Playwright templates, manual pstack activation, LIVE `M-PANEL`; links: [Oracles bridge](docs/harness/oracles-verification-bridge.md), [pilot](docs/oracles-pilot.md), [Playwright pilot](docs/playwright-pilot.md), [decisions](docs/decisions/Phase-5.md), [scorecard](docs/scorecard.md))
+Current version: `4.26.1` (hardening: requirement/scenario integrity, critical V-M counterexamples, deterministic CycloneDX SBOM + SHA-pinned GitHub Actions, real Playwright/Oracles pilot follow-through, coverage uplift and Phase-5 freeze; optional Oracles 0.0.7/Playwright templates, manual pstack activation, LIVE `M-PANEL`; links: [Oracles bridge](docs/harness/oracles-verification-bridge.md), [pilot](docs/oracles-pilot.md), [Playwright pilot](docs/playwright-pilot.md), [decisions](docs/decisions/Phase-5.md), [scorecard](docs/scorecard.md))
 
 > Distribution is **GitHub Releases + source**: there is no npm publication
 > (decision 2026-11-25). `@osovv` is a third-party scope (the project's starting

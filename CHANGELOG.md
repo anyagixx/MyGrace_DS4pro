@@ -9,6 +9,16 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.26.1] — 2026-12-21
+
+### Fixed
+
+- **Windows CI test compatibility:** the new dry-run uninstall test in
+  `test/grace-install.test.ts` now asserts the POSIX-only launcher message only
+  on non-Windows platforms; Windows intentionally has no PATH-free launcher.
+  This fixes the v4.26.0 Windows CI failure (product code unchanged; Linux/macOS
+  release gates were green).
+
 ## [4.26.0] — 2026-12-21
 
 Hardening release from the v4.25.0 full-project review: requirement/scenario

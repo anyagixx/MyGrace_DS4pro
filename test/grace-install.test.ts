@@ -1070,7 +1070,8 @@ describe("installer state and uninstall recovery", () => {
     const patch = profilePatchPath(home, "web");
     const result = runInstall({ home, profile: "web", uninstall: true, dryRun: true });
     expect(result.exitCode).toBe(EXIT.OK);
-    expect(result.actions.some((entry) => entry.message.includes("no launcher at"))).toBe(true);
+    // POSIX generates/removes the PATH-free launcher; Windows intentionally has no launcher.
+    expect(result.actions.some((entry) => entry.message.includes("no launcher at"))).toBe(process.platform !== "win32");
     expect(readFileSync(patch, "utf-8")).toBe("[]\n");
   });
 });
