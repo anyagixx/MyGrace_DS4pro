@@ -7,6 +7,12 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [4.24.0] — 2026-12-20
+
+Manual pstack activation contract and startup prompt (no automatic bootstrap).
+
 ### Added
 
 - **Manual pstack activation contract:** the optional `pstack` bridge now

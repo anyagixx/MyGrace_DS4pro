@@ -13,7 +13,7 @@ It is a CLI (`mygrace`, 20 commands) plus an agent methodology (17 skills) and
 an MCP server (23 tools). It does not generate code, call a model, or send telemetry — it
 enforces traceability and context discipline for the agent you already use.
 
-Current version: `4.23.1` (patch: demo-store cumulative-stock, frozen-catalog and internal-whitespace parsing fixes; plus opt-in pinned pstack companion pack + DSH bridge + verification bridge, first-class `M-PANEL` LIVE status panel module and multi-main-view fix from v4.23.0 — see [ADR-20](docs/adr/ADR-20-pstack-optional-companion-pack.md), [Optional TrendRadar integration](#optional-trendradar-integration-external-gpl-30) and [Optional Agent-Reach integration](#optional-agent-reach-integration-external-mit-live-reads))
+Current version: `4.24.0` (manual pstack activation contract + copy-paste startup prompt; optional pinned pstack companion pack + DSH bridge + verification bridge; first-class `M-PANEL` LIVE status panel and multi-main-view fix; demo-store stock/catalog/whitespace fixes from v4.23.1; see [ADR-20](docs/adr/ADR-20-pstack-optional-companion-pack.md), [pstack startup prompt](docs/harness/pstack-startup-prompt.md), [Optional TrendRadar integration](#optional-trendradar-integration-external-gpl-30) and [Optional Agent-Reach integration](#optional-agent-reach-integration-external-mit-live-reads))
 
 > Distribution is **GitHub Releases + source**: there is no npm publication
 > (decision 2026-11-25). `@osovv` is a third-party scope (the project's starting
