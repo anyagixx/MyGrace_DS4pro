@@ -1,0 +1,184 @@
+#!/usr/bin/env node
+// MyGRACE optional Playwright browser scenario
+// (copy to docs/verification/scenarios/<feature>/<scenario>.mjs).
+//
+// The existing scripts/mygrace-verify/verify.mjs runner executes every
+// docs/verification/scenarios/**/*.mjs file (not starting with "_") with Node
+// and injects:
+//   MYGRACE_EVIDENCE_DIR  per-scenario evidence directory (created by runner)
+//   MYGRACE_PROJECT_ROOT  project root
+//   MYGRACE_RUN_ID        runner run id
+// The operator/CI must also provide PLAYWRIGHT_BASE_URL for the running app.
+//
+// This scenario dynamically imports the project-installed "playwright"
+// package, launches Chromium, drives a real page, asserts observable state and
+// writes screenshot.png, trace.zip and result.json under the evidence
+// directory. The browser is closed in finally, even after a failure.
+//
+// It never installs packages, downloads browsers or spawns installer commands:
+// the operator installs the project-local playwright package and Chromium
+// browser explicitly. If the package or browser is missing, it fails clearly
+// with PLAYWRIGHT_UNAVAILABLE.
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+const projectRoot = process.env.MYGRACE_PROJECT_ROOT
+  ? resolve(process.env.MYGRACE_PROJECT_ROOT)
+  : process.cwd();
+const evidenceDir = process.env.MYGRACE_EVIDENCE_DIR
+  ? resolve(process.env.MYGRACE_EVIDENCE_DIR)
+  : join(projectRoot, ".mygrace", "evidence", "manual-playwright");
+const runId = process.env.MYGRACE_RUN_ID ?? "manual";
+const baseUrl = process.env.PLAYWRIGHT_BASE_URL;
+const expectedText = process.env.PLAYWRIGHT_EXPECT_TEXT ?? "";
+
+mkdirSync(evidenceDir, { recursive: true });
+
+function writeResult(result) {
+  const resultPath = join(evidenceDir, "result.json");
+  writeFileSync(resultPath, JSON.stringify({ runId, baseUrl: baseUrl ?? null, ...result }, null, 2) + "\n");
+  return resultPath;
+}
+
+function fail(message, extra = {}) {
+  const resultPath = writeResult({ status: "fail", error: message, ...extra });
+  console.error(`FAIL playwright: ${message}; evidence: ${evidenceDir}; result: ${resultPath}`);
+  process.exitCode = 1;
+}
+
+function pass(extra = {}) {
+  const resultPath = writeResult({ status: "pass", ...extra });
+  console.log(`PASS playwright: ${baseUrl}; evidence: ${evidenceDir}; result: ${resultPath}`);
+  process.exitCode = 0;
+}
+
+async function main() {
+  if (typeof baseUrl !== "string" || baseUrl.trim() === "") {
+    fail("PLAYWRIGHT_BASE_URL is required (set it to the running application URL)");
+    return;
+  }
+  let parsedUrl;
+  try {
+    parsedUrl = new URL(baseUrl);
+  } catch {
+    fail(`PLAYWRIGHT_BASE_URL is not a valid URL: ${baseUrl}`);
+    return;
+  }
+  if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+    fail(`PLAYWRIGHT_BASE_URL must use http or https: ${baseUrl}`);
+    return;
+  }
+
+  let chromium;
+  try {
+    const playwright = await import("playwright");
+    chromium = playwright.chromium;
+    if (chromium === undefined) throw new Error("module has no chromium export");
+  } catch (error) {
+    fail(
+      `PLAYWRIGHT_UNAVAILABLE project-installed "playwright" package is not available ` +
+        `(${error instanceof Error ? error.message : String(error)}). ` +
+        "Install the playwright package in this project explicitly; this scenario never installs packages or downloads browsers.",
+    );
+    return;
+  }
+
+  let browser;
+  let context;
+  let page;
+  let tracing = false;
+  let failure;
+  let evidenceError;
+  const startedAt = new Date().toISOString();
+  let httpStatus = null;
+  let title = null;
+  let bodyLength = 0;
+
+  try {
+    try {
+      browser = await chromium.launch({ headless: true });
+    } catch (error) {
+      throw new Error(
+        `PLAYWRIGHT_UNAVAILABLE Chromium browser is not installed or could not launch ` +
+          `(${error instanceof Error ? error.message : String(error)}). ` +
+          "Install the Chromium browser explicitly for this project; this scenario never downloads or installs browsers.",
+      );
+    }
+    context = await browser.newContext();
+    await context.tracing.start({ screenshots: true, snapshots: true, sources: false });
+    tracing = true;
+    page = await context.newPage();
+
+    const response = await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
+    httpStatus = response?.status() ?? null;
+    await page.locator("body").waitFor({ state: "visible", timeout: 30_000 });
+
+    const observable = await page.evaluate(() => ({
+      title: document.title,
+      bodyText: (document.body?.innerText ?? "").trim(),
+    }));
+    title = observable.title;
+    bodyLength = observable.bodyText.length;
+
+    // Observable-state assertions. Replace/extend this placeholder with the
+    // feature's real user-visible behavior (selectors, roles, text, state).
+    if (httpStatus !== null && httpStatus >= 400) {
+      throw new Error(`observable state assertion failed: navigation returned HTTP ${httpStatus}`);
+    }
+    if (bodyLength === 0) {
+      throw new Error("observable state assertion failed: rendered page body has no visible text");
+    }
+    if (expectedText !== "" && !observable.bodyText.includes(expectedText)) {
+      throw new Error(
+        `observable state assertion failed: page body does not include PLAYWRIGHT_EXPECT_TEXT ${JSON.stringify(expectedText)}`,
+      );
+    }
+    // PLACEHOLDER: add the feature's real assertion here, e.g.
+    // await page.getByRole("button", { name: "Save" }).click();
+    // if (!(await page.getByText("Saved").isVisible())) throw new Error("save state not visible");
+  } catch (error) {
+    failure = error instanceof Error ? error.message : String(error);
+  } finally {
+    // Always capture evidence and close the browser, even after a failure.
+    if (page !== undefined) {
+      try {
+        await page.screenshot({ path: join(evidenceDir, "screenshot.png"), fullPage: true });
+      } catch (error) {
+        evidenceError = `screenshot capture failed: ${error instanceof Error ? error.message : String(error)}`;
+      }
+    }
+    if (tracing && context !== undefined) {
+      try {
+        await context.tracing.stop({ path: join(evidenceDir, "trace.zip") });
+      } catch (error) {
+        evidenceError = `trace capture failed: ${error instanceof Error ? error.message : String(error)}`;
+      }
+    }
+    if (browser !== undefined) {
+      try {
+        await browser.close();
+      } catch (error) {
+        evidenceError = `browser close failed: ${error instanceof Error ? error.message : String(error)}`;
+      }
+    }
+  }
+
+  const extra = {
+    startedAt,
+    finishedAt: new Date().toISOString(),
+    httpStatus,
+    title,
+    bodyLength,
+    screenshot: existsSync(join(evidenceDir, "screenshot.png")) ? "screenshot.png" : null,
+    trace: existsSync(join(evidenceDir, "trace.zip")) ? "trace.zip" : null,
+  };
+  if (failure !== undefined) {
+    fail(failure, extra);
+  } else if (evidenceError !== undefined) {
+    fail(evidenceError, extra);
+  } else {
+    pass(extra);
+  }
+}
+
+await main();

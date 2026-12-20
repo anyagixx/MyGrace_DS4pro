@@ -1,0 +1,29 @@
+<!-- Canonical verification entry. <module-checks> is read by mygrace verify; commands are trust-gated (run `mygrace trust` after review). -->
+<V-M-ORACLES MODULE="M-ORACLES" PRIORITY="medium" STATUS="done">
+  <test-files>
+    <file>test/oracles-templates.test.ts</file>
+  </test-files>
+
+  <module-checks>
+    <check-1>bun test test/oracles-templates.test.ts</check-1>
+  </module-checks>
+
+  <scenarios>
+    <scenario-1 kind="success">Phase A: optional templates exist under templates/verify-kit/oracles (README, Vitest config, minimal oracle, run-oracles wrapper) and templates/verify-kit/playwright; the default verify-kit generator does not emit them; README and docs/harness/oracles-verification-bridge.md link the opt-in path and pin @tanstack/oracles@0.0.7/Node >=20/Vitest 4.1+/fast-check 4.</scenario-1>
+    <scenario-2 kind="success">Wrapper happy path: resolves only the project-local oracle-gaps binary, invokes it argv-only with package/config/source/seed/evidence output, parses the report and exits 0 when baseline laws pass; open gaps are reported but allowed unless --strict.</scenario-2>
+    <scenario-3 kind="failure">Wrapper fails closed (nonzero) for missing local tool, CLI exit 2/3, missing or malformed report, baseline law failure, or open gaps under --strict; it never uses npx/network/auto-install and writes raw reports only under .mygrace/evidence.</scenario-3>
+    <scenario-4 kind="success">Playwright template: dynamic import of project-installed playwright, real browser drive, screenshot/trace evidence, browser closed in finally; fails clearly when playwright or browser is missing and never installs/downloads browsers.</scenario-4>
+    <scenario-5 kind="success">Phase B: pinned @tanstack/oracles@0.0.7 pilot in an opt-in scratch project uses the wrapper with Vitest/fast-check, runs a real oracle, records command/result/runtime/limits in docs/oracles-pilot.md, and adds no dependency to MyGRACE package/CI.</scenario-5>
+  </scenarios>
+
+  <required-log-markers>
+    <marker-1>Wrapper/template CLI output uses concise PASS/FAIL/evidence lines; no runtime log markers are required from library modules.</marker-1>
+  </required-log-markers>
+
+  <notes>
+    <note-1>Tests in test/oracles-templates.test.ts use fake local-binary/report fixtures to cover wrapper argument, exit and fail-closed semantics; real package behavior is exercised in the opt-in Phase B pilot, not in MyGRACE CI.</note-1>
+    <note-2>Core invariants: no added dependency in package.json/bun.lock, no new CLI/MCP/skill count, no auto-install/network fallback, evidence gitignored, trust human after reviewing any wired check.</note-2>
+    <note-3>Pilot and wrapper tests are intentionally separate: MyGRACE CI stays fast/offline; Oracle files remain project code, not new core modules.</note-3>
+    <note-4>Phase B found and the wrapper/docs now record that --no-mutants is a baseline-only local Vitest mode over all oracle files (no seed/source scoping or strict); the scratch pilot's strict run exposed one extra-work gap in its demo oracle, so strict green is not claimed and the gap is left for the project law decision.</note-4>
+  </notes>
+</V-M-ORACLES>

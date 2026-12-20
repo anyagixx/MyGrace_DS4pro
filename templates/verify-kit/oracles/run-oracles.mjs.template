@@ -1,0 +1,615 @@
+#!/usr/bin/env node
+// MyGRACE opt-in Oracles wrapper (copy to scripts/mygrace-verify/run-oracles.mjs).
+// Zero dependencies; Node >= 20. The project must install pinned
+// @tanstack/oracles@0.0.7, Vitest >= 4.1 and fast-check ^4 locally.
+//
+// Default mode runs the project-local oracle-gaps gap check and parses
+// <out>/results.json itself: oracle-gaps exit 0 only means the check
+// completed, and gaps may remain. A missing/malformed report, baseline law
+// failure or (with --strict) open gap exits nonzero.
+//
+// --no-mutants is a baseline-only convenience mode: @tanstack/oracles@0.0.7
+// has no --no-mutants option on oracle-gaps, so the wrapper runs the
+// project-local Vitest binary with the dedicated oracle config and reports its
+// exit status. It performs no mutation gap analysis.
+//
+// Usage:
+//   node scripts/mygrace-verify/run-oracles.mjs --source <project-relative.ts> [options]
+//   node scripts/mygrace-verify/run-oracles.mjs --help
+//
+// This wrapper never calls npx, the network, an installer, or a shell. It only
+// resolves project-local node_modules binaries and writes evidence under
+// .mygrace/evidence/ (gitignored). It is project code: review it, wire the
+// reviewed command into a V-M <module-checks>, and run `mygrace trust` (human
+// checkpoint) after changing a declared command.
+import { spawnSync } from "node:child_process";
+import { accessSync, constants, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
+const ROOT = resolve(SCRIPT_DIR, "..", "..");
+const EVIDENCE_ROOT = resolve(ROOT, ".mygrace", "evidence");
+const DEFAULT_SEED = 1;
+const DEFAULT_PACKAGE = ".";
+const DEFAULT_CONFIG = "vitest.oracle.config.ts";
+
+// @tanstack/oracles@0.0.7 results.json outcomes (report.mjs gapOutcomes plus
+// killed and unowned). `killed` passes, `unowned` is a warning, everything else
+// in GAP_OUTCOMES is an open gap.
+const GAP_OUTCOMES = new Set([
+  "survived",
+  "crashed",
+  "unreached",
+  "random-only-kill",
+  "agreement-only-kill",
+  "unregistered-kill",
+  "framework-error",
+  "timeout",
+  "setup-error",
+  "does-not-apply",
+  "blocked",
+]);
+const KNOWN_OUTCOMES = new Set(["killed", "unowned", ...GAP_OUTCOMES]);
+
+const HELP = `MyGRACE opt-in Oracles wrapper
+
+Usage:
+  node scripts/mygrace-verify/run-oracles.mjs --source <project-relative.ts> [options]
+  node scripts/mygrace-verify/run-oracles.mjs --help
+
+Required:
+  --source <file>        Project-relative source file inside --package. Passed to
+                         oracle-gaps; in --no-mutants mode it is validated and
+                         recorded only (the config selects all oracle files).
+
+Options:
+  --seed <integer>       Deterministic seed passed to oracle-gaps (default: ${DEFAULT_SEED}).
+                         Not applied in --no-mutants baseline-only mode.
+  --package <dir>        Package directory relative to the project root (default: .).
+  --config <file>        Vitest config relative to --package (default: ${DEFAULT_CONFIG}).
+  --strict               Fail when the report contains any open gap. Without it,
+                         open gaps are reported but exit 0 when baseline laws pass.
+  --no-mutants           Baseline-only mode: run project-local "vitest run --config <config>"
+                         instead of oracle-gaps (pinned 0.0.7 has no --no-mutants flag).
+                         Runs every oracle file selected by config; performs no
+                         mutation/gap analysis; --seed, --source scoping and --strict
+                         do not apply.
+  --evidence-dir <dir>   Wrapper evidence dir under .mygrace/evidence
+                         (default: .mygrace/evidence/<run-id>/oracles).
+  --out <dir>            oracle-gaps output dir under .mygrace/evidence
+                         (default: --evidence-dir).
+  -h, --help             Show this help.
+
+Rules:
+  * Resolves only project-local node_modules/.bin/oracle-gaps or the installed
+    @tanstack/oracles package bin (and local vitest for --no-mutants). Never
+    PATH fallback, npx, network access or auto-install.
+  * Spawns argv-only with no shell.
+  * Parses <out>/results.json and fails closed on a missing/malformed report,
+    any baseline law failure, or open gaps with --strict. oracle-gaps exit 0
+    alone is never treated as all laws passing.
+  * Writes raw reports and wrapper logs only under .mygrace/evidence (gitignored).
+  * Project code: review it and run 'mygrace trust' after wiring it into V-M checks.
+
+Exit codes:
+  0  PASS (baseline passed; gaps allowed unless --strict; or --no-mutants baseline passed)
+  1  FAIL (missing/malformed report, baseline failure, --strict open gaps, or tool failure)
+  2  usage/setup error (bad arguments, path outside .mygrace/evidence, missing local tool)
+  N  oracle-gaps/vitest nonzero exit codes are propagated when known`;
+
+class UsageError extends Error {}
+
+function parseArgs(argv) {
+  const parsed = {
+    source: undefined,
+    seed: String(DEFAULT_SEED),
+    packageDir: DEFAULT_PACKAGE,
+    config: DEFAULT_CONFIG,
+    strict: false,
+    noMutants: false,
+    evidenceDir: undefined,
+    out: undefined,
+  };
+  const valued = new Map([
+    ["--source", "source"],
+    ["--seed", "seed"],
+    ["--package", "packageDir"],
+    ["--config", "config"],
+    ["--evidence-dir", "evidenceDir"],
+    ["--out", "out"],
+  ]);
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === "--strict") {
+      parsed.strict = true;
+      continue;
+    }
+    if (arg === "--no-mutants") {
+      parsed.noMutants = true;
+      continue;
+    }
+    let name = arg;
+    let inline;
+    const eq = arg.indexOf("=");
+    if (arg.startsWith("--") && eq !== -1) {
+      name = arg.slice(0, eq);
+      inline = arg.slice(eq + 1);
+    }
+    const key = valued.get(name);
+    if (key === undefined) throw new UsageError(`unknown argument "${arg}"`);
+    let value = inline;
+    if (value === undefined) {
+      if (i + 1 >= argv.length || argv[i + 1].startsWith("--")) {
+        throw new UsageError(`${name} requires a value`);
+      }
+      i += 1;
+      value = argv[i];
+    }
+    parsed[key] = value;
+  }
+  if (typeof parsed.source !== "string" || parsed.source.trim() === "") {
+    throw new UsageError("--source is required (a project-relative .ts file)");
+  }
+  if (!/^-?\d+$/.test(parsed.seed) || !Number.isSafeInteger(Number(parsed.seed))) {
+    throw new UsageError(`--seed must be an integer, got "${parsed.seed}"`);
+  }
+  parsed.seed = Number(parsed.seed);
+  for (const [key, flag] of [["packageDir", "--package"], ["config", "--config"]]) {
+    if (typeof parsed[key] !== "string" || parsed[key].trim() === "") {
+      throw new UsageError(`${flag} requires a non-empty value`);
+    }
+  }
+  for (const [key, flag] of [["evidenceDir", "--evidence-dir"], ["out", "--out"]]) {
+    if (parsed[key] !== undefined && (typeof parsed[key] !== "string" || parsed[key].trim() === "")) {
+      throw new UsageError(`${flag} requires a non-empty value`);
+    }
+  }
+  return parsed;
+}
+
+function isInside(parent, child) {
+  const rel = relative(parent, child);
+  return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+}
+
+function resolveEvidencePath(flag, raw) {
+  const abs = isAbsolute(raw) ? resolve(raw) : resolve(ROOT, raw);
+  if (!isInside(EVIDENCE_ROOT, abs)) {
+    throw new UsageError(`${flag} must stay under .mygrace/evidence (got "${raw}")`);
+  }
+  return abs;
+}
+
+function resolveArgs(parsed) {
+  const packageDir = isAbsolute(parsed.packageDir) ? resolve(parsed.packageDir) : resolve(ROOT, parsed.packageDir);
+  if (!isInside(ROOT, packageDir)) {
+    throw new UsageError(`--package must stay inside the project root (got "${parsed.packageDir}")`);
+  }
+  if (!existsSync(packageDir) || !statSync(packageDir).isDirectory()) {
+    throw new UsageError(`--package directory does not exist: ${parsed.packageDir}`);
+  }
+  const sourceAbs = isAbsolute(parsed.source) ? resolve(parsed.source) : resolve(ROOT, parsed.source);
+  if (!isInside(packageDir, sourceAbs)) {
+    throw new UsageError(`--source must be a project-relative file inside --package (got "${parsed.source}")`);
+  }
+  const sourceForPackage = relative(packageDir, sourceAbs).split(sep).join("/");
+  if (sourceForPackage === "") {
+    throw new UsageError("--source must name a file inside --package");
+  }
+  const runId = `${new Date().toISOString().replace(/[:.]/g, "-")}-${process.pid}`;
+  const evidenceDir =
+    parsed.evidenceDir === undefined
+      ? resolve(join(EVIDENCE_ROOT, runId, "oracles"))
+      : resolveEvidencePath("--evidence-dir", parsed.evidenceDir);
+  const outDir = parsed.out === undefined ? evidenceDir : resolveEvidencePath("--out", parsed.out);
+  return { ...parsed, packageDir, sourceAbs, sourceForPackage, runId, evidenceDir, outDir };
+}
+
+function display(abs) {
+  const rel = relative(ROOT, abs);
+  return rel === "" ? "." : rel.split(sep).join("/");
+}
+
+function isExecutableFile(path) {
+  try {
+    if (!statSync(path).isFile()) return false;
+    accessSync(path, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Resolve only a project-local binary: node_modules/.bin/<bin> on POSIX or the
+// installed package's manifest "bin" entry (run with the current Node binary,
+// argv-only). Never npx, PATH lookup, network or auto-install.
+function resolveProjectBin(packageName, binName, dirs) {
+  const seen = new Set();
+  for (const base of dirs) {
+    const dir = resolve(base);
+    if (seen.has(dir)) continue;
+    seen.add(dir);
+    if (process.platform !== "win32") {
+      const flat = join(dir, "node_modules", ".bin", binName);
+      if (isExecutableFile(flat)) {
+        return { command: flat, argsPrefix: [], label: flat };
+      }
+    }
+    const pkgDir = join(dir, "node_modules", ...packageName.split("/"));
+    const manifestPath = join(pkgDir, "package.json");
+    if (!existsSync(manifestPath)) continue;
+    let manifest;
+    try {
+      manifest = JSON.parse(readFileSync(manifestPath, "utf-8"));
+    } catch {
+      continue;
+    }
+    const bin = manifest?.bin;
+    const rel = typeof bin === "string" ? bin : bin?.[binName];
+    if (typeof rel !== "string" || rel === "") continue;
+    const target = resolve(pkgDir, rel);
+    if (!isInside(pkgDir, target) || !existsSync(target)) continue;
+    return { command: process.execPath, argsPrefix: [target], label: target };
+  }
+  return undefined;
+}
+
+function runLocal(bin, args, cwd) {
+  const startedAt = new Date().toISOString();
+  const started = Date.now();
+  const result = spawnSync(bin.command, [...bin.argsPrefix, ...args], {
+    cwd,
+    encoding: "utf-8",
+    env: { ...process.env },
+    shell: false,
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  return { result, startedAt, durationMs: Date.now() - started };
+}
+
+function writeEvidenceFile(dir, name, content) {
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, name), content);
+}
+
+function writeInvocation(dir, payload) {
+  writeEvidenceFile(dir, "invocation.json", JSON.stringify(payload, null, 2) + "\n");
+}
+
+function truncate(text, max) {
+  return text.length > max ? `${text.slice(0, max - 3)}...` : text;
+}
+
+function exitCodeOf(result) {
+  if (typeof result.status === "number" && result.status !== 0) return result.status;
+  if (result.error?.code === "ENOENT" || result.error?.code === "EACCES") return 2;
+  return 1;
+}
+
+function lastDoneLine(stdout, stderr) {
+  const lines = `${stdout}\n${stderr}`
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    if (lines[i].startsWith("oracle-gaps: done ")) return lines[i];
+  }
+  return undefined;
+}
+
+function firstDetail(stdout, stderr) {
+  const lines = `${stderr}\n${stdout}`
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const line = lines.find((entry) => !entry.startsWith("oracle-gaps: done ")) ?? lines[0];
+  return line ? truncate(line, 200) : "";
+}
+
+function missingTool(tool, packageName, installHint) {
+  console.error(
+    `FAIL oracles: ORACLES_MISSING no project-local ${tool} binary found ` +
+      `(looked in node_modules/.bin/${tool} and node_modules/${packageName} package bin). ` +
+      `Install project-local dependencies explicitly; ${installHint} ` +
+      "This wrapper never uses npx, the network or auto-install; nothing was run and no evidence was written.",
+  );
+  return 2;
+}
+
+function parseOracleReport(raw) {
+  let report;
+  try {
+    report = JSON.parse(raw);
+  } catch (error) {
+    throw new Error(`malformed results.json: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (report === null || typeof report !== "object" || Array.isArray(report)) {
+    throw new Error("malformed results.json: top-level value is not an object");
+  }
+  if (!Array.isArray(report.baseline)) {
+    throw new Error("malformed results.json: missing baseline[] array");
+  }
+  if (!Array.isArray(report.results)) {
+    throw new Error("malformed results.json: missing results[] array");
+  }
+  if (report.provisional !== undefined && typeof report.provisional !== "boolean") {
+    throw new Error("malformed results.json: provisional must be a boolean");
+  }
+  if (report.excluded !== undefined && !Array.isArray(report.excluded)) {
+    throw new Error("malformed results.json: excluded must be an array");
+  }
+  if (report.baseline.length === 0) {
+    throw new Error("malformed results.json: no baseline test files reported");
+  }
+  const baselineFailures = [];
+  for (const entry of report.baseline) {
+    if (entry === null || typeof entry !== "object" || Array.isArray(entry)) {
+      throw new Error("malformed results.json: baseline entry is not an object");
+    }
+    if (typeof entry.file !== "string" || entry.file === "") {
+      throw new Error("malformed results.json: baseline entry has no file");
+    }
+    for (const field of ["passed", "failed", "skipped"]) {
+      if (entry[field] !== undefined && (typeof entry[field] !== "number" || !Number.isFinite(entry[field]))) {
+        throw new Error(`malformed results.json: baseline.${field} must be a number`);
+      }
+    }
+    if (entry.laws !== undefined && !Array.isArray(entry.laws)) {
+      throw new Error("malformed results.json: baseline.laws must be an array");
+    }
+    if (entry.failure !== undefined && entry.failure !== null && typeof entry.failure !== "string") {
+      throw new Error("malformed results.json: baseline.failure must be a string");
+    }
+    const reasons = [];
+    if (entry.failure !== undefined && entry.failure !== null) reasons.push("failure reported");
+    if (typeof entry.failed === "number" && entry.failed > 0) reasons.push(`${entry.failed} failed test(s)`);
+    if (Array.isArray(entry.laws) && entry.laws.length > 0) reasons.push(`${entry.laws.length} failing law(s)`);
+    if (reasons.length > 0) {
+      baselineFailures.push({
+        file: entry.file,
+        detail: reasons.join(", "),
+        failure: typeof entry.failure === "string" ? entry.failure.split("\n")[0] : "",
+      });
+    }
+  }
+  if (report.provisional === true && baselineFailures.length === 0) {
+    baselineFailures.push({
+      file: "(provisional)",
+      detail: "report marked provisional by failing laws",
+      failure: "",
+    });
+  }
+  if (Array.isArray(report.excluded) && report.excluded.length > 0) {
+    baselineFailures.push({
+      file: "(excluded)",
+      detail: `ordinary test files failed: ${report.excluded.slice(0, 5).join(", ")}`,
+      failure: "",
+    });
+  }
+  const gaps = [];
+  let killed = 0;
+  let unowned = 0;
+  for (const result of report.results) {
+    if (result === null || typeof result !== "object" || Array.isArray(result)) {
+      throw new Error("malformed results.json: result entry is not an object");
+    }
+    if (result.probeGuard === true) continue;
+    if (typeof result.outcome !== "string" || !KNOWN_OUTCOMES.has(result.outcome)) {
+      throw new Error(`malformed results.json: unknown or missing result outcome ${JSON.stringify(result.outcome)}`);
+    }
+    if (result.outcome === "killed") {
+      killed += 1;
+    } else if (result.outcome === "unowned") {
+      unowned += 1;
+    } else {
+      const kind = typeof result.class === "string" && result.class !== "" ? result.class : result.outcome;
+      const key =
+        typeof result.key === "string"
+          ? result.key
+          : typeof result.id === "string"
+            ? result.id
+            : undefined;
+      gaps.push({ outcome: result.outcome, kind, key });
+    }
+  }
+  return {
+    baseline: report.baseline,
+    baselineFailures,
+    gaps,
+    killed,
+    unowned,
+    resultCount: report.results.length,
+  };
+}
+
+function summarizeGaps(gaps) {
+  if (gaps.length === 0) return "";
+  const counts = new Map();
+  for (const gap of gaps) counts.set(gap.kind, (counts.get(gap.kind) ?? 0) + 1);
+  return [...counts.entries()].map(([kind, count]) => `${kind}=${count}`).join(", ");
+}
+
+function runGapCheck(args) {
+  const bin = resolveProjectBin("@tanstack/oracles", "oracle-gaps", [ROOT, args.packageDir]);
+  if (bin === undefined) {
+    return missingTool(
+      "oracle-gaps",
+      "@tanstack/oracles",
+      "install @tanstack/oracles@0.0.7 with Vitest >= 4.1 and fast-check ^4 (Node >= 20), e.g. npm install --save-dev --save-exact @tanstack/oracles@0.0.7 vitest@^4.1 fast-check@^4.",
+    );
+  }
+  const argv = [
+    "--package", args.packageDir,
+    "--source", args.sourceForPackage,
+    "--seed", String(args.seed),
+    "--config", args.config,
+    "--out", args.outDir,
+  ];
+  mkdirSync(args.evidenceDir, { recursive: true });
+  const { result, startedAt, durationMs } = runLocal(bin, argv, ROOT);
+  writeEvidenceFile(args.evidenceDir, "oracle-gaps.stdout.log", result.stdout ?? "");
+  writeEvidenceFile(args.evidenceDir, "oracle-gaps.stderr.log", result.stderr ?? "");
+  writeInvocation(args.evidenceDir, {
+    tool: "oracle-gaps",
+    resolvedBinary: bin.label,
+    command: bin.command,
+    args: [...bin.argsPrefix, ...argv],
+    cwd: ROOT,
+    source: args.sourceForPackage,
+    package: display(args.packageDir),
+    config: args.config,
+    seed: args.seed,
+    strict: args.strict,
+    noMutants: false,
+    evidenceDir: display(args.evidenceDir),
+    outDir: display(args.outDir),
+    startedAt,
+    durationMs,
+    exitCode: result.status,
+    signal: result.signal ?? null,
+    error: result.error ? { code: result.error.code, message: result.error.message } : null,
+  });
+  if (result.error || result.status !== 0) {
+    const code = exitCodeOf(result);
+    const done = lastDoneLine(result.stdout ?? "", result.stderr ?? "");
+    const detail = firstDetail(result.stdout ?? "", result.stderr ?? "");
+    const reason = result.error
+      ? `could not execute ${bin.label}: ${result.error.message}`
+      : `oracle-gaps exited with code ${result.status ?? `signal ${result.signal ?? "unknown"}`}${done ? ` (${done})` : ""}`;
+    console.error(`FAIL oracles: ${reason}${detail ? `; detail: ${detail}` : ""}; logs: ${display(args.evidenceDir)}`);
+    return code;
+  }
+  let parsed;
+  try {
+    const raw = readFileSync(join(args.outDir, "results.json"), "utf-8");
+    parsed = parseOracleReport(raw);
+  } catch (error) {
+    const message =
+      error?.code === "ENOENT"
+        ? `report missing: ${display(join(args.outDir, "results.json"))}`
+        : error instanceof Error
+          ? error.message
+          : String(error);
+    console.error(`FAIL oracles: ORACLES_BASELINE_FAILED ${message}; evidence: ${display(args.evidenceDir)}`);
+    return 1;
+  }
+  if (parsed.baselineFailures.length > 0) {
+    const first = parsed.baselineFailures[0];
+    const more = parsed.baselineFailures.length > 1 ? ` (+${parsed.baselineFailures.length - 1} more)` : "";
+    const detail = first.failure ? `: ${truncate(first.failure, 160)}` : "";
+    console.error(
+      `FAIL oracles: ORACLES_BASELINE_FAILED baseline law failure in ${first.file} (${first.detail})${more}${detail}; ` +
+        `evidence: ${display(args.evidenceDir)}; report: ${display(join(args.outDir, "results.json"))}`,
+    );
+    return 1;
+  }
+  const countsByKind = summarizeGaps(parsed.gaps);
+  const baselineCount = parsed.baseline.length;
+  if (parsed.gaps.length > 0) {
+    console.log(`open gaps: ${parsed.gaps.length}${countsByKind ? ` (${countsByKind})` : ""}`);
+    for (const gap of parsed.gaps.slice(0, 10)) {
+      console.log(`  - ${gap.kind}${gap.key ? ` ${gap.key}` : ""}`);
+    }
+    if (parsed.gaps.length > 10) {
+      console.log(`  ... and ${parsed.gaps.length - 10} more in ${display(join(args.outDir, "results.json"))}`);
+    }
+  }
+  const summary =
+    `baseline ${baselineCount} test file${baselineCount === 1 ? "" : "s"} passed; ` +
+    `${parsed.resultCount} result${parsed.resultCount === 1 ? "" : "s"}, ${parsed.killed} killed, ` +
+    `${parsed.gaps.length} gap${parsed.gaps.length === 1 ? "" : "s"}${countsByKind ? ` (${countsByKind})` : ""}, ` +
+    `${parsed.unowned} unowned; evidence: ${display(args.evidenceDir)}; report: ${display(join(args.outDir, "results.json"))}`;
+  if (args.strict && parsed.gaps.length > 0) {
+    console.error(
+      `FAIL oracles: ORACLES_GAPS_STRICT ${parsed.gaps.length} open gap${parsed.gaps.length === 1 ? "" : "s"} in --strict mode; ${summary}`,
+    );
+    return 1;
+  }
+  const note = parsed.gaps.length > 0 ? " (open gaps allowed without --strict)" : "";
+  console.log(`PASS oracles: ${summary}${note}`);
+  return 0;
+}
+
+function runBaselineOnly(args) {
+  const bin = resolveProjectBin("vitest", "vitest", [ROOT, args.packageDir]);
+  if (bin === undefined) {
+    return missingTool(
+      "vitest",
+      "vitest",
+      "install vitest >= 4.1 with the pinned @tanstack/oracles@0.0.7 and fast-check ^4 (Node >= 20), e.g. npm install --save-dev --save-exact @tanstack/oracles@0.0.7 vitest@^4.1 fast-check@^4.",
+    );
+  }
+  const vitestArgs = ["run", "--config", args.config];
+  mkdirSync(args.evidenceDir, { recursive: true });
+  const { result, startedAt, durationMs } = runLocal(bin, vitestArgs, args.packageDir);
+  writeEvidenceFile(args.evidenceDir, "vitest.stdout.log", result.stdout ?? "");
+  writeEvidenceFile(args.evidenceDir, "vitest.stderr.log", result.stderr ?? "");
+  writeInvocation(args.evidenceDir, {
+    tool: "vitest",
+    mode: "no-mutants",
+    resolvedBinary: bin.label,
+    command: bin.command,
+    args: [...bin.argsPrefix, ...vitestArgs],
+    cwd: args.packageDir,
+    source: args.sourceForPackage,
+    sourceApplied: false,
+    package: display(args.packageDir),
+    config: args.config,
+    scope: "all oracle files selected by config; --source is validated/metadata-only in baseline mode",
+    seedRequested: args.seed,
+    seed: null,
+    seedApplied: false,
+    strictRequested: args.strict,
+    strict: false,
+    strictApplied: false,
+    noMutants: true,
+    evidenceDir: display(args.evidenceDir),
+    startedAt,
+    durationMs,
+    exitCode: result.status,
+    signal: result.signal ?? null,
+    error: result.error ? { code: result.error.code, message: result.error.message } : null,
+  });
+  if (result.error || result.status !== 0) {
+    const code = exitCodeOf(result);
+    const detail = firstDetail(result.stdout ?? "", result.stderr ?? "");
+    const reason = result.error
+      ? `could not execute ${bin.label}: ${result.error.message}`
+      : `vitest baseline exited with code ${result.status ?? `signal ${result.signal ?? "unknown"}`}`;
+    console.error(`FAIL oracles: ${reason}${detail ? `; detail: ${detail}` : ""}; logs: ${display(args.evidenceDir)}`);
+    return code;
+  }
+  if (args.strict) {
+    console.log("note: --strict does not apply to --no-mutants baseline-only mode (no gap analysis was run)");
+  }
+  console.log(
+    "note: --no-mutants runs every oracle file selected by config; --seed and --source scoping are not applied",
+  );
+  console.log(
+    `PASS oracles: --no-mutants baseline passed with local vitest (${args.config}); ` +
+      `no gap analysis was run; evidence: ${display(args.evidenceDir)}`,
+  );
+  return 0;
+}
+
+function main() {
+  const argv = process.argv.slice(2);
+  if (argv.includes("--help") || argv.includes("-h")) {
+    console.log(HELP);
+    return 0;
+  }
+  let args;
+  try {
+    args = resolveArgs(parseArgs(argv));
+  } catch (error) {
+    if (error instanceof UsageError) {
+      console.error(`oracles: ${error.message}\n\nRun node scripts/mygrace-verify/run-oracles.mjs --help for usage.`);
+      return 2;
+    }
+    throw error;
+  }
+  return args.noMutants ? runBaselineOnly(args) : runGapCheck(args);
+}
+
+process.exitCode = main();

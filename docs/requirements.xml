@@ -154,6 +154,16 @@
       <RelatedModules>M-INSTALL,M-CLI</RelatedModules>
     </UC-013>
 
+    <UC-014>
+      <Actor>Operator or agent maintaining a project's MyGRACE verification kit</Actor>
+      <Action>Opts into the optional TanStack Oracles and browser E2E templates, installs pinned project-local dev dependencies, and wires the reviewed wrapper as a V-M check.</Action>
+      <Goal>Add deeper property/model-based/mutation verification and browser E2E coverage without changing MyGRACE core skills, CLI/MCP surface, default CI, or release dependencies.</Goal>
+      <Preconditions>Project has the MyGRACE verification kit; for Oracles the project has Node >=20, TypeScript, Vitest 4.1+, fast-check 4, and a pinned local @tanstack/oracles install; for browser E2E it has Playwright and browsers installed explicitly by the operator; a human reviews commands and runs `mygrace trust`.</Preconditions>
+      <AcceptanceCriteria>Optional templates live under templates/verify-kit/oracles and templates/verify-kit/playwright and are not default-generated; the wrapper resolves only a local oracle-gaps binary, runs argv-only without network/auto-install, fails closed on CLI refusal/missing-or-malformed report/baseline failure, supports strict gap mode, and keeps raw evidence under .mygrace/evidence; the Playwright template dynamically imports project-installed playwright, records screenshot/trace evidence, closes the browser in finally, and fails clearly when playwright/browsers are absent; the bridge pins @tanstack/oracles@0.0.7 and maps laws/owns/limits to MyGRACE V-M/contracts; the pinned Phase B pilot is recorded with runtime/results/limits; no core dependency, CLI command, MCP tool or core skill count changes.</AcceptanceCriteria>
+      <Priority>medium</Priority>
+      <RelatedModules>M-ORACLES</RelatedModules>
+    </UC-014>
+
   </UseCases>
 
   <NonGoals>

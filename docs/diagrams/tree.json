@@ -3,7 +3,7 @@
   "diagram_type": "tree",
   "meta": {
     "title": "MyGRACE — MyGRACE module tree",
-    "subtitle": "37 modules · 6 capability groups",
+    "subtitle": "38 modules · 6 capability groups",
     "output": "tree.html"
   },
   "layout": {
@@ -16,7 +16,7 @@
     {
       "id": "root",
       "label": "MyGRACE",
-      "sublabel": "37 modules"
+      "sublabel": "38 modules"
     },
     {
       "id": "group-core-logic",
@@ -52,7 +52,7 @@
       "id": "group-utility",
       "label": "Utilities",
       "parent": "root",
-      "sublabel": "8 modules"
+      "sublabel": "9 modules"
     },
     {
       "id": "M-AGENT-REACH",
@@ -205,6 +205,12 @@
       "sublabel": "M-NEXT · src/grace-next.ts"
     },
     {
+      "id": "M-ORACLES",
+      "label": "Optional Oracles and browser E2E verification templates",
+      "parent": "group-utility",
+      "sublabel": "M-ORACLES · templates/verify-kit/verify.mjs.template"
+    },
+    {
       "id": "M-PACKET",
       "label": "Worker packet and focus",
       "parent": "group-utility",
@@ -283,15 +289,15 @@
       "title": "Tree",
       "items": [
         "6 capability groups",
-        "37 modules"
+        "38 modules"
       ]
     },
     {
       "dot": "emerald",
       "title": "Verification",
       "items": [
-        "37/37 modules verified",
-        "50 declared test files"
+        "38/38 modules verified",
+        "51 declared test files"
       ]
     }
   ]

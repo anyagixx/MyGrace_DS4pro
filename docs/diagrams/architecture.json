@@ -3,7 +3,7 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "MyGRACE — MyGRACE",
-    "subtitle": "37 modules · 156 dependencies · 37 verifications",
+    "subtitle": "38 modules · 156 dependencies · 38 verifications",
     "output": "architecture.html",
     "quality_profile": "standard"
   },
@@ -15,11 +15,11 @@
       "sublabel": "INTEGRATION · done",
       "tag": "V-M-AGENT-REACH",
       "pos": [
-        2160,
+        3025,
         180
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -30,11 +30,11 @@
       "sublabel": "ORCHESTRATOR · done",
       "tag": "V-M-CAPSULE",
       "pos": [
-        1760,
+        2452,
         180
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -45,11 +45,11 @@
       "sublabel": "ORCHESTRATOR · done",
       "tag": "V-M-CI",
       "pos": [
-        2160,
+        3025,
         332
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -60,11 +60,11 @@
       "sublabel": "ENTRY_POINT · done",
       "tag": "V-M-CLI",
       "pos": [
-        2960,
+        4171,
         180
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -75,11 +75,11 @@
       "sublabel": "INTEGRATION · done",
       "tag": "V-M-CODE-GRAPH",
       "pos": [
-        2160,
+        3025,
         484
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -90,11 +90,11 @@
       "sublabel": "CORE_LOGIC · done",
       "tag": "V-M-COMMON",
       "pos": [
-        960,
+        1306,
         180
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -105,11 +105,11 @@
       "sublabel": "FOUNDATION · done",
       "tag": "V-M-CONFIG",
       "pos": [
-        560,
+        733,
         180
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -120,11 +120,11 @@
       "sublabel": "UTILITY · done",
       "tag": "V-M-CONTEXT",
       "pos": [
-        1360,
+        1879,
         180
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -135,11 +135,11 @@
       "sublabel": "INTEGRATION · done",
       "tag": "V-M-DIAGRAM",
       "pos": [
-        2160,
+        3025,
         636
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -150,11 +150,11 @@
       "sublabel": "UTILITY · done",
       "tag": "V-M-DOCTOR",
       "pos": [
-        2160,
+        3025,
         788
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -169,7 +169,7 @@
         180
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -180,11 +180,11 @@
       "sublabel": "CORE_LOGIC · done",
       "tag": "V-M-FILE",
       "pos": [
-        1760,
+        2452,
         332
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -195,11 +195,11 @@
       "sublabel": "INTEGRATION · done",
       "tag": "V-M-GUIDANCE",
       "pos": [
-        1760,
+        2452,
         484
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -210,11 +210,11 @@
       "sublabel": "CORE_LOGIC · done",
       "tag": "V-M-IMPACT",
       "pos": [
-        2560,
+        3598,
         180
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -225,11 +225,11 @@
       "sublabel": "UTILITY · done",
       "tag": "V-M-INIT",
       "pos": [
-        1360,
+        1879,
         332
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -240,11 +240,11 @@
       "sublabel": "INTEGRATION · done",
       "tag": "V-M-INSTALL",
       "pos": [
-        560,
+        733,
         332
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -255,11 +255,11 @@
       "sublabel": "UTILITY · done",
       "tag": "V-M-INSTALL-FS",
       "pos": [
-        560,
+        733,
         484
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -270,11 +270,11 @@
       "sublabel": "INTEGRATION · done",
       "tag": "V-M-INTEGRATIONS",
       "pos": [
-        1760,
+        2452,
         636
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -285,11 +285,11 @@
       "sublabel": "CORE_LOGIC · done",
       "tag": "V-M-LINT",
       "pos": [
-        1360,
+        1879,
         484
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -300,11 +300,11 @@
       "sublabel": "UTILITY · done",
       "tag": "V-M-LINT-GIT",
       "pos": [
-        960,
+        1306,
         332
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -315,11 +315,11 @@
       "sublabel": "INTEGRATION · done",
       "tag": "V-M-LINT-PROVIDERS",
       "pos": [
-        2160,
+        3025,
         940
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -330,11 +330,11 @@
       "sublabel": "INTEGRATION · done",
       "tag": "V-M-MCP",
       "pos": [
-        2960,
+        4171,
         332
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -345,11 +345,11 @@
       "sublabel": "INTEGRATION · done",
       "tag": "V-M-MCP-COMMANDS",
       "pos": [
-        2560,
+        3598,
         332
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -360,11 +360,11 @@
       "sublabel": "CORE_LOGIC · done",
       "tag": "V-M-MODULE",
       "pos": [
-        1360,
+        1879,
         636
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -375,11 +375,26 @@
       "sublabel": "ORCHESTRATOR · done",
       "tag": "V-M-NEXT",
       "pos": [
-        2560,
+        3598,
         484
       ],
       "size": [
-        280,
+        453,
+        72
+      ]
+    },
+    {
+      "id": "M-ORACLES",
+      "type": "backend",
+      "label": "Optional Oracles and browser E2E verification templates",
+      "sublabel": "UTILITY · done",
+      "tag": "V-M-ORACLES",
+      "pos": [
+        160,
+        332
+      ],
+      "size": [
+        453,
         72
       ]
     },
@@ -390,11 +405,11 @@
       "sublabel": "UTILITY · done",
       "tag": "V-M-PACKET",
       "pos": [
-        1760,
+        2452,
         788
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -406,10 +421,10 @@
       "tag": "V-M-PANEL",
       "pos": [
         160,
-        332
+        484
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -420,11 +435,11 @@
       "sublabel": "FOUNDATION · done",
       "tag": "V-M-PATHS",
       "pos": [
-        560,
+        733,
         636
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -435,11 +450,11 @@
       "sublabel": "UTILITY · done",
       "tag": "V-M-PROJECTS",
       "pos": [
-        2560,
+        3598,
         636
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -450,11 +465,11 @@
       "sublabel": "INTEGRATION · done",
       "tag": "V-M-RADAR",
       "pos": [
-        2560,
+        3598,
         788
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -465,11 +480,11 @@
       "sublabel": "INTEGRATION · done",
       "tag": "V-M-RADAR-INSTALL",
       "pos": [
-        2160,
+        3025,
         1092
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -480,11 +495,11 @@
       "sublabel": "CORE_LOGIC · done",
       "tag": "V-M-SHARD",
       "pos": [
-        960,
+        1306,
         484
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -495,11 +510,11 @@
       "sublabel": "UTILITY · done",
       "tag": "V-M-STATUS",
       "pos": [
-        1760,
+        2452,
         940
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -510,11 +525,11 @@
       "sublabel": "CORE_LOGIC · done",
       "tag": "V-M-TEST",
       "pos": [
-        1360,
+        1879,
         788
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -525,11 +540,11 @@
       "sublabel": "CORE_LOGIC · done",
       "tag": "V-M-TRACE",
       "pos": [
-        2560,
+        3598,
         940
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -540,11 +555,11 @@
       "sublabel": "CORE_LOGIC · done",
       "tag": "V-M-VERIFY",
       "pos": [
-        1760,
+        2452,
         1092
       ],
       "size": [
-        280,
+        453,
         72
       ]
     },
@@ -555,11 +570,11 @@
       "sublabel": "FOUNDATION · done",
       "tag": "V-M-XML",
       "pos": [
-        560,
+        733,
         788
       ],
       "size": [
-        280,
+        453,
         72
       ]
     }
@@ -633,6 +648,7 @@
         "M-INIT",
         "M-INSTALL-FS",
         "M-LINT-GIT",
+        "M-ORACLES",
         "M-PACKET",
         "M-PROJECTS",
         "M-STATUS"
@@ -821,16 +837,16 @@
       "dot": "cyan",
       "title": "Graph",
       "items": [
-        "37 modules · 156 declared dependencies",
-        "35 primary edges drawn · 5 phases · 37 verifications"
+        "38 modules · 156 declared dependencies",
+        "35 primary edges drawn · 5 phases · 38 verifications"
       ]
     },
     {
       "dot": "emerald",
       "title": "Verification",
       "items": [
-        "37/37 modules reference a verification file",
-        "50 declared test files"
+        "38/38 modules reference a verification file",
+        "51 declared test files"
       ]
     },
     {

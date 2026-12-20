@@ -7,7 +7,14 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- **Optional Oracles and browser E2E templates (`M-ORACLES`):** opt-in
+  TanStack Oracles 0.0.7 templates (`run-oracles` fail-closed wrapper, dedicated
+  Vitest config, example oracle) and an optional Playwright scenario template
+  for the existing verify kit, with bridge documentation and README pointer.
+  No core dependency, CLI/MCP command or skill-count change. Phase B pinned
+  pilot results and limits are recorded in `docs/oracles-pilot.md`.
 
 ## [4.24.0] — 2026-12-20
 

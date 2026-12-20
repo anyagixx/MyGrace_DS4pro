@@ -76,10 +76,10 @@ agent skills are in [Skills](#skills-17-shared-from-skillsmygrace).
 | **Context and token control** | `context packet/focus/cost`, measured context model, 17 skills, 23 MCP tools, evidence/report digests | [Skills](#skills-17-shared-from-skillsmygrace), [Measured context](#measured-context-tokenizer--linebyte-model) |
 | **Optional external extensions** | Octocode code graph, Archify diagrams, Modern Web Guidance, **TrendRadar local trend intel + explicit CLI-only live/crawl** (external GPL-3.0 MCP, managed installer/update), **Agent-Reach live search/read** (external MIT CLI, read-only allowlist), trust-gated lint providers, guidance packs (lock/sign/registry), capsules, sharded indexes, monorepo projects, Node bundles, workspace-aware status panel, DSH skill bundle | [Optional integrations](#optional-integrations-adr-9), [TrendRadar](#optional-trendradar-integration-external-gpl-30), [Agent-Reach](#optional-agent-reach-integration-external-mit-live-reads) |
 | **Distribution and release** | Bun/Node runtime, packed tarball, SHA-256 + build-provenance attestation, GitHub Releases, MCP stdio server, DSH skills, plugin manifests, README/docs/scorecard/visuals/case studies | [Install](#install), [Release engineering](#release-engineering-and-distribution), [`docs/scorecard.md`](docs/scorecard.md) |
-| **Project truth and release gates** | 856-test suite + OS matrix CI, `validate:docs`, `validate:skills`, `check:generated`, `diagram:check`, `capsule:validate`, `pack:smoke`, `node:check`, `audit:prod`, `release:check`, `publish:dry` | [Development](#development), [Release engineering](#release-engineering-and-distribution) |
+| **Project truth and release gates** | 936-test suite + OS matrix CI, `validate:docs`, `validate:skills`, `check:generated`, `diagram:check`, `capsule:validate`, `pack:smoke`, `node:check`, `audit:prod`, `release:check`, `publish:dry` | [Development](#development), [Release engineering](#release-engineering-and-distribution) |
 
-**At a glance:** 20 CLI commands, 23 MCP tools, 17 skills, 37 modules / 5 phases /
-37 verifications in this repository, 913 tests / 46 files; the release tarball and
+**At a glance:** 20 CLI commands, 23 MCP tools, 17 skills, 38 modules / 5 phases /
+38 verifications in this repository, 936 tests / 47 files; the release tarball and
 packed CLI are checked by `pack:smoke`. Limits and honest evidence status are in
 [`docs/MATURITY.md`](docs/MATURITY.md) and [`docs/scorecard.md`](docs/scorecard.md).
 
@@ -741,6 +741,32 @@ mygrace reach read --url "https://example.com/article" --path .
   be partial or blocked. Login is never automated. CI tests use a fake
   Agent-Reach CLI; live smoke evidence is recorded in ADR-19.
 
+## Optional Oracles and browser E2E templates
+
+Two opt-in verification layers can be copied into a project's existing
+verification kit without changing MyGRACE core skills, CLI/MCP commands,
+default dependencies or CI:
+
+- **TanStack Oracles** — law/model/property/mutation-gap checking with explicit
+  authority and limits. Pin `@tanstack/oracles@0.0.7` (MIT, preview; Node >=20,
+  Vitest ^4.1, fast-check ^4) in the opting-in project. Templates:
+  [templates/verify-kit/oracles/README.md](templates/verify-kit/oracles/README.md).
+  The fail-closed wrapper resolves only the project-local binary, parses the
+  report (raw `oracle-gaps` exit 0 is not proof of passing laws), supports
+  `--strict` gaps, and keeps raw evidence under `.mygrace/evidence/`. No
+  `npx`, network fallback or auto-install.
+- **Playwright browser scenarios** — optional templates for the existing
+  `verify.mjs` scenario runner:
+  [templates/verify-kit/playwright/README.md](templates/verify-kit/playwright/README.md).
+  The project installs Playwright/browsers explicitly; the template fails
+  clearly when they are absent and never installs/downloads browsers.
+
+Mapping to requirements/contracts/V-M/evidence, wrapper semantics and
+limitations: [docs/harness/oracles-verification-bridge.md](docs/harness/oracles-verification-bridge.md).
+Both layers remain project code: review them and rerun human `mygrace trust`
+after wiring a check into `V-M-*`. Pinned Phase B pilot:
+[docs/oracles-pilot.md](docs/oracles-pilot.md).
+
 ## Verification readiness, provenance and freeze
 
 ### Verification kit and feature maps
@@ -999,7 +1025,7 @@ mygrace inspect module shard [--group-by type|status|prefix] [--apply] [--path <
 
 Measured on the synthetic large-project fixture (150 modules in 3 shards):
 `lint` ≈44 ms in-process, CLI `status` ≈137 ms, `module list` 150/150,
-`runCiGate` 0 findings. This repository stays flat (37 modules) and keeps its
+`runCiGate` 0 findings. This repository stays flat (38 modules) and keeps its
 `0 errors / 0 warnings` result, so sharding is opt-in, not required.
 
 ## Multi-language projects
@@ -1115,7 +1141,7 @@ bun run release:check           # release:check == ci (what a tag must pass befo
 bun run ci                      # all of the above (release gate)
 
 # repo self-check (dogfooding): the project's own docs/ graph
-# (37 modules, 5 phases, 37 verifications, 913 tests / 46 files; PASS)
+# (38 modules, 5 phases, 38 verifications, 936 tests / 47 files; PASS)
 bun run src/grace.ts ci --path .
 ```
 

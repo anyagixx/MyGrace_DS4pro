@@ -1,0 +1,119 @@
+// MyGRACE opt-in Oracles example (copy to docs/verification/oracles/<feature>.oracle.ts).
+//
+// Pinned compatibility for @tanstack/oracles@0.0.7:
+//   Node.js >= 20, Vitest >= 4.1, fast-check ^4, @tanstack/oracles@0.0.7.
+// Install those project-locally; do not add them to the MyGRACE repository.
+//
+// This is a complete minimal skeleton: replace the placeholders marked
+// PLACEHOLDER with the project's law, authority, limits, owned production
+// source/function, real driver call and meaningful observations. The oracle
+// file is project code: review it and map it to the owning V-M/contract
+// (see docs/harness/oracles-verification-bridge.md).
+//
+// The law, model, driver and check stay distinguishable (ORC-003):
+//   law      -> the promise, where it comes from, and what it does not claim
+//   histories-> generated + constructed boundary histories the law quantifies over
+//   model    -> independent expected result; never calls/copies production
+//   driver   -> calls the real production entry point and observes its effects
+//   check    -> compares observations to the model; only it returns a violation
+//   calibration -> a wrong trace/driver that check must reject under the law
+import { differs, oracleProperty, pass } from "@tanstack/oracles";
+import fc from "fast-check";
+
+// PLACEHOLDER: import the real production entry point, e.g.
+// import { double } from "../../../src/example";
+// Replace this local stand-in with the project import; keep the model below
+// independent of production.
+const double = (input: number): number => input * 2;
+
+// One history is one generated or constructed input case. Keep histories as
+// plain data so fast-check can shrink them.
+type History = { readonly input: number };
+type Expected = { readonly output: number };
+
+// The law identity used by check and calibrations. A calibration must name the
+// exact law string that check reports on rejection.
+const LAW = "example: every integer input doubles";
+
+oracleProperty<History, Expected>({
+  // Stable id, unique within this file. Do not build a shared registry list.
+  id: "example-doubles-input",
+
+  law: {
+    statement: "For every integer input in the bounded domain, the function returns twice that input.",
+    // PLACEHOLDER: cite the approved contract section or maintainer decision.
+    // Production output is evidence, never authority (ORC-001).
+    authority: "docs/requirements.xml#REQ-example or approved decision (replace)",
+    // Say what this oracle does not establish: out-of-domain inputs, errors,
+    // performance, concurrency, etc.
+    limits: "Integers from -1000 to 1000 only; does not establish behavior outside that range, error paths or cost bounds.",
+  },
+
+  // PLACEHOLDER: literal package-relative source or source#function list the
+  // oracle owns. The gap check reads this statically; never leave it empty.
+  owns: ["src/example.ts#double"],
+
+  histories: {
+    arbitrary: fc.record({ input: fc.integer({ min: -1_000, max: 1_000 }) }),
+    // Base run budget (scaled by the environment multiplier) and fixed seeds.
+    runs: 50,
+    fixedSeeds: [1],
+    // Declared states that the laws depend on; each needs a constructed history
+    // and driver observe("reach", state) when that state is entered.
+    states: ["zero"],
+    constructed: [
+      {
+        name: "zero-input",
+        enters: ["zero"],
+        // Return a value the arbitrary can take back so failures can shrink.
+        build: (generated) => ({ ...generated, input: 0 }),
+      },
+    ],
+  },
+
+  // Independent reference model. It receives history input, never production
+  // output and never the production implementation (ORC-002).
+  model: ({ input }) => ({ output: input * 2 }),
+
+  // Drive real production and record only observable public facts.
+  // `observe("reach", state)` reports declared states; never emit undeclared states.
+  driver: ({ input }, observe) => {
+    if (input === 0) observe("reach", "zero");
+    const actual = double(input); // PLACEHOLDER: call the real project code here
+    observe("output", actual);
+  },
+
+  // Judge every history: compare observations with the independent model.
+  // `differs(checkpoint, law, actual, expected, difference?)` returns a
+  // violation or undefined; `pass` means the law held.
+  check: (_plan, trace, expected) => {
+    const observed = trace.find((entry) => entry.checkpoint === "output")?.value;
+    return (
+      differs(
+        "output",
+        LAW,
+        observed,
+        expected.output,
+        "the observed output differs from the model's output",
+      ) ?? pass
+    );
+  },
+
+  // Demonstrate sensitivity (ORC-006): corrupt a real trace and require the
+  // check to reject it under this law. Bind the calibration to a history so it
+  // does not fall back to transitional candidate search.
+  calibrations: [
+    {
+      name: "wrong-output-is-rejected",
+      law: LAW,
+      difference: "output",
+      history: { constructed: "zero-input" },
+      corrupt: (trace) =>
+        trace.map((entry) =>
+          entry.checkpoint === "output"
+            ? { ...entry, value: (entry.value as number) + 1 }
+            : entry,
+        ),
+    },
+  ],
+});

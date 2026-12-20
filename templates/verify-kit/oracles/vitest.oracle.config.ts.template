@@ -1,0 +1,27 @@
+// MyGRACE opt-in Oracles Vitest config (copy to vitest.oracle.config.ts).
+//
+// Pinned compatibility for @tanstack/oracles@0.0.7:
+//   Node.js >= 20, Vitest >= 4.1, fast-check ^4, @tanstack/oracles@0.0.7.
+// Install those project-locally; do not add them to the MyGRACE repository.
+//
+// This config is intentionally separate from any project Vitest/Bun/Jest
+// config. Its include selects ONLY docs/verification/oracles/**/*.oracle.ts,
+// so the project's existing test suite is untouched.
+//
+// Run it only with the project-local Vitest binary:
+//   node_modules/.bin/vitest run --config vitest.oracle.config.ts
+// Never use npx or auto-install. The gap-check wrapper passes this same
+// --config path to the project-local oracle-gaps CLI.
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  test: {
+    include: ["docs/verification/oracles/**/*.oracle.ts"],
+    // Oracle files are project code and must actually run; an empty/typo
+    // include must fail instead of silently passing.
+    passWithNoTests: false,
+    // If the project needs a setup file for configureOracles (custom envPrefix,
+    // registry or retiredVariables), add it here, before any oracle imports:
+    // setupFiles: ["docs/verification/oracles/setup.ts"],
+  },
+});
