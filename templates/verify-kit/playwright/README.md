@@ -31,10 +31,15 @@ starting with `_`) with Node.
 4. Run it through the runner, for example:
 
    ```sh
-   node scripts/mygrace-verify/verify.mjs run --map <feature>/<scenario>
+   node scripts/mygrace-verify/verify.mjs run --map <feature>
    ```
 
-   or wire the reviewed runner command into the owning V-M `<module-checks>`.
+   `--map` matches one path segment under `docs/verification/scenarios/`: a
+   feature directory name (such as `checkout`) or a scenario file name (such as
+   `checkout.smoke.mjs`). A slash-separated value such as
+   `<feature>/<scenario>` matches nothing and the runner exits 0 with
+   `no scenario scripts for map ...`; omit `--map` to run every scenario. Wire
+   only the reviewed runner command into the owning V-M `<module-checks>`.
 
 ## Evidence
 

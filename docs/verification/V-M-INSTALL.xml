@@ -20,8 +20,8 @@
     <scenario-9 kind="success">guard stats aggregates mapped edits, warnings, denies, edit/all bypasses and gate clears from local audit.log, tolerates foreign lines, and reports local-only limits.</scenario-9>
     <scenario-5 kind="success">--node installs a Node MCP row (`command: node`, args dist/grace-mcp.mjs) and refuses with NODE_BUNDLE_MISSING when dist is absent; uninstall removes it.</scenario-5>
     <scenario-4 kind="failure">Uninstalling the panel restores the profile byte-for-byte, and a missing project/route/CLI/timeout renders the graceful "MyGRACE: not connected — reason" line rather than breaking the GUI.</scenario-4>
-    <scenario-6 kind="success">Workspace/worktree-aware panel: the browser client derives the active DSH session cwd (main-view session), sends ?path=&lt;cwd&gt; to /api/mygrace.status, refetches on workspace/worktree change and shows the project label instead of a globally remembered project.</scenario-6>
-    <scenario-7 kind="failure">When no active session/path exists the panel falls back to the existing resolution; a non-MyGRACE or invalid ?path= returns a clear error, not stale data.</scenario-7>
+    <scenario-14 kind="success">Workspace/worktree-aware panel: the browser client derives the active DSH session cwd (main-view session), sends ?path=&lt;cwd&gt; to /api/mygrace.status, refetches on workspace/worktree change and shows the project label instead of a globally remembered project.</scenario-14>
+    <scenario-15 kind="failure">When no active session/path exists the panel falls back to the existing resolution; a non-MyGRACE or invalid ?path= returns a clear error, not stale data.</scenario-15>
     <scenario-12 kind="success">setup install --pstack extracts the pinned pstack 0.15.51 archive to $DSH_HOME/pstack-pack, installs one bridge skill with the pack path rewritten for the chosen DSH home, leaves core skills/MCP unchanged, is idempotent, and --uninstall --pstack removes the managed pack and bridge.</scenario-12>
     <scenario-13 kind="failure">setup install --pstack refuses an existing unmanaged or differently pinned pstack-pack without overwriting it, and dry-run writes no pack or bridge.</scenario-13>
   </scenarios>
@@ -29,6 +29,15 @@
   <required-log-markers>
     <marker-1>CLI text output and JSON envelopes are asserted by the tests; no runtime log markers are emitted by library modules.</marker-1>
   </required-log-markers>
+
+  <counterexamples>
+    <counterexample scenario="scenario-2" baseline="fail" evidence="test/grace-install.test.ts: 'malformed YAML throws a ConfigError with exit code 2 and a refusal hint' and 'unparseable user YAML exits 2 and writes nothing (fatal preflight)' assert refusal before edits; 'ENOEXEC package manager fails the requested component with an actionable error' asserts a non-zero failed component" />
+    <counterexample scenario="scenario-13" baseline="fail" evidence="test/grace-install.test.ts: 'refuses an unmanaged existing pstack-pack and leaves it untouched' asserts PSTACK_PACK_UNMANAGED and preserved files; '--dry-run plans pstack without writing the pack or bridge' asserts no pack/bridge written" />
+  </counterexamples>
+
+  <evidence source="internal self-review; independent review NOT PERFORMED (docs/reviews/Phase-5.md)" generatedAt="2026-12-21">
+    <item>Source-level self-review of test/grace-install.test.ts, test/grace-install-e2e.test.ts and test/grace-panel.test.ts: malformed/read-only profile, byte-identical uninstall, panel failure matrix and pstack refusal paths are asserted; no independent verification performed.</item>
+  </evidence>
 
   <notes>
     <note-4>pstack installer coverage lives in test/grace-install.test.ts: pinned archive/pin/adapter/license extraction, bridge path rewriting, core-skill coexistence, idempotent reinstall, uninstall, dry-run and unmanaged-pack refusal. Archive extraction uses system `tar`, like the managed TrendRadar installer; tests are POSIX-only (skip on win32).</note-4>

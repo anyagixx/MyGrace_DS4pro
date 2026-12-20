@@ -1,0 +1,36 @@
+<!-- Canonical verification entry. <module-checks> is read by mygrace verify; commands are trust-gated (run `mygrace trust` after review). -->
+<V-M-SUPPLY MODULE="M-SUPPLY" PRIORITY="high" STATUS="done">
+  <test-files>
+    <file>test/supply-chain.test.ts</file>
+  </test-files>
+
+  <module-checks>
+    <check-1>bun test test/supply-chain.test.ts</check-1>
+  </module-checks>
+
+  <scenarios>
+    <scenario-1 kind="success">SBOM generation from package.json/bun.lock emits deterministic CycloneDX 1.5 JSON: repeated runs are byte-identical; metadata names mygrace-cli and its package version; every production component has name/version/purl and a license when package metadata provides one; devDependencies are excluded.</scenario-1>
+    <scenario-2 kind="success">Dependency graph includes production direct/transitive closure (including nested/versioned packages) without duplicates; optional --out writes the file; --check exits 0 when identical and 1 with SBOM_DRIFT when missing or changed.</scenario-2>
+    <scenario-3 kind="failure">Malformed/missing package.json or bun.lock fails with SBOM_INPUT_INVALID and writes no partial SBOM; invalid CLI usage exits 2.</scenario-3>
+    <scenario-4 kind="success">Workflow pin policy accepts only owner/repo@40-hex-SHA (comment allowed) for uses: entries (local ./ actions allowed) and flags floating tags such as @v4 as ACTION_NOT_PINNED; all committed .github/workflows files pass.</scenario-4>
+    <scenario-5 kind="success">Release workflow packs the tarball first, then generates/checks the SBOM so the packed tarball is unchanged, includes it in SHA256SUMS, release assets and provenance attestation; CI truth-checks generate/check the SBOM; README/release docs mention the SBOM and immutable action pins.</scenario-5>
+  </scenarios>
+
+  <required-log-markers>
+    <marker-1>CLI output uses concise PASS/FAIL lines and coded errors; no runtime log markers are required.</marker-1>
+  </required-log-markers>
+
+  <counterexamples>
+    <counterexample scenario="scenario-3" baseline="fail" evidence="test/supply-chain.test.ts: 'malformed input exits 1 with SBOM_INPUT_INVALID and no partial write' and 'rejects missing or malformed package.json and bun.lock inputs' assert coded failure and no partial write" />
+    <counterexample scenario="scenario-4" baseline="fail" evidence="test/supply-chain.test.ts: 'allows 40-hex SHA pins and local ./ actions, rejects floating refs', 'checkWorkflowText flags only floating uses: entries' and 'reports invalid workflow YAML instead of silently passing' assert ACTION_NOT_PINNED/WORKFLOW_YAML_INVALID" />
+  </counterexamples>
+
+  <evidence source="internal self-review; independent review NOT PERFORMED (docs/reviews/Phase-5.md)" generatedAt="2026-12-21">
+    <item>Direct run: bun test test/supply-chain.test.ts passed 16 tests (1647 expects); smoke generation produced 102 production components from bun.lock; current workflows pass the SHA pin policy; no independent verification performed.</item>
+  </evidence>
+
+  <notes>
+    <note-1>No new runtime dependency. Tests use temp dirs and fixture locks/workflows; network is not used by tests.</note-1>
+    <note-2>SBOM is a release artifact (not committed, not inside the packed tarball); pinned action SHAs are recorded in workflow comments and validated by tests.</note-2>
+  </notes>
+</V-M-SUPPLY>

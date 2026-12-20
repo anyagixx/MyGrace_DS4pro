@@ -1,6 +1,6 @@
 # MyGRACE — матрица функций: что делает, как вызывать, кому
 
-**Версия:** v4.25.0 · **Актуальный справочник:** [README — Complete tool and feature catalog](../README.md#complete-tool-and-feature-catalog)
+**Версия:** v4.26.0 · **Актуальный справочник:** [README — Complete tool and feature catalog](../README.md#complete-tool-and-feature-catalog)
 
 Это практическая карта всех поверхностей MyGRACE: CLI (20 команд), MCP (23 инструмента),
 17 навыков (skills), git/DSH/CI guardrails, опциональные интеграции и служебные
@@ -262,7 +262,7 @@
 | Команда | Что делает | Кому |
 |---|---|---|
 | `bun run typecheck` | `tsc --noEmit` (strict). | CI / H / A |
-| `bun test` | Полный тестовый набор (936 тестов / 47 файлов; 913 / 46 в v4.24.0). | CI / H / A |
+| `bun test` | Полный корневой тестовый набор (1012 тестов / 48 файлов; 936 / 47 в v4.25.0) + 18 demo / 3 файла через `test:demo`. | CI / H / A |
 | `bun run test:scoped` | Тесты `test/` (без demo). | H / A |
 | `bun run test:demo` | Интеграционные тесты `examples/demo-store`. | H / CI |
 | `bun run coverage:check` | Coverage gate (90% functions / 85% lines). | CI |
@@ -275,6 +275,8 @@
 | `bun run capsule:validate` | Валидация определений capsules. | CI |
 | `bun run node:check` | Сборка Node-бандлов + MCP/CLI smoke на Node. | CI |
 | `bun run audit:prod` | Аудит production-зависимостей (high+). | CI |
+| `bun run sbom` | Детерминированный CycloneDX 1.5 SBOM production-зависимостей в `dist/mygrace-sbom.cdx.json` (102 компонента на v4.26.0); `sbom:check` ловит дрейф (`SBOM_DRIFT`). | CI / H / релиз |
+| `bun run check` | `mygrace ci --path . --frozen` (включает проверку freeze и lint/status). | CI / H |
 | `bun run pack:smoke` | Упаковка tarball и smoke установленного CLI. | CI |
 | `bun run publish:dry` | Релизный артефакт: pack, import completeness, offline install, CLI smoke. | H / CI |
 | `bun run release:check` | Полный релизный gate (= `bun run ci`). | H / CI |
@@ -295,4 +297,4 @@
 - **Freeze — дисциплина дрейфа, а не неизменяемый ledger:** `--force` перезаписывает после ревью.
 - **Провенанс evidence — метаданные**, не криптографическое доказательство независимого ревью.
 - **TrendRadar — внешний GPL-3.0 процесс:** не входит в MIT-артефакты MyGRACE; 21 read-only инструмент разрешён, 10 сетевых/мутирующих/секретных исключены; промпт-инъекции из внешних новостей рассматриваются как untrusted data.
-- **Счётчики v4.25.0:** 20 CLI-команд, 23 MCP-инструмента, 17 skills, 38 модулей, 5 фаз (4 done, 1 wip), 38 верификаций, 936 тестов / 47 файлов (913 / 46 в v4.24.0). Опционально: M-ORACLES — Oracles 0.0.7 и Playwright шаблоны + pinned пилот (`docs/oracles-pilot.md`); pstack companion pack (`setup install --pstack`, ADR-20), ручная активация и шаблон стартового промпта (v4.24.0), verification bridge; Демо-store исправления (накопление stock, frozen catalog, внутренние пробелы в суммах) из v4.23.1; LIVE status panel теперь первый класс (`M-PANEL`/`V-M-PANEL`, multi-main-view фикс); из v4.22.0 — workspace-aware панель, CLI-only TrendRadar live/crawl и Agent-Reach адаптер; нормальные запросы TrendRadar/MCP остаются локальными read-only.
+- **Счётчики v4.26.0:** 20 CLI-команд, 23 MCP-инструмента, 17 skills, 39 модулей, 6 фаз (5 done, 1 pending — Phase-6 external), 39 верификаций, 1012 тестов / 48 файлов (+18 demo / 3), покрытие 91.4% functions / 87.54% lines. M-SUPPLY: SBOM + SHA-pinned Actions; M-ORACLES: Playwright и Oracles пилоты закрыты/ограничены честно; 11 критичных V-M с counterexamples; Phase-5 frozen; `--require-independent` остаётся предупреждением (NOT PERFORMED). Опционально: M-ORACLES — Oracles 0.0.7 и Playwright шаблоны + pinned пилот (`docs/oracles-pilot.md`); pstack companion pack (`setup install --pstack`, ADR-20), ручная активация и шаблон стартового промпта (v4.24.0), verification bridge; Демо-store исправления (накопление stock, frozen catalog, внутренние пробелы в суммах) из v4.23.1; LIVE status panel теперь первый класс (`M-PANEL`/`V-M-PANEL`, multi-main-view фикс); из v4.22.0 — workspace-aware панель, CLI-only TrendRadar live/crawl и Agent-Reach адаптер; нормальные запросы TrendRadar/MCP остаются локальными read-only.

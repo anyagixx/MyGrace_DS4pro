@@ -41,4 +41,5 @@
   <M-RADAR-INSTALL NAME="Managed TrendRadar installer" TYPE="INTEGRATION" STATUS="done" PATH="src/grace-radar-install.ts" DEPENDS="M-CONFIG,M-INTEGRATIONS,M-ERRORS" VERIFICATION_REF="V-M-RADAR-INSTALL" />
   <M-AGENT-REACH NAME="Agent-Reach live external tool" TYPE="INTEGRATION" STATUS="done" PATH="src/grace-agent-reach.ts" DEPENDS="M-CONFIG,M-INTEGRATIONS,M-ERRORS,M-COMMON,M-TEST" VERIFICATION_REF="V-M-AGENT-REACH" />
   <M-ORACLES NAME="Optional Oracles and browser E2E verification templates" TYPE="UTILITY" STATUS="done" PATH="templates/verify-kit/verify.mjs.template" DEPENDS="" VERIFICATION_REF="V-M-ORACLES" />
+  <M-SUPPLY NAME="Release supply chain and SBOM" TYPE="UTILITY" STATUS="done" PATH="scripts/gen-sbom.ts" DEPENDS="" VERIFICATION_REF="V-M-SUPPLY" />
 </GraphIndex>

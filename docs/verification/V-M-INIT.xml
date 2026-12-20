@@ -17,12 +17,20 @@
     <scenario-8 kind="success">--from-code --verify-kit writes playbook, guides and a runner that passes/fails scenarios and records evidence; _kit.mjs isolates a localhost service, runs CLI, writes evidence and stops only its own process group; --verify-kit without --from-code exits 2.</scenario-8>
     <scenario-6 kind="failure">--from-code with no source files exits 2 with an actionable usage error.</scenario-6>
     <scenario-7 kind="success">Test discovery excludes __init__.py/conftest.py, matches nested parent dirs and maps all tests for a single-module draft; 35+ test files are packed so V stays within 60 lines.</scenario-7>
-    <scenario-6 kind="success">JS/TS --from-code detects package manager/test runner, cleans route-bracket names, infers relative-import dependencies, and writes planned test placeholders for unmatched modules without bare bun commands.</scenario-6>
+    <scenario-9 kind="success">JS/TS --from-code detects package manager/test runner, cleans route-bracket names, infers relative-import dependencies, and writes planned test placeholders for unmatched modules without bare bun commands.</scenario-9>
   </scenarios>
 
   <required-log-markers>
     <marker-1>CLI text output (created/skipped lines) is asserted by the test; no runtime log markers are emitted by library modules.</marker-1>
   </required-log-markers>
+
+  <counterexamples>
+    <counterexample scenario="scenario-2" baseline="fail" evidence="test/grace-init.test.ts: 'is idempotent without --force: existing files are skipped, not overwritten' asserts skipped and preserved AGENTS.md; 'appends a note instead of rewriting an existing .gitignore' asserts the existing .gitignore is unchanged" />
+  </counterexamples>
+
+  <evidence source="internal self-review; independent review NOT PERFORMED (docs/reviews/Phase-5.md)" generatedAt="2026-12-21">
+    <item>Source-level self-review of test/grace-init.test.ts: skip/force overwrite, .gitignore preservation, --from-code empty-source exit 2 and --verify-kit usage error are asserted; no independent verification performed.</item>
+  </evidence>
 
   <notes>
     <note-1>Release-level end-to-end coverage (packaged CLI, setup init, lint) lives in scripts/pack-smoke.ts (gate G1), not in this module verification.</note-1>

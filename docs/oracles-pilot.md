@@ -297,3 +297,101 @@ The lead applied the non-oracle fixes after this pilot:
   check (it does not assert the error message or declare a work bound); it is
   left as an explicit project-law decision and the pilot still does not claim
   `--strict` green.
+
+## Addendum — 2026-12-21 (local; UTC run IDs 2026-12-20T21:24Z–21:29Z): strict-gap resolution
+
+**Status:** The open `extra-work` gap described above was closed truthfully in
+the scratch oracle. The scratch pilot now reports **0 gaps** and `--strict`
+exits **0** with all 25 mutants killed. The original findings above are kept
+unchanged; this addendum records only the subsequent change and measurements.
+The wrapper/config templates in this repository were not changed for this
+step, and no main-repo dependency, index, V-M, module or plan file was edited.
+
+### Authority and change
+
+The open gap was mutation `src/money/index.ts:M3` (line 34): forcing
+`if (text === "")` false falls through to the regex, which still throws
+`MoneyError`, so the original law (which observed only the error name) could
+not distinguish the empty-input guard's message from the fall-through message.
+The project's V-M-MONEY test file (`src/money/index.test.ts`) already asserts
+both exact messages: `parseAmount("   ")` must throw `"amount must not be
+empty"` and `parseAmount("-1")` must throw `"amount must not be negative"`.
+Strengthening the law to observe these messages uses project authority, not
+production output. A `work: { ratio }` cost law was considered and rejected as
+the primary fix: the guard is an input-validation branch that produces a
+distinct public error message, not merely a speed-only shortcut, and the
+message is the observable difference the project test already fixes.
+
+Changed only `/tmp/oracles-pilot/docs/verification/oracles/money.oracle.ts`
+(scratch):
+
+- `ParseObservation` gained an optional `message` for rejected outcomes.
+- The `money-parse-law` statement, authority and limits now owe the exact
+  messages `"amount must not be empty"` (empty category) and `"amount must not
+  be negative"` (negative category), citing
+  `docs/verification/V-M-MONEY.xml` and its test file `src/money/index.test.ts`.
+  The limits state that the project test asserts the empty message on
+  whitespace-only input and the negative message on `"-1"`, and that the oracle
+  applies those messages across each category's declared histories; the
+  over-precise, internal-space and non-numeric categories still assert only the
+  `MoneyError` name.
+- The independent model returns the expected message for the `empty` and
+  `negative` categories; the driver records the thrown message only for those
+  categories, so the remaining categories still compare error name only.
+- Added calibration `wrong-empty-message-is-rejected` on the constructed
+  `empty-amount` history, corrupting the message to the fall-through
+  `"invalid amount: "` to prove the law rejects a wrong empty message.
+
+### Measured commands and results
+
+Before the change (fresh reruns in the same scratch project, before editing the
+oracle):
+
+| Command (from `/tmp/oracles-pilot`) | Exit | Wall | Result / evidence |
+|---|---:|---:|---|
+| `node scripts/mygrace-verify/run-oracles.mjs --source src/money/index.ts --seed 1` | 0 | 0.88s | baseline 43 tests passed; 25 results, 24 killed, **1 gap (extra-work=1)**, 0 unowned; evidence `.mygrace/evidence/2026-12-20T21-24-34-303Z-118301/oracles` |
+| `node scripts/mygrace-verify/run-oracles.mjs --source src/money/index.ts --seed 1 --strict` | 1 | 1.83s | `FAIL oracles: ORACLES_GAPS_STRICT 1 open gap in --strict mode; ...`; evidence `.mygrace/evidence/2026-12-20T21-24-19-468Z-117655/oracles` |
+
+After the change:
+
+| Command (from `/tmp/oracles-pilot`) | Exit | Wall | Result / evidence |
+|---|---:|---:|---|
+| `node_modules/.bin/vitest run --config vitest.oracle.config.ts` | 0 | 0.30s | 44 tests passed (19ms test time; Vitest duration 140ms); adds the new calibration test to the previous 43 |
+| `node scripts/mygrace-verify/run-oracles.mjs --source src/money/index.ts --seed 1` | 0 | 0.89s | `PASS oracles: baseline 1 test file passed; 25 results, 25 killed, 0 gaps, 0 unowned`; `provisional:false`, baseline 44 passed / 0 failed, `mutantSeconds: 0.017`; evidence `.mygrace/evidence/2026-12-20T21-29-52-089Z-124137/oracles` |
+| `node scripts/mygrace-verify/run-oracles.mjs --source src/money/index.ts --seed 1 --strict` | 0 | 0.90s | same counts; `provisional:false`, baseline 44 passed / 0 failed, `mutantSeconds: 0.019`; evidence `.mygrace/evidence/2026-12-20T21-29-52-991Z-124275/oracles` |
+| `node scripts/mygrace-verify/run-oracles.mjs --source src/money/index.ts --seed 1 --no-mutants` | 0 | 0.34s | `PASS oracles: --no-mutants baseline passed with local vitest (vitest.oracle.config.ts); no gap analysis was run`; evidence `.mygrace/evidence/2026-12-20T21-29-36-772Z-123920/oracles` |
+
+The first post-edit default run (`...21-29-34-107Z-123694/oracles`) also
+exited 0 with the same 25 killed / 0 gaps and baseline 44 passed, but took
+1.76s with `mutantSeconds: 0.475`; the repeated warm runs in the table above
+took 0.89s/0.90s with `mutantSeconds: 0.017/0.019`. All post-edit `results.json`
+reports had `provisional:false`, one baseline entry
+`{file:"docs/verification/oracles/money.oracle.ts", passed:44, failed:0}`, and
+only `killed` outcomes.
+
+The previously surviving mutant is now killed:
+
+- `money/index.ts:M3` (line 34, operator `if-false`, anchor
+  `if ( text === "" ) throw new MoneyError ( "amount must not be empty" ) ;`)
+  has `outcome:"killed"`, `by:["money-parse-law > fixed seed 1: empty-amount"]`
+  in the strict report
+  `.mygrace/evidence/2026-12-20T21-29-52-991Z-124275/oracles/results.json`.
+
+### Truthfulness and remaining limits
+
+- `--strict` green is now claimed **only** for this scratch demo oracle at seed
+  1, under its declared bounded grammar (strings, bounded ranges, fixed
+  non-numeric literals). It is not a proof outside those bounds.
+- Exact messages remain unasserted for the over-precise, internal-space and
+  non-numeric rejection categories because the project tests establish only
+  the `MoneyError` class there; no production-derived message was added as
+  authority.
+- No work bound was declared; the guard is covered by the message assertion.
+- This addendum changes only the scratch oracle and this report. The wrapper,
+  Vitest config, templates and Phase A tests in the main repository were not
+  modified by this step; `--no-mutants` remains baseline-only and does not
+  apply seed/source scoping or strict. V-M-ORACLES note-4 and the M-ORACLES
+  module notes were written before this addendum and still describe the
+  pre-addendum open gap; this task did not edit them (out of its write scope).
+- Evidence remains local under `/tmp/oracles-pilot/.mygrace/evidence/` and is
+  not committed.

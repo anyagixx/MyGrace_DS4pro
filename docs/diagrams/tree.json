@@ -3,7 +3,7 @@
   "diagram_type": "tree",
   "meta": {
     "title": "MyGRACE — MyGRACE module tree",
-    "subtitle": "38 modules · 6 capability groups",
+    "subtitle": "39 modules · 6 capability groups",
     "output": "tree.html"
   },
   "layout": {
@@ -16,7 +16,7 @@
     {
       "id": "root",
       "label": "MyGRACE",
-      "sublabel": "38 modules"
+      "sublabel": "39 modules"
     },
     {
       "id": "group-core-logic",
@@ -52,7 +52,7 @@
       "id": "group-utility",
       "label": "Utilities",
       "parent": "root",
-      "sublabel": "9 modules"
+      "sublabel": "10 modules"
     },
     {
       "id": "M-AGENT-REACH",
@@ -259,6 +259,12 @@
       "sublabel": "M-STATUS · src/grace-status.ts"
     },
     {
+      "id": "M-SUPPLY",
+      "label": "Release supply chain and SBOM",
+      "parent": "group-utility",
+      "sublabel": "M-SUPPLY · scripts/gen-sbom.ts"
+    },
+    {
       "id": "M-TEST",
       "label": "Trusted command execution",
       "parent": "group-core-logic",
@@ -289,15 +295,15 @@
       "title": "Tree",
       "items": [
         "6 capability groups",
-        "38 modules"
+        "39 modules"
       ]
     },
     {
       "dot": "emerald",
       "title": "Verification",
       "items": [
-        "38/38 modules verified",
-        "51 declared test files"
+        "39/39 modules verified",
+        "52 declared test files"
       ]
     }
   ]

@@ -1,0 +1,41 @@
+<!-- Module contract for M-SUPPLY. Target 30-80 lines (sizeBudgets.module); keep it a contract, not an implementation log. -->
+<M-SUPPLY NAME="Release supply chain and SBOM" TYPE="UTILITY" STATUS="done">
+  <purpose>Generate a deterministic CycloneDX SBOM for the production dependency closure and enforce immutable GitHub Actions pinning plus SBOM release assets, without adding runtime dependencies or changing trust semantics.</purpose>
+  <path>scripts/gen-sbom.ts</path>
+  <depends></depends>
+  <verification-ref>V-M-SUPPLY</verification-ref>
+
+  <annotations>
+    <fn-generateSbom PURPOSE="Build a deterministic CycloneDX 1.5 JSON document (components sorted by name, no volatile timestamps) for production dependencies resolved from bun.lock/package.json, including name, version, purl and license when available; dev dependencies excluded." />
+    <fn-checkSbom PURPOSE="Generate the expected SBOM in memory and compare with the target file (default dist/release SBOM path) without writing; nonzero when missing or drifted." />
+    <fn-workflowPinCheck PURPOSE="Reject floating workflow actions refs: every .github/workflows uses: must be owner/repo@40-hex-SHA with an optional version comment; local ./ actions allowed." />
+  </annotations>
+
+  <CrossLink to="M-CI" relation="Release/CI workflows call the SBOM gate and pin Actions; ci remains trust-free by default and carries no new project risks." />
+  <CrossLink to="M-INSTALL" relation="Local installation and release tarball are unchanged; SBOM is attached to GitHub Releases, not added to runtime dependencies." />
+
+  <contract>
+    <purpose>Make shipped release artifacts inspectable and reduce supply-chain drift while keeping the CLI offline and dependency-light.</purpose>
+    <inputs>
+      <param name="lockfile" type="file" description="package.json and bun.lock; installed node_modules package manifests provide license metadata when available." />
+      <param name="out" type="string" description="Optional output path for sbom generation; default dist/mygrace-sbom.cdx.json outside the packed tarball (tarball is packed before SBOM generation). --check compares against the target without writing." />
+      <param name="root" type="string" description="Additive --root <dir> (default cwd) used by tests/fixtures to generate against a fixture package.json/bun.lock without touching the repo." />
+    </inputs>
+    <outputs>
+      <param name="sbom" type="file" description="Deterministic CycloneDX 1.5 JSON with bomFormat/specVersion/version, metadata component (mygrace-cli at package.json version), sorted production components and dependency graph; bytes repeat across runs." />
+      <param name="exit" type="number" description="0 on success or matching --check; 1 on drift/malformed input/policy violation; 2 on usage error." />
+    </outputs>
+    <errors>
+      <error code="SBOM_INPUT_INVALID" description="package.json/bun.lock missing or malformed; no partial file is written." />
+      <error code="SBOM_DRIFT" description="--check found a missing or different SBOM file." />
+      <error code="ACTION_NOT_PINNED" description="A workflow uses: ref is not a 40-hex commit SHA." />
+    </errors>
+  </contract>
+
+  <notes>
+    <note-1>Phase-5 step-34: scripts/gen-sbom.ts, test/supply-chain.test.ts, package.json sbom/sbom:check scripts, CI/release workflow updates, SBOM release asset and README/release docs; no new runtime dependency.</note-1>
+    <note-2>Production closure includes direct and transitive production packages from bun.lock, excludes devDependencies; SBOM is attached to the GitHub Release with SHA256SUMS and provenance; packed CLI contents stay unchanged.</note-2>
+    <note-3>Workflow pin policy covers all .github/workflows/*.yml uses: entries; SHA resolution is verified against upstream tags at implementation time and recorded in tests/comments.</note-3>
+    <note-4>Tests assert installed node_modules license metadata (present in CI/install); SBOM generation still succeeds without node_modules, omitting license fields. The SBOM is generated after packing so the packed tarball is unchanged.</note-4>
+  </notes>
+</M-SUPPLY>

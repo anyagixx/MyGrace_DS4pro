@@ -19,6 +19,14 @@
     <marker-1>CLI text output and JSON envelopes are asserted by the tests; no runtime log markers are emitted by library modules.</marker-1>
   </required-log-markers>
 
+  <counterexamples>
+    <counterexample scenario="scenario-2" baseline="fail" evidence="test/grace-test.test.ts: 'untrusted project is refused (no execution) and returns a stable code' asserts UNTRUSTED_PROJECT; 'shell metacharacter commands are refused under trust unless --allow-commands' asserts SHELL_COMMAND_REFUSED; test/grace-security.test.ts: 'untrusted project: a malicious repository script is listed but NOT executed' asserts exit 2 and no marker" />
+  </counterexamples>
+
+  <evidence source="internal self-review; independent review NOT PERFORMED (docs/reviews/Phase-5.md)" generatedAt="2026-12-21">
+    <item>Source-level self-review of test/grace-test.test.ts, test/grace-trust.test.ts and test/grace-security.test.ts: refusal and argv-injection negative tests assert UNTRUSTED_PROJECT and SHELL_COMMAND_REFUSED before execution; no independent verification performed.</item>
+  </evidence>
+
   <notes>
     <note-1>Covered by test/grace-test.test.ts, test/grace-trust.test.ts, test/grace-security.test.ts.</note-1>
   </notes>

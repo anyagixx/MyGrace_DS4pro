@@ -18,6 +18,14 @@
     <marker-1>CLI text output and JSON envelopes are asserted by the tests; no runtime log markers are emitted by library modules.</marker-1>
   </required-log-markers>
 
+  <counterexamples>
+    <counterexample scenario="scenario-2" baseline="fail" evidence="test/grace-ci.test.ts: 'fails on a missing verification test file' asserts TEST_FILE_MISSING and exit 1; 'fails on malformed index XML (lint finding, exit 1)' asserts XML_INVALID; 'refuses trust-gated tests without trust and returns exit 2' asserts UNTRUSTED_PROJECT and exit 2" />
+  </counterexamples>
+
+  <evidence source="internal self-review; independent review NOT PERFORMED (docs/reviews/Phase-5.md)" generatedAt="2026-12-21">
+    <item>Source-level self-review of test/grace-ci.test.ts: tests assert coverage-gap findings, XML lint findings, trust refusal exit 2 and honest covered-vs-verified wording; no independent verification performed.</item>
+  </evidence>
+
   <notes>
     <note-1>Covered by test/grace-ci.test.ts (13 tests: coverage checks, gate exit codes, trust refusal exit 2, CLI e2e on the demo project).</note-1>
     <note-2>CI is the single gate referenced by ROADMAP release checklist G3/G4/G5 and by AGENTS.md commands.</note-2>

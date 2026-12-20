@@ -597,6 +597,98 @@ describe("generic XML tags", () => {
   });
 });
 
+// ─── 7b. Requirement integrity ─────────────────────────────────────────
+
+describe("requirement integrity", () => {
+  test("duplicate use-case ids are DUPLICATE_REQUIREMENT_ID errors (UC-006/UC-007 regression)", () => {
+    const root = project({
+      files: {
+        "docs/requirements.xml": [
+          `<RequirementsAnalysis VERSION="2.0.0">`,
+          `  <UseCases>`,
+          `    <UC-006><Action>first</Action></UC-006>`,
+          `    <UC-007><Action>second</Action></UC-007>`,
+          `    <UC-015><Action>third</Action></UC-015>`,
+          `    <UC-006><Action>duplicate six</Action></UC-006>`,
+          `    <UC-007><Action>duplicate seven</Action></UC-007>`,
+          `  </UseCases>`,
+          `</RequirementsAnalysis>`,
+          ``,
+        ].join("\n"),
+      },
+    });
+    const duplicates = findingsFor(root, relaxedConfig()).filter((item) => item.code === "DUPLICATE_REQUIREMENT_ID");
+    expect(duplicates.length).toBe(2);
+    for (const item of duplicates) {
+      expect(item.severity).toBe("error");
+      expect(item.file).toBe("docs/requirements.xml");
+      expect(item.hint).toBeTruthy();
+    }
+    const messages = duplicates.map((item) => item.message).join("\n");
+    expect(messages).toContain("UC-006");
+    expect(messages).toContain("UC-007");
+    expect(messages).toContain("appears 2 times");
+  });
+
+  test("unique requirement ids pass (and a missing requirements file stays quiet)", () => {
+    const root = project({
+      files: {
+        "docs/requirements.xml": [
+          `<RequirementsAnalysis VERSION="2.0.0">`,
+          `  <UseCases>`,
+          `    <UC-001><Action>first</Action><RelatedModules>M-A,M-B</RelatedModules></UC-001>`,
+          `    <UC-002><Action>second</Action></UC-002>`,
+          `  </UseCases>`,
+          `</RequirementsAnalysis>`,
+          ``,
+        ].join("\n"),
+      },
+    });
+    expect(findingsFor(root, relaxedConfig()).filter((item) => item.code === "DUPLICATE_REQUIREMENT_ID")).toEqual([]);
+
+    const withoutRequirements = project();
+    expect(
+      findingsFor(withoutRequirements, relaxedConfig()).filter((item) => item.code === "DUPLICATE_REQUIREMENT_ID")
+    ).toEqual([]);
+  });
+
+  test("comments, text and non-UC tags mentioning UC ids are not false positives", () => {
+    const root = project({
+      files: {
+        "docs/requirements.xml": [
+          `<RequirementsAnalysis VERSION="2.0.0">`,
+          `  <!-- <UC-006>commented copy</UC-006> <UC-006>second commented copy</UC-006> -->`,
+          `  <UseCases>`,
+          `    <UC-006>`,
+          `      <Action>Mentions UC-006 and UC-007 in prose only.</Action>`,
+          `      <RelatedModules>UC-006,UC-007,M-A</RelatedModules>`,
+          `    </UC-006>`,
+          `    <UC-007><Action>second</Action></UC-007>`,
+          `  </UseCases>`,
+          `  <Trace>`,
+          `    <Mapping ref="UC-006" target="M-A" />`,
+          `    <Mapping ref="UC-007" target="M-B" />`,
+          `  </Trace>`,
+          `</RequirementsAnalysis>`,
+          ``,
+        ].join("\n"),
+      },
+    });
+    expect(findingsFor(root, relaxedConfig()).filter((item) => item.code === "DUPLICATE_REQUIREMENT_ID")).toEqual([]);
+  });
+
+  test("malformed requirements still surface XML_INVALID without duplicate findings", () => {
+    const root = project({
+      files: {
+        "docs/requirements.xml": `<RequirementsAnalysis><UseCases><UC-006><Action>broken</UC-006></UseCases></RequirementsAnalysis>\n`,
+      },
+    });
+    const found = codes(findingsFor(root, relaxedConfig()));
+    expect(found).toContain("XML_INVALID");
+    expect(found).not.toContain("DUPLICATE_REQUIREMENT_ID");
+  });
+});
+
 // ─── 8. Semantic markup ────────────────────────────────────────────────
 
 describe("semantic markup detectors", () => {

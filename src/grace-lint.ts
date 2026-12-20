@@ -21,6 +21,7 @@
  * - UNPAIRED_BLOCK / BLOCK_NAME_MISMATCH / STRAY_END_BLOCK /
  *   MISSING_MODULE_CONTRACT / CONTRACT_FIELD_MISSING / FILE_UNREADABLE /
  *   GENERIC_XML_TAG / CONFIG_INVALID
+ * - DUPLICATE_REQUIREMENT_ID
  *
  * Exit codes follow `grace-errors` (ADR-3): 0 ok, 1 findings, 2 usage/config,
  * 3 internal. `--strict` promotes warnings to exit 1. `--format json` prints the
@@ -46,6 +47,7 @@
 //   lintVerificationRefs()         — verification ref integrity (all refs, both directions)
 //   lintDeprecatedModuleChecks()   — legacy <module-checks> in module files (warning)
 //   lintXmlTags()                  — generic XML tag conventions (warning)
+//   lintRequirementIds()           — duplicate <UC-...> ids in docs/requirements.xml (error)
 //   lintMarkup()                   — semantic markup over configured source dirs
 //   collectLintIssues()            — aggregate every detector (compatible with v1 signature)
 //   resolveChangedFiles()          — --changed scope from git or explicit --files
@@ -62,6 +64,8 @@
 //          sources, Scope line + data.scope {changed, scanned, skipped} envelope.
 //   v1.3.1 — CRLF-safe markup analysis: Windows checkouts (git core.autocrlf) no longer lose
 //          MODULE_CONTRACT fields or block markers (the analysis normalises line endings).
+//   Requirement integrity — duplicate <UC-...> ids in docs/requirements.xml are reported as
+//          DUPLICATE_REQUIREMENT_ID; structural XML keeps comments/other tags out.
 // END_CHANGE_SUMMARY
 
 import { createHash } from "node:crypto";
@@ -1378,6 +1382,46 @@ export function lintXmlTags(root: string, config?: MyGraceConfig): LintIssue[] {
   return issues;
 }
 
+// ─── Detector: requirement integrity ────────────────────────────────────
+
+/** Use-case id tag grammar in docs/requirements.xml: `<UC-001>`, `<UC-017>`, ... */
+const REQUIREMENT_ID_RE = /^UC-[A-Za-z0-9][A-Za-z0-9_-]*$/;
+
+/**
+ * Requirement integrity: duplicate `<UC-...>` element ids in
+ * `docs/requirements.xml` are errors. The structural XML tree is used, so
+ * comments and other tags/text that merely mention a UC id are not counted.
+ * Missing or malformed requirements keep the existing behavior (no extra
+ * finding here; malformed XML is reported as XML_INVALID by lintXmlFiles).
+ */
+export function lintRequirementIds(root: string): LintIssue[] {
+  const requirementsRel = "docs/requirements.xml";
+  const requirementsPath = join(root, "docs", "requirements.xml");
+  if (!existsSync(requirementsPath)) return [];
+  const read = readFileSafe(requirementsPath);
+  if (!read.ok) return []; // FILE_UNREADABLE reported by lintXmlFiles
+  const parsed = tryParseXml(read.content, requirementsPath);
+  if (!parsed.ok) return []; // XML_INVALID reported by lintXmlFiles
+
+  const counts = new Map<string, number>();
+  for (const element of parsed.document.elements) {
+    if (!REQUIREMENT_ID_RE.test(element.tag)) continue;
+    counts.set(element.tag, (counts.get(element.tag) ?? 0) + 1);
+  }
+
+  const issues: LintIssue[] = [];
+  for (const [id, count] of counts) {
+    if (count <= 1) continue;
+    issues.push(
+      finding("error", "DUPLICATE_REQUIREMENT_ID", `Duplicate requirement id: ${id} appears ${count} times in ${requirementsRel}`, {
+        file: requirementsRel,
+        hint: "Keep exactly one <UC-...> element per id; renumber or merge the duplicate requirement.",
+      })
+    );
+  }
+  return issues;
+}
+
 // ─── Detector: semantic markup in source files ──────────────────────────
 
 function resolveConfig(root: string, config?: MyGraceConfig): MyGraceConfig {
@@ -1789,6 +1833,7 @@ export function collectLintIssues(
     issues.push(...lintVerificationRefs(root));
     issues.push(...lintDeprecatedModuleChecks(root));
     issues.push(...lintXmlTags(root, cfg));
+    issues.push(...lintRequirementIds(root));
     issues.push(...lintFeatureMaps(root));
   } else if (!allowMissingDocs) {
     for (const indexFile of ["graph-index.xml", "plan-index.xml", "verification-index.xml"]) {

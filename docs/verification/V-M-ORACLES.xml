@@ -20,10 +20,19 @@
     <marker-1>Wrapper/template CLI output uses concise PASS/FAIL/evidence lines; no runtime log markers are required from library modules.</marker-1>
   </required-log-markers>
 
+  <counterexamples>
+    <counterexample scenario="scenario-3" baseline="fail" evidence="test/oracles-templates.test.ts: 'missing local binary fails closed and never falls back to PATH' asserts ORACLES_MISSING and exit 2; 'nonzero oracle-gaps exits 1/2/3 are propagated even when a report exists' asserts propagated exits; 'fails closed on baseline failure, failed count, provisional report and excluded failures' asserts ORACLES_BASELINE_FAILED and exit 1" />
+  </counterexamples>
+
+  <evidence source="internal self-review; independent review NOT PERFORMED (docs/reviews/Phase-5.md)" generatedAt="2026-12-21">
+    <item>Source-level self-review of test/oracles-templates.test.ts: fake local-binary/report tests exercise fail-closed missing-tool, report, baseline and --strict open-gap paths, plus Playwright failure paths; no independent verification performed.</item>
+  </evidence>
+
   <notes>
     <note-1>Tests in test/oracles-templates.test.ts use fake local-binary/report fixtures to cover wrapper argument, exit and fail-closed semantics; real package behavior is exercised in the opt-in Phase B pilot, not in MyGRACE CI.</note-1>
     <note-2>Core invariants: no added dependency in package.json/bun.lock, no new CLI/MCP/skill count, no auto-install/network fallback, evidence gitignored, trust human after reviewing any wired check.</note-2>
     <note-3>Pilot and wrapper tests are intentionally separate: MyGRACE CI stays fast/offline; Oracle files remain project code, not new core modules.</note-3>
-    <note-4>Phase B found and the wrapper/docs now record that --no-mutants is a baseline-only local Vitest mode over all oracle files (no seed/source scoping or strict); the scratch pilot's strict run exposed one extra-work gap in its demo oracle, so strict green is not claimed and the gap is left for the project law decision.</note-4>
+    <note-4>Phase B follow-up: --no-mutants remains baseline-only over all oracle files (no seed/source scoping or strict); the scratch demo oracle's strict extra-work gap was closed truthfully by asserting the V-M-MONEY authority-defined MoneyError messages (seed 1: 25 results, 25 killed, 0 gaps; default and --strict exit 0). Original findings remain in docs/oracles-pilot.md; strict green is claimed only for that bounded scratch oracle/generator.</note-4>
+    <note-5>Real Chromium headless-shell Playwright run of the template and runner is recorded in docs/playwright-pilot.md (single browser/context/page; no other browsers/mobile/HTTPS; README --map example corrected after the run).</note-5>
   </notes>
 </V-M-ORACLES>

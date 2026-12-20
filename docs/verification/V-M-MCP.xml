@@ -18,6 +18,14 @@
     <marker-1>CLI text output and JSON envelopes are asserted by the tests; no runtime log markers are emitted by library modules.</marker-1>
   </required-log-markers>
 
+  <counterexamples>
+    <counterexample scenario="scenario-2" baseline="fail" evidence="test/grace-mcp-runtime.test.ts: 'missing required argument → structured INVALID_TOOL_ARGUMENTS, no undefined CLI call' asserts isError true; 'CLI failures keep stdout/stderr details and the exit code (H-8)' asserts MYGRACE_EXIT_1 and preserved stderr" />
+  </counterexamples>
+
+  <evidence source="internal self-review; independent review NOT PERFORMED (docs/reviews/Phase-5.md)" generatedAt="2026-12-21">
+    <item>Source-level self-review of test/grace-mcp-runtime.test.ts: stdio tests assert initialize/list/call with empty PATH, structured argument errors and preserved CLI stderr/exit code; no independent verification performed.</item>
+  </evidence>
+
   <notes>
     <note-1>Covered by test/grace-mcp-runtime.test.ts.</note-1>
     <note-2>v4.0: read-only trust and no MCP unsafe override are asserted in the same runtime test file.</note-2>

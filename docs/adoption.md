@@ -24,7 +24,7 @@ self-owned benchmarks.
 4. Record results and limitations in an issue using the "Adoption report"
    template.
 
-## Current evidence (v4.25.0)
+## Current evidence (v4.26.0)
 
 Product scorecard (Big Tech lens, evidence-based RAG): [`docs/scorecard.md`](scorecard.md).
 
@@ -39,6 +39,7 @@ Product scorecard (Big Tech lens, evidence-based RAG): [`docs/scorecard.md`](sco
   market validation. The protocol and report templates are in
   [`docs/adoption-kit.md`](adoption-kit.md); contributions are welcome via the
   External case study / External security review issue templates.
+- v4.26.0 hardening evidence (author-run, not external adoption): deterministic production SBOM attached to releases, SHA-pinned GitHub Actions, 11 critical V-M counterexamples/self-review evidence (independent review NOT PERFORMED), real Chromium headless-shell Playwright pilot (`docs/playwright-pilot.md`), Oracles strict-gap closure (`docs/oracles-pilot.md`), 1012 root tests / 48 files, coverage 91.4% functions / 87.54% lines, Phase-5 frozen; external adoption/independent review remain Phase-6 (0 external users).
 - Internal evaluation on a real OSS repo: [`docs/case-studies/pallets-click.md`](case-studies/pallets-click.md) (author-run, **not** an external user/evaluator) — used to find and fix test-mapping and verification-budget bugs.
 - Independent tokenizer library measurement (`gpt-tokenizer` o200k_base, author-run): real token reductions 91/54/44/0% on the 3-module demo, see README.
 - v4.1.0–v4.6.0 adds `setup init --from-code` onboarding; it drafts a lint-clean map

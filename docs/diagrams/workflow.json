@@ -3,7 +3,7 @@
   "diagram_type": "workflow",
   "meta": {
     "title": "MyGRACE — MyGRACE delivery plan",
-    "subtitle": "5 phases · 69 steps",
+    "subtitle": "6 phases · 81 steps",
     "output": "workflow.html"
   },
   "lanes": [
@@ -26,6 +26,10 @@
     {
       "id": "phase-5",
       "label": "Phase-5 · Hardening and product evidence"
+    },
+    {
+      "id": "phase-6",
+      "label": "1 more phases"
     }
   ],
   "nodes": [
@@ -71,7 +75,16 @@
       "col": 5,
       "type": "backend",
       "label": "Hardening and product evidence",
-      "sublabel": "31 steps · wip",
+      "sublabel": "37 steps · done",
+      "width": 300
+    },
+    {
+      "id": "node-phase-6-more",
+      "lane": "phase-6",
+      "col": 5,
+      "type": "backend",
+      "label": "1 more phase",
+      "sublabel": "Phase-6",
       "width": 300
     }
   ],
@@ -103,6 +116,13 @@
       "to": "node-phase-5",
       "fromSide": "bottom",
       "toSide": "top"
+    },
+    {
+      "id": "edge-5",
+      "from": "node-phase-5",
+      "to": "node-phase-6-more",
+      "fromSide": "bottom",
+      "toSide": "top"
     }
   ],
   "cards": [
@@ -110,7 +130,8 @@
       "dot": "cyan",
       "title": "Plan",
       "items": [
-        "5 phases · 69 steps"
+        "6 phases · 81 steps",
+        "1 phases aggregated into the last node"
       ]
     },
     {
@@ -121,7 +142,8 @@
         "Phase-2: done",
         "Phase-3: done",
         "Phase-4: done",
-        "Phase-5: wip"
+        "Phase-5: done",
+        "Phase-6: pending"
       ]
     }
   ]

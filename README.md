@@ -13,7 +13,7 @@ It is a CLI (`mygrace`, 20 commands) plus an agent methodology (17 skills) and
 an MCP server (23 tools). It does not generate code, call a model, or send telemetry — it
 enforces traceability and context discipline for the agent you already use.
 
-Current version: `4.25.0` (optional TanStack Oracles 0.0.7 + Playwright verification templates, fail-closed local-binary Oracles wrapper, bridge guide and pinned pilot; manual pstack activation + startup prompt; first-class `M-PANEL` LIVE status panel; demo-store fixes from v4.23.1; see [Oracles bridge](docs/harness/oracles-verification-bridge.md), [pilot report](docs/oracles-pilot.md), [ADR-20](docs/adr/ADR-20-pstack-optional-companion-pack.md), [pstack startup prompt](docs/harness/pstack-startup-prompt.md) and [optional integrations](#optional-oracles-and-browser-e2e-templates))
+Current version: `4.26.0` (hardening: requirement/scenario integrity, critical V-M counterexamples, deterministic CycloneDX SBOM + SHA-pinned GitHub Actions, real Playwright/Oracles pilot follow-through, coverage uplift and Phase-5 freeze; optional Oracles 0.0.7/Playwright templates, manual pstack activation, LIVE `M-PANEL`; links: [Oracles bridge](docs/harness/oracles-verification-bridge.md), [pilot](docs/oracles-pilot.md), [Playwright pilot](docs/playwright-pilot.md), [decisions](docs/decisions/Phase-5.md), [scorecard](docs/scorecard.md))
 
 > Distribution is **GitHub Releases + source**: there is no npm publication
 > (decision 2026-11-25). `@osovv` is a third-party scope (the project's starting
@@ -74,12 +74,12 @@ agent skills are in [Skills](#skills-17-shared-from-skillsmygrace).
 | **Independent evidence and acceptance freeze** | evidence provenance attrs, `--require-independent`, `phase freeze`/`--frozen`, `docs/freeze.json`, decision and cross-review ledgers, review rules | [Verification readiness](#verification-readiness-provenance-and-freeze), [`docs/review-rules.md`](docs/review-rules.md) |
 | **Guardrails and adoption** | `setup hooks` (pre-commit/pre-push), `setup guard` (DSH guard, advisory/strict, audit events, `stats`), `setup ci` (GitHub Actions gate), `docs/guard-pilot.md` | [Setup](#setup-guardrails-and-adoption-tooling), [`docs/guard-pilot.md`](docs/guard-pilot.md) |
 | **Context and token control** | `context packet/focus/cost`, measured context model, 17 skills, 23 MCP tools, evidence/report digests | [Skills](#skills-17-shared-from-skillsmygrace), [Measured context](#measured-context-tokenizer--linebyte-model) |
-| **Optional external extensions** | Octocode code graph, Archify diagrams, Modern Web Guidance, **TrendRadar local trend intel + explicit CLI-only live/crawl** (external GPL-3.0 MCP, managed installer/update), **Agent-Reach live search/read** (external MIT CLI, read-only allowlist), trust-gated lint providers, guidance packs (lock/sign/registry), capsules, sharded indexes, monorepo projects, Node bundles, workspace-aware status panel, DSH skill bundle | [Optional integrations](#optional-integrations-adr-9), [TrendRadar](#optional-trendradar-integration-external-gpl-30), [Agent-Reach](#optional-agent-reach-integration-external-mit-live-reads) |
-| **Distribution and release** | Bun/Node runtime, packed tarball, SHA-256 + build-provenance attestation, GitHub Releases, MCP stdio server, DSH skills, plugin manifests, README/docs/scorecard/visuals/case studies | [Install](#install), [Release engineering](#release-engineering-and-distribution), [`docs/scorecard.md`](docs/scorecard.md) |
-| **Project truth and release gates** | 936-test suite + OS matrix CI, `validate:docs`, `validate:skills`, `check:generated`, `diagram:check`, `capsule:validate`, `pack:smoke`, `node:check`, `audit:prod`, `release:check`, `publish:dry` | [Development](#development), [Release engineering](#release-engineering-and-distribution) |
+| **Optional external extensions** | Octocode code graph, Archify diagrams, Modern Web Guidance, **TrendRadar local trend intel + explicit CLI-only live/crawl** (external GPL-3.0 MCP, managed installer/update), **Agent-Reach live search/read** (external MIT CLI, read-only allowlist), **optional Oracles/Playwright verification templates**, trust-gated lint providers, guidance packs (lock/sign/registry), capsules, sharded indexes, monorepo projects, Node bundles, workspace-aware status panel, DSH skill bundle | [Optional integrations](#optional-integrations-adr-9), [TrendRadar](#optional-trendradar-integration-external-gpl-30), [Agent-Reach](#optional-agent-reach-integration-external-mit-live-reads), [Oracles/Playwright](#optional-oracles-and-browser-e2e-templates) |
+| **Distribution and release** | Bun/Node runtime, packed tarball, SHA-256 + build-provenance attestation, deterministic production SBOM, SHA-pinned GitHub Actions, GitHub Releases, MCP stdio server, DSH skills, plugin manifests, README/docs/scorecard/visuals/case studies | [Install](#install), [Release engineering](#release-engineering-and-distribution), [`docs/scorecard.md`](docs/scorecard.md) |
+| **Project truth and release gates** | 1012-test suite + demo tests + OS matrix CI, requirement/scenario integrity, SBOM + SHA-pinned workflows, `validate:docs`, `validate:skills`, `check:generated`, `diagram:check`, `capsule:validate`, `pack:smoke`, `node:check`, `audit:prod`, `release:check`, `publish:dry`, frozen self-check | [Development](#development), [Release engineering](#release-engineering-and-distribution) |
 
-**At a glance:** 20 CLI commands, 23 MCP tools, 17 skills, 38 modules / 5 phases /
-38 verifications in this repository, 936 tests / 47 files; the release tarball and
+**At a glance:** 20 CLI commands, 23 MCP tools, 17 skills, 39 modules / 6 phases /
+39 verifications in this repository, 1012 tests / 48 files (plus 18 demo tests / 3 files); the release tarball and
 packed CLI are checked by `pack:smoke`. Limits and honest evidence status are in
 [`docs/MATURITY.md`](docs/MATURITY.md) and [`docs/scorecard.md`](docs/scorecard.md).
 
@@ -764,8 +764,9 @@ default dependencies or CI:
 Mapping to requirements/contracts/V-M/evidence, wrapper semantics and
 limitations: [docs/harness/oracles-verification-bridge.md](docs/harness/oracles-verification-bridge.md).
 Both layers remain project code: review them and rerun human `mygrace trust`
-after wiring a check into `V-M-*`. Pinned Phase B pilot:
-[docs/oracles-pilot.md](docs/oracles-pilot.md).
+after wiring a check into `V-M-*`. Pinned Oracles pilot (strict gap closed in
+the scratch oracle): [docs/oracles-pilot.md](docs/oracles-pilot.md). Real
+Chromium headless-shell Playwright pilot: [docs/playwright-pilot.md](docs/playwright-pilot.md).
 
 ## Verification readiness, provenance and freeze
 
@@ -1025,7 +1026,7 @@ mygrace inspect module shard [--group-by type|status|prefix] [--apply] [--path <
 
 Measured on the synthetic large-project fixture (150 modules in 3 shards):
 `lint` ≈44 ms in-process, CLI `status` ≈137 ms, `module list` 150/150,
-`runCiGate` 0 findings. This repository stays flat (38 modules) and keeps its
+`runCiGate` 0 findings. This repository stays flat (39 modules) and keeps its
 `0 errors / 0 warnings` result, so sharding is opt-in, not required.
 
 ## Multi-language projects
@@ -1123,9 +1124,9 @@ index entry.
 
 ```bash
 bun run typecheck               # tsc --noEmit (strict)
-bun test                        # unit/integration tests (856 tests / 45 files); use test:scoped for test/ only
+bun test                        # unit/integration tests (1012 tests / 48 files); use test:scoped for test/ only
+bun run test:demo               # demo-store integration tests (18 tests / 3 files)
 bun run test:integrations:trendradar  # optional real TrendRadar smoke (needs MYGRACE_TRENDRADAR_ROOT)
-bun run test:demo               # demo-store integration tests
 bun run lint:demo               # lint the checked-in demo (must be 0/0)
 bun run validate:marketplace    # packaging/skills/version truth gate
 bun run validate:skills         # skill frontmatter/catalog/CLI refs/generated DSH bundle
@@ -1135,14 +1136,16 @@ bun run diagram:check           # committed deterministic diagram IRs are curren
 bun run capsule:validate        # capsule definitions/schema/allowlist
 bun run node:check              # build Node bundles, smoke-test CLI + MCP
 bun run audit:prod              # production dependency audit (high+)
+bun run sbom                    # deterministic CycloneDX production SBOM (dist/mygrace-sbom.cdx.json)
+bun run sbom:check              # fail on SBOM drift (SBOM_DRIFT)
 bun run pack:smoke              # pack + install the tarball in a temp dir, run the packaged CLI
 bun run publish:dry             # release-artifact gate: pack, import completeness, offline install, CLI smoke
 bun run release:check           # release:check == ci (what a tag must pass before publish)
 bun run ci                      # all of the above (release gate)
 
 # repo self-check (dogfooding): the project's own docs/ graph
-# (38 modules, 5 phases, 38 verifications, 936 tests / 47 files; PASS)
-bun run src/grace.ts ci --path .
+# (39 modules, 6 phases, 39 verifications, 1012 tests / 48 files + 18 demo; PASS)
+bun run src/grace.ts ci --path . --frozen
 ```
 
 Contributor workflow, code conventions and release gates:

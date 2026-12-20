@@ -14,11 +14,13 @@ canonical `V-M-*` checks. Neither is a default dependency, default command or
 default CI gate. Oracle files, wrapper code and browser scenarios remain project
 code — not new MyGRACE core modules, CLI commands, MCP tools or skills.
 
-**Status:** Phase A templates and this bridge guide (opt-in; templates are drafts
-until reviewed and run in a project). Phase B is a pinned pilot in an opt-in
-scratch project; its report is [docs/oracles-pilot.md](../oracles-pilot.md) —
-see that report for the measured result, runtime and limits. No pilot result
-is claimed here.
+**Status:** Phase A templates and this bridge guide are opt-in; Phase B pinned
+Oracle pilot results and limits are in [docs/oracles-pilot.md](../oracles-pilot.md)
+(the scratch strict gap was closed by asserting authority-defined error
+messages; strict green is claimed only for that bounded scratch oracle). A real
+Chromium headless-shell Playwright pilot is in
+[docs/playwright-pilot.md](../playwright-pilot.md) (single browser/context/page;
+no other browsers or mobile).
 
 ## Pinned facts (verified 2026-12-20)
 
@@ -82,6 +84,9 @@ extension, not a replacement:
 
 - Copy `templates/verify-kit/playwright/playwright-scenario.mjs.template` into
   a scenario map, e.g. `docs/verification/scenarios/<map>/<id>.<slug>.mjs`.
+  Run one map segment at a time: `verify.mjs run --map <feature>` selects only
+  that feature directory (`--map e2e/interactive` selects nothing); the real
+  pilot report is [docs/playwright-pilot.md](../playwright-pilot.md).
 - The scenario dynamically imports the project-installed Playwright, drives a
   real browser, records screenshots/traces under the scenario evidence
   directory, closes the browser in `finally`, and fails clearly when Playwright

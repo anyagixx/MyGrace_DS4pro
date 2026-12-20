@@ -45,6 +45,7 @@
   </contract>
 
   <notes>
+    <note-9>Requirement integrity: duplicate use-case identifiers in docs/requirements.xml are reported as DUPLICATE_REQUIREMENT_ID; unique IDs and requirement→module trace links remain validated by trace.</note-9>
     <note-11>v4.13.0: --frozen also reports FREEZE_REVIEWS_DRIFT for docs/reviews/&lt;Phase&gt;.md.</note-11>
     <note-10>v4.12.0: --frozen checks docs/freeze.json (missing/drift/decisions drift/invalid); opt-in.</note-10>
     <note-9>v4.11.0: optional evidence attrs verifierModel/verifierFamily/verdict/head are validated; --require-independent warns VERIFIER_EVIDENCE_MISSING/PROVENANCE_MISSING/NOT_PASS/NOT_INDEPENDENT (opt-in).</note-9>

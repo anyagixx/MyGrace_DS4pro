@@ -17,11 +17,20 @@
     <scenario-1 kind="success">A conforming project passes --strict with 0 errors and 0 warnings.</scenario-1>
     <scenario-3 kind="success">Optional blind-spots/counterexamples validate scenario refs and descriptions (unknown scenario errors, short note warning, substitute/baseline/evidence); planned test files and deduped missing paths; feature maps validate map id, criteria, scenario existence and Not covered, with warnings for unscripted criteria.</scenario-3>
     <scenario-2 kind="failure">Every drift class, malformed XML, cap/budget breach and markup violation is reported with a stable code.</scenario-2>
+    <scenario-8 kind="failure">Duplicate use-case ids in docs/requirements.xml are reported as DUPLICATE_REQUIREMENT_ID (including duplicated UC-006/UC-007 regressions) while unique ids and requirement→module links remain valid.</scenario-8>
   </scenarios>
 
   <required-log-markers>
     <marker-1>CLI text output and JSON envelopes are asserted by the tests; no runtime log markers are emitted by library modules.</marker-1>
   </required-log-markers>
+
+  <counterexamples>
+    <counterexample scenario="scenario-2" baseline="fail" evidence="test/grace-lint-strict.test.ts: 'malformed index XML is XML_INVALID with a line number' asserts XML_INVALID error; 'oversized index is INDEX_TOO_LARGE (error)' asserts a cap breach error" />
+  </counterexamples>
+
+  <evidence source="internal self-review; independent review NOT PERFORMED (docs/reviews/Phase-5.md)" generatedAt="2026-12-21">
+    <item>Source-level self-review of test/grace-lint-strict.test.ts and test/grace-index.test.ts: negative lint tests assert XML_INVALID, drift/budget codes and strict exit codes; no independent verification performed.</item>
+  </evidence>
 
   <notes>
     <note-2>v4.9.0 readiness checks are covered by test/grace-init.test.ts (valid map + V-M blocks, missing scenario and invalid baseline findings).</note-2>

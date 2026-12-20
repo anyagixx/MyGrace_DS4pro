@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "phase": "Phase-5",
+  "frozenAt": "2026-12-20T21:56:07.321Z",
+  "requirementsSha256": "409ee506e588e957b3eec5d44a71313f28c7257385eda10ee38fea9bb620dd91",
+  "verificationSha256": "8fdd3fea0341c7632c059dc510c70b6d8dd817639b7d7be75c86a73cddf10eb7",
+  "verificationFiles": 39,
+  "decisionsSha256": "8219fa58eb809a114bacc8ccde0bdc451341abc985aed331ffd580b5dc3313d2",
+  "reviewsSha256": "7147dce76bb7feb9f35545462a12a674f424f4998045abe3eae66b78b19170b8"
+}

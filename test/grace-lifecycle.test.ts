@@ -89,12 +89,34 @@ describe("module/phase lifecycle", () => {
     }
   });
 
-  test("phase close updates the phase file and plan index", async () => {
+  test("phase close updates lowercase status in the phase file and plan index without adding STATUS", async () => {
     const root = project();
     try {
       await run(commandOf(phaseLifecycleCommand, "close"), { id: "Phase-1", path: root });
-      expect(statusOf(join(root, "docs/plans/Phase-1.xml"), "Phase-1")).toBe("done");
-      expect(statusOf(join(root, "docs/plan-index.xml"), "Phase-1")).toBe("done");
+      const phase = readFileSync(join(root, "docs/plans/Phase-1.xml"), "utf-8");
+      const index = readFileSync(join(root, "docs/plan-index.xml"), "utf-8");
+      expect(phase).toContain('<Phase-1 name="P" status="done">');
+      expect(phase).not.toContain("STATUS=");
+      expect(index).toContain('<Phase-1 name="P" status="done" steps="1" />');
+      expect(index).not.toContain("STATUS=");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("phase open is idempotent and keeps a single lowercase status attribute", async () => {
+    const root = project();
+    try {
+      await run(commandOf(phaseLifecycleCommand, "close"), { id: "Phase-1", path: root });
+      await run(commandOf(phaseLifecycleCommand, "open"), { id: "Phase-1", path: root });
+      const phase = readFileSync(join(root, "docs/plans/Phase-1.xml"), "utf-8");
+      const index = readFileSync(join(root, "docs/plan-index.xml"), "utf-8");
+      const phaseRoot = /<Phase-1\b[^>]*>/u.exec(phase)?.[0] ?? "";
+      const indexRoot = /<Phase-1\b[^>]*>/u.exec(index)?.[0] ?? "";
+      expect(phaseRoot.match(/status="/gu)?.length).toBe(1);
+      expect(phaseRoot).toContain('status="wip"');
+      expect(indexRoot.match(/status="/gu)?.length).toBe(1);
+      expect(indexRoot).toContain('status="wip"');
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

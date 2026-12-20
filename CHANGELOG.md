@@ -9,6 +9,49 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.26.0] — 2026-12-21
+
+Hardening release from the v4.25.0 full-project review: requirement/scenario
+integrity, critical verification evidence, release supply chain, pilot
+completion, coverage uplift and Phase-5 acceptance closure.
+
+### Added
+
+- **Requirement/scenario integrity:** `DUPLICATE_REQUIREMENT_ID` lint detection
+  and tests; renamed duplicate `UC-006`/`UC-007` blocks to `UC-015`/`UC-016`,
+  added `UC-017` (release supply chain), and fixed duplicate scenario IDs in
+  V-M-LINT/INIT/INSTALL.
+- **Verification depth:** real `<counterexamples>` and self-review `<evidence>`
+  on 11 critical V-M files (LINT, TEST, VERIFY, CI, MCP, MCP-COMMANDS, INSTALL,
+  INIT, ORACLES, CONFIG, SUPPLY); independent review remains honestly
+  `NOT PERFORMED`.
+- **Release supply chain (`M-SUPPLY`):** deterministic CycloneDX 1.5 production
+  SBOM (`bun run sbom` / `sbom:check`), attached to GitHub Releases with
+  `SHA256SUMS` and provenance; all GitHub Actions pinned to 40-hex commit SHAs
+  and enforced by tests.
+- **Pilot follow-through:** real Chromium Headless Shell Playwright pilot
+  (`docs/playwright-pilot.md`); Oracles scratch strict gap closed by asserting
+  authority-defined `MoneyError` messages (25 killed, 0 gaps, strict exit 0);
+  Playwright README `--map` example corrected.
+- **Coverage uplift:** 55 targeted tests (plus supply-chain, requirement and
+  lifecycle regression tests), root suite 936 → 1012 tests / 47 → 48 files;
+  coverage 90.36% → 91.4% functions and 85.69% → 87.54% lines; demo suite 18
+  tests / 3 files.
+- **Governance closure:** Phase-5 decisions/reviews ledger, `docs/freeze.json`
+  acceptance freeze, Phase-6 for external validation/adoption, `check` now
+  enforces `--frozen`.
+- **Docs:** MATURITY optional tiers, AGENTS optional inputs, adoption evidence,
+  architecture module table, scorecard and README counts updated.
+
+### Fixed
+
+- Duplicate requirement IDs and duplicate V-M scenario IDs.
+- `phase open/close` now updates lowercase `status` on phase files and plan-index
+  in place (idempotently) instead of appending a duplicate uppercase `STATUS`
+  attribute; exposed by the Phase-5 close and covered by lifecycle tests.
+- Playwright README `--map` example used two path segments while the runner
+  filters one.
+
 ## [4.25.0] — 2026-12-21
 
 ### Added

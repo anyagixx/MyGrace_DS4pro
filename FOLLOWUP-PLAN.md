@@ -24,7 +24,7 @@ D needs a stable CLI and C is the only user-visible feature left; B is independe
   provenance/OIDC and npm-pending claims fixed.
 - ✅ Verification: all module checks scoped; `mygrace verify --module` runs only
   declared tests; policy test rejects bare `bun test`.
-- ✅ Traceability: 13 trace gaps → 0; UC-007 + Phase-5 + policy test.
+- ✅ Traceability: 13 trace gaps → 0; UC-016 (formerly duplicate UC-007) + Phase-5 + policy test.
 - ✅ Plan/next: Phase-4 closed, Phase-5 opened for the remaining evidence work.
 - 🟡 Remaining: external adoption, N≥10/blinded quality, browser a11y.
 

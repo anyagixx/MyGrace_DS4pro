@@ -18,6 +18,14 @@
     <marker-1>CLI text output and JSON envelopes are asserted by the tests; no runtime log markers are emitted by library modules.</marker-1>
   </required-log-markers>
 
+  <counterexamples>
+    <counterexample scenario="scenario-2" baseline="fail" evidence="test/grace-verify.test.ts: 'failing module: prints digest + command, writes last-failures.md, exit 1' asserts exit 1 and failure report; 'untrusted project: refuses, lists the exact command, exits 2, no failure artifact' asserts exit 2 and no report" />
+  </counterexamples>
+
+  <evidence source="internal self-review; independent review NOT PERFORMED (docs/reviews/Phase-5.md)" generatedAt="2026-12-21">
+    <item>Source-level self-review of test/grace-verify.test.ts: failure/refusal tests assert exit 1/2 and last-failures.md behavior, and --concurrency tests assert bounded pool ordering; no independent verification performed.</item>
+  </evidence>
+
   <notes>
     <note-1>Covered by test/grace-verify.test.ts.</note-1>
     <note-2>v3.11.0: --concurrency tested for success, failure aggregation and invalid values; default 1 keeps sequential semantics.</note-2>

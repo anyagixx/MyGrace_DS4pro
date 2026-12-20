@@ -18,6 +18,14 @@
     <marker-1>CLI text output and JSON envelopes are asserted by the tests; no runtime log markers are emitted by library modules.</marker-1>
   </required-log-markers>
 
+  <counterexamples>
+    <counterexample scenario="scenario-2" baseline="fail" evidence="test/grace-config.test.ts: 'aggregates multiple independent issues in one error' asserts 3 problems reported at once; 'non-object JSON is rejected' asserts CONFIG_INVALID; 'unknown top-level keys are listed with the allowed set' asserts listed issues" />
+  </counterexamples>
+
+  <evidence source="internal self-review; independent review NOT PERFORMED (docs/reviews/Phase-5.md)" generatedAt="2026-12-21">
+    <item>Source-level self-review of test/grace-config.test.ts: malformed JSON, unknown keys, per-field validation, aggregated ConfigError issues and integrations shapes are asserted; no independent verification performed.</item>
+  </evidence>
+
   <notes>
     <note-1>Covered by test/grace-config.test.ts.</note-1>
     <note-2>v3.11.0: trace.requirementGapSeverity / phaseGapSeverity validated (info|warning|error).</note-2>

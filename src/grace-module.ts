@@ -799,13 +799,27 @@ function lifecycleStatus(kind: LifecycleKind, action: LifecycleAction): string {
   return action === "close" ? "done" : kind === "module" ? "wip" : "wip";
 }
 
+function replaceStatusAttribute(tagText: string, status: string): string {
+  // Modules, graph/verification indexes and V-M files use uppercase STATUS;
+  // phase files and plan-index use lowercase status. Replace the existing
+  // attribute in place (preserving its spelling) instead of appending a second
+  // case-variant attribute.
+  if (/\bSTATUS="[^"]*"/u.test(tagText)) return tagText.replace(/\bSTATUS="[^"]*"/u, `STATUS="${status}"`);
+  if (/\bstatus="[^"]*"/u.test(tagText)) return tagText.replace(/\bstatus="[^"]*"/u, `status="${status}"`);
+  return tagText;
+}
+
+function hasStatusAttribute(tagText: string): boolean {
+  return /\b(?:STATUS|status)="[^"]*"/u.test(tagText);
+}
+
 function setRootStatus(content: string, tag: string, status: string): string {
   const opening = new RegExp(`<${tag}\\b[^>]*>`, "u");
   const match = opening.exec(content);
   if (match === null) throw new UsageError(`Cannot find <${tag}> root in the entity file.`);
   const tagText = match[0];
-  const next = /\bSTATUS="[^"]*"/u.test(tagText)
-    ? tagText.replace(/\bSTATUS="[^"]*"/u, `STATUS="${status}"`)
+  const next = hasStatusAttribute(tagText)
+    ? replaceStatusAttribute(tagText, status)
     : tagText.replace(/>$/, ` STATUS="${status}">`);
   return content.slice(0, match.index) + next + content.slice(match.index + tagText.length);
 }
@@ -815,8 +829,8 @@ function setIndexStatus(content: string, tag: string, status: string): string {
   const match = line.exec(content);
   if (match === null) throw new UsageError(`Index entry ${tag} not found in the root index.`);
   const tagText = match[0];
-  const next = /\bSTATUS="[^"]*"/u.test(tagText)
-    ? tagText.replace(/\bSTATUS="[^"]*"/u, `STATUS="${status}"`)
+  const next = hasStatusAttribute(tagText)
+    ? replaceStatusAttribute(tagText, status)
     : tagText.replace(/\s*\/?>$/, (ending) => ` STATUS="${status}"${ending}`);
   return content.slice(0, match.index) + next + content.slice(match.index + tagText.length);
 }
@@ -853,7 +867,7 @@ function runLifecycle(
   const entityRel = `docs/${kind === "module" ? "modules" : "plans"}/${entityId}.xml`;
   const entityContent = readFileOrNull(entityFile);
   if (entityContent === null) throw new UsageError(`${entityRel} not found.`);
-  const entityStatus = /<[^>]+\bSTATUS="([^"]*)"/u.exec(entityContent)?.[1] ?? "(none)";
+  const entityStatus = /<[^>]+\b(?:STATUS|status)="([^"]*)"/u.exec(entityContent)?.[1] ?? "(none)";
   const nextEntity = setRootStatus(entityContent, entityId, status);
   validateXmlOrThrow(nextEntity, entityRel);
   changes.push({ file: entityRel, before: entityStatus, after: status });

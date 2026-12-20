@@ -94,7 +94,7 @@
       <Priority>medium</Priority>
       <RelatedModules>M-INSTALL</RelatedModules>
     </UC-009>
-    <UC-006>
+    <UC-015>
       <Actor>HumanMaintainer</Actor>
       <Action>Configures optional external lint providers and guidance packs, then reviews their trust-gated output.</Action>
       <Goal>Add domain-specific quality checks and on-demand guidance without weakening the core offline/trust model.</Goal>
@@ -102,9 +102,9 @@
       <AcceptanceCriteria>Unauthorized providers/packs are skipped with coded findings; authorized scanners are audited; guidance is retrieved as untrusted text and never executed.</AcceptanceCriteria>
       <Priority>high</Priority>
       <RelatedModules>M-LINT-PROVIDERS,M-GUIDANCE,M-INTEGRATIONS,M-CONFIG</RelatedModules>
-    </UC-006>
+    </UC-015>
 
-    <UC-007>
+    <UC-016>
       <Actor>Maintainer/agent</Actor>
       <Action>Uses the general tooling, integration and guidance surfaces (CLI, module/file readers, status, impact, trace, next, projects, sharding, diagrams, integrations, lint providers, capsules).</Action>
       <Goal>Build and audit any-complexity projects while keeping the core deterministic and external tools opt-in.</Goal>
@@ -112,7 +112,7 @@
       <AcceptanceCriteria>Every surface has contracts, verification and trace links; scoped verification commands pass; external tools degrade to coded findings.</AcceptanceCriteria>
       <Priority>medium</Priority>
       <RelatedModules>M-CLI,M-FILE,M-STATUS,M-MODULE,M-PATHS,M-IMPACT,M-NEXT,M-PROJECTS,M-SHARD,M-TRACE,M-DIAGRAM,M-INTEGRATIONS,M-LINT-PROVIDERS,M-GUIDANCE,M-CAPSULE,M-CODE-GRAPH,M-INSTALL-FS,M-LINT-GIT,M-RADAR,M-RADAR-INSTALL</RelatedModules>
-    </UC-007>
+    </UC-016>
 
     <UC-010>
       <Actor>Operator/agent</Actor>
@@ -163,6 +163,16 @@
       <Priority>medium</Priority>
       <RelatedModules>M-ORACLES</RelatedModules>
     </UC-014>
+
+    <UC-017>
+      <Actor>Maintainer or release operator</Actor>
+      <Action>Publishes a deterministic production-dependency SBOM with each release and keeps GitHub Actions pinned to immutable commit SHAs.</Action>
+      <Goal>Make release contents inspectable and reduce supply-chain drift without adding runtime dependencies or weakening the existing trust/release gates.</Goal>
+      <Preconditions>The repository uses bun.lock and package.json; release workflow runs on tag pushes with contents/id-token/attestations permissions; Node/Bun available in CI.</Preconditions>
+      <AcceptanceCriteria>`bun run sbom` writes a deterministic CycloneDX 1.5 JSON SBOM for the production dependency closure with name/version/purl/license; `sbom:check` detects drift; release workflow generates and attaches the SBOM and its checksum/provenance; every workflow `uses:` reference is pinned to a 40-hex commit SHA with a version comment; tests cover SBOM determinism, production-only scope, and unpinned-action detection.</AcceptanceCriteria>
+      <Priority>high</Priority>
+      <RelatedModules>M-SUPPLY</RelatedModules>
+    </UC-017>
 
   </UseCases>
 

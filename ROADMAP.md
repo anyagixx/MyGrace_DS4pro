@@ -255,7 +255,7 @@ Closes the v3.4 audit findings:
 | 40 production advisories (1 critical, 11 high) | `bun audit fix` + zero-advisory lockfile; `audit:prod` gate in CI and release |
 | Release had no checksum/provenance | `SHA256SUMS` asset + GitHub build-provenance attestation; docs match workflow |
 | 20/31 module checks were bare `bun test` | all verifications scoped to declared test files; policy test rejects future bare commands |
-| 13/31 modules had no requirement/phase trace | UC-007 + Phase-5 steps; trace gaps now 0; trace-link test added |
+| 13/31 modules had no requirement/phase trace | UC-016 (formerly duplicate UC-007) + Phase-5 steps; trace gaps now 0; trace-link test added |
 | Phase-4 stale / `next` drift | Phase-4 closed, Phase-5 opened; `next` points at the real remaining evidence work |
 | No coverage signal in CI | CI runs `bun test --coverage`; measured 87.39% lines / 92.76% functions |
 

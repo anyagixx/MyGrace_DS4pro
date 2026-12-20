@@ -1,6 +1,6 @@
 <!-- Phase-5 plan: hardening after the v3.4 audit. Target 50-200 lines; steps are scoped modules/outcomes so agents can execute one at a time. -->
-<Phase-5 name="Hardening and product evidence" status="wip">
-  <description>Close the audit gaps: production dependency security, release provenance, scoped verification, traceability, and measurable product evidence. Status stays wip while external adoption/quality measurement remains.</description>
+<Phase-5 name="Hardening and product evidence" status="done">
+  <description>Close the audit gaps: production dependency security, release provenance, scoped verification, traceability, verification-depth and supply-chain hardening. External adoption/quality measurement is tracked in Phase-6 so this phase can close when the technical acceptance gates pass.</description>
 
   <step-1 module="M-CLI" description="Scoped verification and command-surface truth after the v3.4 audit." status="done" />
   <step-2 module="M-FILE" description="File-reader verification scoped to its declared tests." status="done" />
@@ -16,7 +16,6 @@
   <step-12 module="M-LINT-PROVIDERS" description="External lint providers are trust-gated, audited and scoped." status="done" />
   <step-13 module="M-GUIDANCE" description="Guidance packs, lockfile and Ed25519 attestation are verified." status="done" />
   <step-14 module="M-CAPSULE" description="Capsule routines remain experimental and verified." status="done" />
-  <step-15 module="M-CI" description="External adoption and larger quality benchmark (N>=10, browser a11y) remain as product evidence." status="wip" />
   <step-17 module="M-INSTALL-FS" description="Installer filesystem/backup helpers extracted and verified." status="done" />
   <step-18 module="M-LINT-GIT" description="Lint changed-scope resolver extracted and verified." status="done" />
   <step-19 module="M-RADAR" description="External TrendRadar MCP integration (ADR-18): read-only local-data radar over stdio/loopback HTTP, pinned versions, typed degradation." status="done" />
@@ -32,6 +31,13 @@
   <step-29 module="M-PANEL" description="Make the LIVE status panel a first-class MyGRACE module with its own contract/verification entry; record the scan-all-main-view-rows fix and multi-row tests." status="done" />
   <step-30 module="M-ORACLES" description="Phase A: add the optional TanStack Oracles bridge + authoritative docs, fail-closed local-binary run-oracles wrapper, Vitest config/minimal oracle templates, optional Playwright scenario template and README pointer; tests; no core dependencies/count changes." status="done" />
   <step-31 module="M-ORACLES" description="Phase B: pinned @tanstack/oracles@0.0.7 pilot in an opt-in scratch project using the wrapper/templates (Vitest/fast-check); record runtime, output and limits in docs/oracles-pilot.md; no default CI dependency." status="done" />
+  <step-32 module="M-LINT" description="Requirement integrity: rename duplicate UC-006/UC-007 entries to unique UC-015/UC-016, add UC-017 supply-chain requirement, and add DUPLICATE_REQUIREMENT_ID lint detection plus tests." status="done" />
+  <step-33 module="M-LINT" description="Verification depth: add truthful counterexamples (and structured self-review evidence where appropriate) to critical V-M files; record independent review as NOT PERFORMED in the phase review ledger rather than fabricating it." status="done" />
+  <step-34 module="M-SUPPLY" description="Release supply chain: deterministic CycloneDX SBOM generator and checks, release workflow SBOM asset/checksum/provenance, pin all GitHub Actions uses: refs to 40-hex SHAs, tests and release docs." status="done" />
+  <step-35 module="M-ORACLES" description="Pilot follow-through: run the optional Playwright scenario template against real installed Chromium in a scratch project and resolve the Oracles scratch strict-gap by strengthening the demo law, recording both in docs/playwright-pilot.md and docs/oracles-pilot.md." status="done" />
+  <step-36 module="M-MCP" description="Coverage uplift without behavior change: targeted tests for low-covered M-MCP and M-STATUS branches, keeping canonical checks and trust semantics unchanged." status="done" />
+  <step-37 module="M-RADAR" description="Coverage uplift without behavior change: targeted tests for low-covered M-RADAR and M-INSTALL branches; no new dependencies or network in tests." status="done" />
+  <step-38 module="M-CI" description="Governance closure: decisions/reviews for Phase-5 (self-review, independent NOT PERFORMED), create Phase-6 for external validation/adoption, close and freeze Phase-5, enforce --frozen in the self-check, update MATURITY/AGENTS/adoption/README counts and changelog." status="done" />
   <step-16 module="M-CODE-GRAPH" description="Octocode code-graph adapter remains optional, trust-gated and scoped." status="done" />
 
   <outcome>
@@ -39,7 +45,8 @@
     <item-2>Release assets carry SHA-256 checksums and GitHub build provenance; docs match the workflow.</item-2>
     <item-3>Every verification command is scoped to declared test files; no bare `bun test` remains.</item-3>
     <item-4>Every module has a requirement and phase trace link.</item-4>
-    <item-5>Remaining product evidence (external adoption, N>=10 quality, browser a11y) is tracked explicitly.</item-5>
+    <item-5>Requirements are uniquely identified; critical V-M files carry real counterexamples; supply chain emits an SBOM and pins Actions; Oracles/Playwright pilots are completed or honestly bounded.</item-5>
+    <item-6>External adoption, independent review and second-maintainer work are tracked explicitly in Phase-6.</item-6>
   </outcome>
 
   <deliverables>
@@ -48,6 +55,7 @@
     <item-3>Scoped verification files and a policy test that rejects bare `bun test`.</item-3>
     <item-4>Requirements/phase trace links for every module and a closed Phase-4.</item-4>
     <item-5>ROADMAP/FOLLOWUP truth pass for the remaining evidence work.</item-5>
+    <item-6>Unique requirement IDs, counterexamples/self-review ledgers, SBOM script/asset, immutable Action pins, pilot reports, targeted coverage tests.</item-6>
   </deliverables>
 
   <acceptance-gates>
@@ -55,11 +63,14 @@
     <item-2>`bun test test/verification-scoping.test.ts` passes and every module trace has no gaps.</item-2>
     <item-3>`mygrace lint --strict` and `mygrace ci` pass on the repo.</item-3>
     <item-4>release workflow packs SHA256SUMS and attaches provenance only for tag pushes.</item-4>
+    <item-5>`mygrace lint --strict --require-counterexamples` has no critical-module warnings; duplicate requirement IDs are rejected; `bun test test/supply-chain.test.ts` passes; workflows pin all actions to SHAs.</item-5>
   </acceptance-gates>
 
   <risks>
     <item-1>Dependency upgrades can break MCP behavior; full test suite plus stdio runtime tests must stay green.</item-1>
     <item-2>Attestation actions require id-token/attestations permissions; misconfiguration must fail the release, not silently skip.</item-2>
     <item-3>Scoped commands can be too narrow; declared test files and coverage remain the guardrail.</item-3>
+    <item-4>Freezing Phase-5 hashes all V-M files; later V-M edits require explicit review and refreeze in Phase-6.</item-4>
+    <item-5>External adoption, independent review and second-maintainer capacity cannot be completed by agents; Phase-6 records them as open risks instead of claiming them.</item-5>
   </risks>
 </Phase-5>

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   chmodSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -10,8 +11,8 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { homedir, tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import YAML from "yaml";
 import {
@@ -19,9 +20,12 @@ import {
   PANEL_ENTRY_ID,
   atomicWriteFile,
   beginMarker,
+  ciInstallCommand,
   cleanupBackups,
   createTimestampedBackup,
+  dshHome,
   endMarker,
+  guardCommand,
   insertRowInPatch,
   launcherPath,
   launcherScript,
@@ -33,7 +37,9 @@ import {
   guardPackageDir,
   guardRemove,
   guardStatus,
+  hooksCommand,
   hooksStatus,
+  installDshCommand,
   installGitHooks,
   installCiWorkflow,
   mcpPatchRow,
@@ -50,7 +56,7 @@ import {
   skillSourceDirs,
   writeLauncherFile,
 } from "../src/grace-install";
-import { ConfigError, EXIT, MyGraceError } from "../src/grace-errors";
+import { ConfigError, EXIT, MyGraceError, UsageError } from "../src/grace-errors";
 
 const created: string[] = [];
 
@@ -768,7 +774,7 @@ describe.skipIf(process.platform === "win32")("optional pstack companion pack (-
 
 // ─── Existing status snapshot coverage (kept from v1 test file) ─────────
 
-import { buildStatusSnapshot } from "../src/grace-status";
+import { buildStatusSnapshot, statusCommand, statusFindings } from "../src/grace-status";
 
 describe("buildStatusSnapshot", () => {
   test("summarizes the fixture project", () => {
@@ -779,5 +785,678 @@ describe("buildStatusSnapshot", () => {
     expect(snapshot.lint.errors).toBe(0);
     expect(snapshot.lint.warnings).toBe(0);
     expect(snapshot.modules.byStatus["wip"]).toBe(1);
+  });
+});
+
+// ─── status command branches ────────────────────────────────────────────
+
+const STATUS_FIXTURE = join(import.meta.dirname, "fixtures", "mygrace-project");
+
+class InstallExitSignal extends Error {}
+
+interface CommandRun {
+  exit: number;
+  stdout: string;
+  stderr: string;
+  thrown: unknown;
+}
+
+async function runInstallCommand(fn: () => Promise<unknown>): Promise<CommandRun> {
+  const originalExit = process.exit;
+  const originalLog = console.log;
+  const originalError = console.error;
+  const originalStdoutWrite = process.stdout.write;
+  const originalStderrWrite = process.stderr.write;
+  const stdout: string[] = [];
+  const stderr: string[] = [];
+  let exitCode: number | undefined;
+  let thrown: unknown;
+  process.exit = ((code?: number) => {
+    exitCode = code ?? 0;
+    throw new InstallExitSignal(`exit:${code ?? 0}`);
+  }) as never;
+  console.log = ((...values: unknown[]) => {
+    stdout.push(`${values.map((value) => String(value)).join(" ")}\n`);
+  }) as typeof console.log;
+  console.error = ((...values: unknown[]) => {
+    stderr.push(`${values.map((value) => String(value)).join(" ")}\n`);
+  }) as typeof console.error;
+  process.stdout.write = ((chunk: unknown) => {
+    stdout.push(String(chunk));
+    return true;
+  }) as typeof process.stdout.write;
+  process.stderr.write = ((chunk: unknown) => {
+    stderr.push(String(chunk));
+    return true;
+  }) as typeof process.stderr.write;
+  try {
+    await fn();
+  } catch (error) {
+    if (!(error instanceof InstallExitSignal)) thrown = error;
+  } finally {
+    process.exit = originalExit;
+    console.log = originalLog;
+    console.error = originalError;
+    process.stdout.write = originalStdoutWrite;
+    process.stderr.write = originalStderrWrite;
+  }
+  return { exit: exitCode ?? 0, stdout: stdout.join(""), stderr: stderr.join(""), thrown };
+}
+
+async function withInstallEnv<T>(patch: Record<string, string | undefined>, fn: () => Promise<T>): Promise<T> {
+  const previous: Record<string, string | undefined> = {};
+  for (const key of Object.keys(patch)) previous[key] = process.env[key];
+  try {
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    return await fn();
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+}
+
+function statusFixtureCopy(): string {
+  const root = join(tempDir("mygrace-status-project-"), "project");
+  cpSync(STATUS_FIXTURE, root, { recursive: true });
+  return root;
+}
+
+describe("statusCommand", () => {
+  test("text output reports counts, breakdowns and a consistent project (exit 0)", async () => {
+    const result = await runInstallCommand(() =>
+      statusCommand.run!({ args: { path: STATUS_FIXTURE, format: "text" } } as never)
+    );
+    expect(result.thrown).toBeUndefined();
+    expect(result.exit).toBe(0);
+    expect(result.stdout).toContain("MyGRACE Project Status");
+    expect(result.stdout).toContain("Modules:       2 (done=1, wip=1)");
+    expect(result.stdout).toContain("Phases:        1 (wip=1)");
+    expect(result.stdout).toContain("Verifications: 2 (done=1, pending=1)");
+    expect(result.stdout).toContain("Lint:          0 errors, 0 warnings");
+    expect(result.stdout).toContain("✓ Indexes are consistent.");
+  });
+
+  test("json output emits a parseable envelope and exits 0", async () => {
+    const result = await runInstallCommand(() =>
+      statusCommand.run!({ args: { path: STATUS_FIXTURE, format: "json" } } as never)
+    );
+    expect(result.thrown).toBeUndefined();
+    expect(result.exit).toBe(0);
+    const envelope = JSON.parse(result.stdout) as {
+      ok: boolean;
+      data: { modules: { total: number }; lint: { errors: number; warnings: number } };
+      findings: unknown[];
+    };
+    expect(envelope.ok).toBe(true);
+    expect(envelope.data.modules.total).toBe(2);
+    expect(envelope.data.lint).toEqual({ errors: 0, warnings: 0 });
+    expect(envelope.findings).toEqual([]);
+  });
+
+  test("malformed index files become findings with an empty-breakdown placeholder", async () => {
+    const root = statusFixtureCopy();
+    writeFileSync(join(root, "docs", "plan-index.xml"), "<PlanIndex><broken");
+    const snapshot = buildStatusSnapshot(root);
+    expect(snapshot.indexErrors.some((entry) => entry.file === "docs/plan-index.xml")).toBe(true);
+    expect(snapshot.phases.total).toBe(0);
+
+    const result = await runInstallCommand(() =>
+      statusCommand.run!({ args: { path: root, format: "text" } } as never)
+    );
+    expect(result.exit).toBe(1);
+    expect(result.stdout).toContain("Phases:        0 (—)");
+    expect(result.stdout).toContain("✗ docs/plan-index.xml:");
+    expect(result.stdout).toContain("Some index files could not be read");
+  });
+
+  test("lint warnings stay exit 0 while lint errors exit 1 without an index-error hint", async () => {
+    const warned = statusFixtureCopy();
+    writeFileSync(
+      join(warned, "src", "extra.ts"),
+      "// START_BLOCK_A\n// END_BLOCK_A\n// START_BLOCK_B\n// END_BLOCK_B\n// START_BLOCK_C\n// END_BLOCK_C\n"
+    );
+    const warningRun = await runInstallCommand(() =>
+      statusCommand.run!({ args: { path: warned, format: "text" } } as never)
+    );
+    expect(warningRun.thrown).toBeUndefined();
+    expect(warningRun.exit).toBe(0);
+    expect(warningRun.stdout).toContain("Lint:          0 errors, 1 warnings");
+    expect(warningRun.stdout).toContain("Indexes are consistent, but there are 1 lint warning(s)");
+
+    const broken = statusFixtureCopy();
+    rmSync(join(broken, "docs", "modules", "M-AUTH.xml"));
+    const errorRun = await runInstallCommand(() =>
+      statusCommand.run!({ args: { path: broken, format: "text" } } as never)
+    );
+    expect(errorRun.exit).toBe(1);
+    expect(errorRun.stdout).toContain("✗ Run `mygrace lint` for details.");
+    expect(errorRun.stdout).not.toContain("Some index files could not be read");
+  });
+
+  test("statusFindings maps index errors and lint totals to coded findings", () => {
+    const base = buildStatusSnapshot(STATUS_FIXTURE);
+    const findings = statusFindings({
+      ...base,
+      indexErrors: [{ file: "docs/plan-index.xml", message: "BAD_XML: broken" }],
+      lint: { errors: 2, warnings: 3 },
+    });
+    expect(findings.map((entry) => entry.code)).toEqual(["INDEX_UNREADABLE", "LINT_ERRORS", "LINT_WARNINGS"]);
+    expect(findings[0]?.message).toContain("docs/plan-index.xml");
+    expect(findings[1]?.hint).toContain("mygrace lint --format json");
+    expect(findings[2]?.severity).toBe("warning");
+  });
+});
+
+// ─── DSH home / launcher failure branches ──────────────────────────────
+
+describe("DSH home and launcher failure", () => {
+  test("dshHome honours DSH_HOME, ignores whitespace and defaults to ~/.dsh", async () => {
+    await withInstallEnv({ DSH_HOME: "/tmp/custom-dsh-home" }, async () => {
+      expect(dshHome()).toBe(resolve("/tmp/custom-dsh-home"));
+    });
+    await withInstallEnv({ DSH_HOME: "   " }, async () => {
+      expect(dshHome()).toBe(join(homedir(), ".dsh"));
+    });
+    await withInstallEnv({ DSH_HOME: undefined }, async () => {
+      expect(dshHome()).toBe(join(homedir(), ".dsh"));
+    });
+  });
+
+  test.skipIf(process.platform === "win32")("runInstall reports LAUNCHER_WRITE_FAILED when the launcher path is a directory", () => {
+    const home = tempHome("[]\n");
+    mkdirSync(join(home, "mygrace", "bin", "mygrace"), { recursive: true });
+    const result = runInstall({ home, profile: "web" });
+    expect(result.exitCode).toBe(EXIT.FINDINGS);
+    expect(result.problems.some((entry) => entry.code === "LAUNCHER_WRITE_FAILED")).toBe(true);
+    // The MCP row install continues independently and is still written.
+    const content = readFileSync(profilePatchPath(home, "web"), "utf-8");
+    expect(patchHasRow(parsePatchContent(content), MCP_ENTRY_ID)).toBe(true);
+  });
+
+  test("writeLauncherFile reports a typed LAUNCHER_WRITE_FAILED when the bin directory is read-only", () => {
+    if (process.platform === "win32" || (typeof process.getuid === "function" && process.getuid() === 0)) return;
+    const home = tempHome();
+    const binDir = join(home, "mygrace", "bin");
+    mkdirSync(binDir, { recursive: true });
+    chmodSync(binDir, 0o555);
+    try {
+      let error: unknown;
+      try {
+        writeLauncherFile(home);
+      } catch (caught) {
+        error = caught;
+      }
+      expect(error).toBeInstanceOf(MyGraceError);
+      expect((error as MyGraceError).code).toBe("LAUNCHER_WRITE_FAILED");
+      expect((error as MyGraceError).exitCode).toBe(EXIT.FINDINGS);
+      expect(existsSync(launcherPath(home))).toBe(false);
+    } finally {
+      chmodSync(binDir, 0o755);
+    }
+  });
+});
+
+// ─── Installer state recovery / uninstall branches ─────────────────────
+
+describe("installer state and uninstall recovery", () => {
+  test("uninstall after the profile patch was deleted reports the missing patch and succeeds", () => {
+    const home = tempHome("# c\n[]\n");
+    const patch = profilePatchPath(home, "web");
+    expect(runInstall({ home, profile: "web" }).exitCode).toBe(EXIT.OK);
+    rmSync(patch);
+    const result = runInstall({ home, profile: "web", uninstall: true });
+    expect(result.exitCode).toBe(EXIT.OK);
+    expect(result.problems).toEqual([]);
+    expect(result.actions.some((entry) => entry.message.includes("already gone"))).toBe(true);
+    expect(existsSync(join(home, "skills"))).toBe(false);
+  });
+
+  test("corrupt installer state falls back to structural row removal", () => {
+    const home = tempHome();
+    const patch = profilePatchPath(home, "web");
+    expect(runInstall({ home, profile: "web" }).exitCode).toBe(EXIT.OK);
+    writeFileSync(join(home, "mygrace", "state.json"), "not-json\n");
+    const result = runInstall({ home, profile: "web", uninstall: true });
+    expect(result.exitCode).toBe(EXIT.OK);
+    expect(result.problems).toEqual([]);
+    expect(patchHasRow(parsePatchContent(readFileSync(patch, "utf-8")), MCP_ENTRY_ID)).toBe(false);
+    expect(result.actions.some((entry) => entry.message.includes("removed the mcp-mygrace MCP row"))).toBe(true);
+  });
+
+  test("malformed state entries are ignored during uninstall", () => {
+    const home = tempHome();
+    const patch = profilePatchPath(home, "web");
+    expect(runInstall({ home, profile: "web" }).exitCode).toBe(EXIT.OK);
+    writeFileSync(
+      join(home, "mygrace", "state.json"),
+      JSON.stringify({
+        version: 1,
+        profiles: {
+          web: { patch, originalB64: "W10K", installedHash: "deadbeef" },
+          other: null,
+          broken: { patch, originalB64: 42, installedHash: "h" },
+        },
+      })
+    );
+    const result = runInstall({ home, profile: "web", uninstall: true });
+    expect(result.exitCode).toBe(EXIT.OK);
+    expect(result.problems).toEqual([]);
+    expect(patchHasRow(parsePatchContent(readFileSync(patch, "utf-8")), MCP_ENTRY_ID)).toBe(false);
+  });
+
+  test("a reinstall after user patch edits resets the restore baseline", () => {
+    const home = tempHome("# mine\n[]\n");
+    const patch = profilePatchPath(home, "web");
+    expect(runInstall({ home, profile: "web" }).exitCode).toBe(EXIT.OK);
+    const edited = `${readFileSync(patch, "utf-8")}- id: user-row\n  name: "@me/thing"\n`;
+    writeFileSync(patch, edited);
+    const reinstall = runInstall({ home, profile: "web" });
+    expect(reinstall.exitCode).toBe(EXIT.OK);
+    expect(reinstall.actions.some((entry) => entry.message.includes("changed since the last install"))).toBe(true);
+    const uninstall = runInstall({ home, profile: "web", uninstall: true });
+    expect(uninstall.exitCode).toBe(EXIT.OK);
+    const after = readFileSync(patch, "utf-8");
+    expect(after).toContain("user-row");
+    expect(patchHasRow(parsePatchContent(after), MCP_ENTRY_ID)).toBe(false);
+  });
+
+  test("dry-run uninstall on a fresh home reports a missing launcher and writes nothing", () => {
+    const home = tempHome("[]\n");
+    const patch = profilePatchPath(home, "web");
+    const result = runInstall({ home, profile: "web", uninstall: true, dryRun: true });
+    expect(result.exitCode).toBe(EXIT.OK);
+    expect(result.actions.some((entry) => entry.message.includes("no launcher at"))).toBe(true);
+    expect(readFileSync(patch, "utf-8")).toBe("[]\n");
+  });
+});
+
+// ─── Panel edge cases ───────────────────────────────────────────────────
+
+describe.skipIf(process.platform === "win32")("LIVE status panel edge cases", () => {
+  test("panel install on an uninitialized profile reports the missing manifest without a row", () => {
+    const home = tempHome("[]\n");
+    const result = runInstall({ home, profile: "web", panel: true });
+    expect(result.exitCode).toBe(EXIT.FINDINGS);
+    const problem = result.problems.find((entry) => entry.code === "PANEL_INSTALL_FAILED");
+    expect(problem?.message).toContain("not initialized");
+    expect(patchHasRow(parsePatchContent(readFileSync(profilePatchPath(home, "web"), "utf-8")), PANEL_ENTRY_ID)).toBe(false);
+  });
+
+  test("panel install and uninstall fail clearly when no package manager is available", () => {
+    const home = manifestWithProfile();
+    const install = withFakePackageManager(null, () => runInstall({ home, profile: "web", panel: true }));
+    expect(install.exitCode).toBe(EXIT.FINDINGS);
+    const installProblem = install.problems.find((entry) => entry.code === "PANEL_INSTALL_FAILED");
+    expect(installProblem?.message).toContain("pnpm was not found");
+
+    expect(withFakePackageManager(FAKE_PNPM, () => runInstall({ home, profile: "web", panel: true })).exitCode).toBe(EXIT.OK);
+    const uninstall = withFakePackageManager(null, () => runInstall({ home, profile: "web", uninstall: true }));
+    expect(uninstall.exitCode).toBe(EXIT.FINDINGS);
+    const removeProblem = uninstall.problems.find((entry) => entry.code === "PANEL_REMOVE_FAILED");
+    expect(removeProblem?.message).toContain("pnpm was not found");
+    const manifest = JSON.parse(readFileSync(join(home, "profiles", "web", "package.json"), "utf-8"));
+    expect(manifest.dependencies["mygrace-status-panel"]).toBeDefined();
+  });
+
+  test("an unreadable profile manifest counts as no dependency and surfaces the install failure", () => {
+    const home = tempHome("[]\n");
+    writeFileSync(join(home, "profiles", "web", "package.json"), "{ not json");
+    const result = withFakePackageManager(null, () => runInstall({ home, profile: "web", panel: true }));
+    expect(result.exitCode).toBe(EXIT.FINDINGS);
+    const problem = result.problems.find((entry) => entry.code === "PANEL_INSTALL_FAILED");
+    expect(problem?.message).toContain("pnpm was not found");
+  });
+
+  test("a failing package manager reports its stderr and exit status", () => {
+    const home = manifestWithProfile();
+    const failing = "#!/bin/sh\necho 'pnpm failed detail' >&2\nexit 1\n";
+    const result = withFakePackageManager(failing, () => runInstall({ home, profile: "web", panel: true }));
+    expect(result.exitCode).toBe(EXIT.FINDINGS);
+    const problem = result.problems.find((entry) => entry.code === "PANEL_INSTALL_FAILED");
+    expect(problem?.message).toContain("exited with 1");
+    expect(problem?.message).toContain("pnpm failed detail");
+  });
+
+  test("a profile that already lists the panel dependency skips the package step", () => {
+    const home = manifestWithProfile();
+    const manifestPath = join(home, "profiles", "web", "package.json");
+    writeFileSync(
+      manifestPath,
+      JSON.stringify({ name: "p", private: true, dependencies: { "mygrace-status-panel": "file:../../x" } })
+    );
+    const dry = withFakePackageManager(FAKE_PNPM, () => runInstall({ home, profile: "web", panel: true, dryRun: true }));
+    expect(dry.exitCode).toBe(EXIT.OK);
+    expect(dry.actions.some((entry) => entry.message.includes("already in profile web dependencies"))).toBe(true);
+    expect(JSON.parse(readFileSync(manifestPath, "utf-8")).dependencies["mygrace-status-panel"]).toBe("file:../../x");
+  });
+
+  test("panel install and uninstall prefer the dsh plugin path when dsh is available", () => {
+    const home = manifestWithProfile();
+    const binDir = tempDir("mygrace-dsh-plugin-");
+    const impl = join(binDir, "dsh-plugin.mjs");
+    writeFileSync(
+      impl,
+      [
+        "import { readFileSync, writeFileSync } from 'node:fs';",
+        "const args = process.argv.slice(2);",
+        "const manifestPath = process.cwd() + '/package.json';",
+        "const pkg = JSON.parse(readFileSync(manifestPath, 'utf8'));",
+        "pkg.dependencies ??= {};",
+        "if (args.includes('add')) pkg.dependencies['mygrace-status-panel'] = args[args.length - 1];",
+        "else delete pkg.dependencies['mygrace-status-panel'];",
+        "writeFileSync(manifestPath, JSON.stringify(pkg, null, 2) + '\\n');",
+        "",
+      ].join("\n")
+    );
+    const dsh = join(binDir, "dsh");
+    writeFileSync(dsh, `#!/bin/sh\nexec '${process.execPath.replaceAll("'", "'\\''")}' '${impl.replaceAll("'", "'\\''")}' "$@"\n`, { mode: 0o755 });
+    chmodSync(dsh, 0o755);
+    const previousPath = process.env.PATH;
+    process.env.PATH = `${binDir}:${dirname(process.execPath)}`;
+    try {
+      const install = runInstall({ home, profile: "web", panel: true });
+      expect(install.exitCode).toBe(EXIT.OK);
+      expect(install.actions.some((entry) => entry.message.includes("dsh plugin"))).toBe(true);
+      expect(JSON.parse(readFileSync(join(home, "profiles", "web", "package.json"), "utf-8")).dependencies["mygrace-status-panel"]).toContain("file:");
+      const uninstall = runInstall({ home, profile: "web", uninstall: true });
+      expect(uninstall.exitCode).toBe(EXIT.OK);
+      expect(uninstall.actions.some((entry) => entry.message.includes("dsh plugin"))).toBe(true);
+      expect(JSON.parse(readFileSync(join(home, "profiles", "web", "package.json"), "utf-8")).dependencies["mygrace-status-panel"]).toBeUndefined();
+    } finally {
+      process.env.PATH = previousPath;
+    }
+  });
+
+  test("dry-run panel uninstall plans package removal without touching the manifest", () => {
+    const home = manifestWithProfile();
+    withFakePackageManager(FAKE_PNPM, () => {
+      expect(runInstall({ home, profile: "web", panel: true }).exitCode).toBe(EXIT.OK);
+      const patchBefore = readFileSync(profilePatchPath(home, "web"), "utf-8");
+      const manifestBefore = readFileSync(join(home, "profiles", "web", "package.json"), "utf-8");
+      const dry = runInstall({ home, profile: "web", uninstall: true, dryRun: true });
+      expect(dry.exitCode).toBe(EXIT.OK);
+      expect(dry.actions.some((entry) => entry.message.includes("would remove mygrace-status-panel"))).toBe(true);
+      expect(readFileSync(profilePatchPath(home, "web"), "utf-8")).toBe(patchBefore);
+      expect(readFileSync(join(home, "profiles", "web", "package.json"), "utf-8")).toBe(manifestBefore);
+    });
+  });
+});
+
+// ─── pstack refusal and cleanup branches ────────────────────────────────
+
+describe.skipIf(process.platform === "win32")("pstack refusal paths", () => {
+  test("install refuses a mismatched pinned pack and an unreadable pin without overwriting", () => {
+    const mismatchHome = tempHome();
+    const mismatchPack = join(mismatchHome, "pstack-pack");
+    mkdirSync(mismatchPack, { recursive: true });
+    writeFileSync(join(mismatchPack, "PSTACK_PIN.json"), JSON.stringify({ version: "0.0.1", upstreamCommit: "bad" }));
+    writeFileSync(join(mismatchPack, "keep.txt"), "keep\n");
+    const mismatch = runInstall({ home: mismatchHome, profile: "web", pstack: true });
+    expect(mismatch.exitCode).toBe(EXIT.FINDINGS);
+    expect(mismatch.problems.some((entry) => entry.code === "PSTACK_PACK_VERSION")).toBe(true);
+    expect(readFileSync(join(mismatchPack, "keep.txt"), "utf-8")).toBe("keep\n");
+    expect(existsSync(join(mismatchHome, "skills", "pstack", "SKILL.md"))).toBe(false);
+
+    const invalidHome = tempHome();
+    const invalidPack = join(invalidHome, "pstack-pack");
+    mkdirSync(invalidPack, { recursive: true });
+    writeFileSync(join(invalidPack, "PSTACK_PIN.json"), "not-json");
+    const invalid = runInstall({ home: invalidHome, profile: "web", pstack: true });
+    expect(invalid.exitCode).toBe(EXIT.FINDINGS);
+    expect(invalid.problems.some((entry) => entry.code === "PSTACK_PACK_UNMANAGED")).toBe(true);
+    expect(readFileSync(join(invalidPack, "PSTACK_PIN.json"), "utf-8")).toBe("not-json");
+  });
+
+  test("uninstall preserves unrecognized bridges, removes managed ones and reports when absent", () => {
+    const customHome = tempHome();
+    const customBridge = join(customHome, "skills", "pstack", "SKILL.md");
+    mkdirSync(join(customHome, "skills", "pstack"), { recursive: true });
+    writeFileSync(customBridge, "custom skill\n");
+    const preserved = runInstall({ home: customHome, profile: "web", uninstall: true, pstack: true });
+    expect(preserved.exitCode).toBe(EXIT.OK);
+    expect(preserved.problems).toEqual([]);
+    expect(preserved.actions.some((entry) => entry.message.includes("left unrecognized"))).toBe(true);
+    expect(readFileSync(customBridge, "utf-8")).toBe("custom skill\n");
+
+    const emptyHome = tempHome();
+    const absent = runInstall({ home: emptyHome, profile: "web", uninstall: true, pstack: true });
+    expect(absent.exitCode).toBe(EXIT.OK);
+    expect(absent.actions.some((entry) => entry.message.includes("pstack pack and bridge not installed"))).toBe(true);
+
+    const managedHome = tempHome();
+    const managedBridge = join(managedHome, "skills", "pstack", "SKILL.md");
+    mkdirSync(join(managedHome, "skills", "pstack"), { recursive: true });
+    writeFileSync(managedBridge, "name: pstack\ndocs: ~/.dsh/pstack-pack\n");
+    const removed = runInstall({ home: managedHome, profile: "web", uninstall: true, pstack: true });
+    expect(removed.exitCode).toBe(EXIT.OK);
+    expect(removed.actions.some((entry) => entry.message.includes("removed"))).toBe(true);
+    expect(existsSync(join(managedHome, "skills", "pstack"))).toBe(false);
+
+    const unmanagedHome = tempHome();
+    const unmanagedPack = join(unmanagedHome, "pstack-pack");
+    mkdirSync(unmanagedPack, { recursive: true });
+    writeFileSync(join(unmanagedPack, "PSTACK_PIN.json"), "not-json");
+    writeFileSync(join(unmanagedPack, "keep.txt"), "keep\n");
+    const unmanaged = runInstall({ home: unmanagedHome, profile: "web", uninstall: true, pstack: true });
+    expect(unmanaged.exitCode).toBe(EXIT.OK);
+    expect(unmanaged.actions.some((entry) => entry.message.includes("left unmanaged"))).toBe(true);
+    expect(readFileSync(join(unmanagedPack, "keep.txt"), "utf-8")).toBe("keep\n");
+  });
+
+  test("dry-run pstack uninstall plans pack and bridge removal without deleting them", () => {
+    const home = tempHome();
+    expect(runInstall({ home, profile: "web", pstack: true }).exitCode).toBe(EXIT.OK);
+    const packDir = join(home, "pstack-pack");
+    const dry = runInstall({ home, profile: "web", uninstall: true, pstack: true, dryRun: true });
+    expect(dry.exitCode).toBe(EXIT.OK);
+    expect(dry.actions.some((entry) => entry.message.includes(`would remove ${packDir}`))).toBe(true);
+    expect(dry.actions.some((entry) => entry.message.includes("would remove") && entry.message.includes("pstack"))).toBe(true);
+    expect(existsSync(packDir)).toBe(true);
+    expect(existsSync(join(home, "skills", "pstack", "SKILL.md"))).toBe(true);
+  });
+
+  test("a blocked bridge path reports PSTACK_BRIDGE_FAILED without removing the pack", () => {
+    const home = tempHome();
+    expect(runInstall({ home, profile: "web", pstack: true }).exitCode).toBe(EXIT.OK);
+    rmSync(join(home, "skills", "pstack"), { recursive: true, force: true });
+    writeFileSync(join(home, "skills", "pstack"), "blocker\n");
+    const result = runInstall({ home, profile: "web", pstack: true });
+    expect(result.exitCode).toBe(EXIT.FINDINGS);
+    expect(result.problems.some((entry) => entry.code === "PSTACK_BRIDGE_FAILED")).toBe(true);
+    expect(existsSync(join(home, "pstack-pack", "PSTACK_PIN.json"))).toBe(true);
+  });
+
+  test("a read-only home reports PSTACK_EXTRACT_FAILED", () => {
+    if (process.platform === "win32" || (typeof process.getuid === "function" && process.getuid() === 0)) return;
+    const home = tempHome();
+    chmodSync(home, 0o555);
+    try {
+      const result = runInstall({ home, profile: "web", pstack: true });
+      expect(result.exitCode).toBe(EXIT.FINDINGS);
+      expect(result.problems.some((entry) => entry.code === "PSTACK_EXTRACT_FAILED")).toBe(true);
+      expect(existsSync(join(home, "pstack-pack"))).toBe(false);
+    } finally {
+      chmodSync(home, 0o755);
+    }
+  });
+});
+
+// ─── Guard failure branches ─────────────────────────────────────────────
+
+describe("guard bundle failure branches", () => {
+  test("guardStatus reports an unreadable profile manifest", () => {
+    const home = tempDir("mygrace-guard-bad-");
+    const profileDir = join(home, "profiles", "web");
+    mkdirSync(profileDir, { recursive: true });
+    writeFileSync(join(profileDir, "package.json"), "{ not json");
+    const status = guardStatus({ home, profile: "web" });
+    expect(status.code).toBe(1);
+    expect(status.lines.join("\n")).toContain("cannot read profile package.json");
+  });
+
+  test("guardInstall/guardRemove report a missing dsh and a non-zero dsh failure", () => {
+    const home = tempDir("mygrace-guard-fail-");
+    const missingInstall = guardInstall({ home, profile: "web", dshBin: join(home, "no-such-dsh") });
+    expect(missingInstall.code).toBe(1);
+    expect(missingInstall.lines.join("\n")).toContain("`dsh` was not found on PATH");
+    const missingRemove = guardRemove({ home, profile: "web", dshBin: join(home, "no-such-dsh") });
+    expect(missingRemove.code).toBe(1);
+    expect(missingRemove.lines.join("\n")).toContain("`dsh` was not found on PATH");
+
+    if (process.platform === "win32") return;
+    const failing = join(home, "dsh-fail");
+    writeFileSync(failing, "#!/bin/sh\necho 'plugin boom' >&2\nexit 1\n", { mode: 0o755 });
+    chmodSync(failing, 0o755);
+    const failed = guardInstall({ home, profile: "web", dshBin: failing });
+    expect(failed.code).toBe(1);
+    expect(failed.lines.join("\n")).toContain("plugin boom");
+    expect(failed.lines.join("\n")).toContain("Guard install failed");
+  });
+});
+
+// ─── Setup command routing (in-process) ─────────────────────────────────
+
+describe("setup subcommands (in-process)", () => {
+  test("hooks command routes install/status/remove, is idempotent and rejects unknown actions", async () => {
+    const root = tempDir("mygrace-hooks-cmd-");
+    expect(spawnSync("git", ["init", "-q", root], { encoding: "utf-8" }).status).toBe(0);
+    const install = await runInstallCommand(() =>
+      hooksCommand.run!({ args: { action: "install", path: root } } as never)
+    );
+    expect(install.thrown).toBeUndefined();
+    expect(install.stdout).toContain("installed pre-commit");
+    const status = await runInstallCommand(() =>
+      hooksCommand.run!({ args: { action: "status", path: root } } as never)
+    );
+    expect(status.stdout).toContain("pre-commit: installed (managed)");
+    const remove = await runInstallCommand(() =>
+      hooksCommand.run!({ args: { action: "remove", path: root } } as never)
+    );
+    expect(remove.stdout).toContain("removed pre-commit");
+    const again = await runInstallCommand(() =>
+      hooksCommand.run!({ args: { action: "remove", path: root } } as never)
+    );
+    expect(again.stdout).toContain("pre-commit: already absent");
+    const unknown = await runInstallCommand(() =>
+      hooksCommand.run!({ args: { action: "bogus", path: root } } as never)
+    );
+    expect(unknown.thrown).toBeInstanceOf(UsageError);
+    const nonGit = tempDir("mygrace-hooks-cmd-nongit-");
+    const nonGitRemove = await runInstallCommand(() =>
+      hooksCommand.run!({ args: { action: "remove", path: nonGit } } as never)
+    );
+    expect(nonGitRemove.exit).toBe(2);
+    expect(nonGitRemove.stdout).toContain("Not a git repository");
+  });
+
+  test("ci command routes install/status/remove, is idempotent and rejects unknown actions", async () => {
+    const root = tempDir("mygrace-ci-cmd-");
+    const status = await runInstallCommand(() =>
+      ciInstallCommand.run!({ args: { action: "status", path: root } } as never)
+    );
+    expect(status.stdout).toContain("missing");
+    const install = await runInstallCommand(() =>
+      ciInstallCommand.run!({ args: { action: "install", path: root } } as never)
+    );
+    expect(install.thrown).toBeUndefined();
+    expect(install.stdout).toContain("installed .github/workflows/mygrace.yml");
+    const remove = await runInstallCommand(() =>
+      ciInstallCommand.run!({ args: { action: "remove", path: root } } as never)
+    );
+    expect(remove.stdout).toContain("removed .github/workflows/mygrace.yml");
+    const again = await runInstallCommand(() =>
+      ciInstallCommand.run!({ args: { action: "remove", path: root } } as never)
+    );
+    expect(again.stdout).toContain("already absent");
+    const unknown = await runInstallCommand(() =>
+      ciInstallCommand.run!({ args: { action: "bogus", path: root } } as never)
+    );
+    expect(unknown.thrown).toBeInstanceOf(UsageError);
+  });
+
+  test("guard command routes status/stats and rejects unknown actions", async () => {
+    const home = tempDir("mygrace-guard-cmd-");
+    const root = tempDir("mygrace-guard-stats-");
+    await withInstallEnv({ DSH_HOME: home }, async () => {
+      const status = await runInstallCommand(() =>
+        guardCommand.run!({ args: { action: "status", profile: "web" } } as never)
+      );
+      expect(status.thrown).toBeUndefined();
+      expect(status.exit).toBe(0);
+      expect(status.stdout).toContain("Guard bundle:");
+      const stats = await runInstallCommand(() =>
+        guardCommand.run!({ args: { action: "stats", path: root } } as never)
+      );
+      expect(stats.thrown).toBeUndefined();
+      expect(stats.stdout).toContain("No local guard audit events yet");
+      const unknown = await runInstallCommand(() =>
+        guardCommand.run!({ args: { action: "bogus", path: root } } as never)
+      );
+      expect(unknown.thrown).toBeInstanceOf(UsageError);
+    });
+  });
+
+  test("setup install command rejects --bundle, reports incomplete profiles and runs install/uninstall", async () => {
+    const missingHome = tempDir("mygrace-install-cmd-missing-");
+    const baseArgs = {
+      profile: "web",
+      dryRun: false,
+      uninstall: false,
+      panel: false,
+      pstack: false,
+      node: false,
+      bundle: false,
+    };
+    const bundle = await runInstallCommand(() =>
+      installDshCommand.run!({ args: { ...baseArgs, bundle: true, dshHome: missingHome } } as never)
+    );
+    expect((bundle.thrown as { message?: string }).message).toContain("removed in v1.1");
+
+    const incomplete = await runInstallCommand(() =>
+      installDshCommand.run!({ args: { ...baseArgs, dshHome: missingHome } } as never)
+    );
+    expect((incomplete.thrown as { code?: string }).code).toBe("INSTALL_INCOMPLETE");
+    expect((incomplete.thrown as { exitCode?: number }).exitCode).toBe(EXIT.FINDINGS);
+    expect(incomplete.stderr).toContain("ERROR");
+    expect(incomplete.stderr).toContain("PROFILE_NOT_FOUND");
+
+    const dryHome = tempHome("[]\n");
+    const dryRun = await runInstallCommand(() =>
+      installDshCommand.run!({ args: { ...baseArgs, dryRun: true, dshHome: dryHome } } as never)
+    );
+    expect(dryRun.thrown).toBeUndefined();
+    expect(dryRun.stdout).toContain("DRY RUN");
+    expect(dryRun.stdout).toContain("Dry run complete");
+    expect(existsSync(join(dryHome, "skills"))).toBe(false);
+
+    const invalidConfigHome = tempHome("not: [valid\n");
+    const uninstallFailure = await runInstallCommand(() =>
+      installDshCommand.run!({ args: { ...baseArgs, uninstall: true, dshHome: invalidConfigHome } } as never)
+    );
+    expect((uninstallFailure.thrown as { code?: string }).code).toBe("INSTALL_INCOMPLETE");
+    expect((uninstallFailure.thrown as { exitCode?: number }).exitCode).toBe(EXIT.USAGE);
+    expect((uninstallFailure.thrown as { hint?: string }).hint).toContain("--uninstall");
+
+    const home = tempHome("# c\n[]\n");
+    const install = await runInstallCommand(() =>
+      installDshCommand.run!({ args: { ...baseArgs, dshHome: home } } as never)
+    );
+    expect(install.thrown).toBeUndefined();
+    expect(install.exit).toBe(0);
+    expect(install.stdout).toContain("Done. To activate:");
+    expect(install.stdout).toContain("MCP tools: restart");
+    expect(existsSync(join(home, "skills", "mygrace-status", "SKILL.md"))).toBe(true);
+
+    const uninstall = await runInstallCommand(() =>
+      installDshCommand.run!({ args: { ...baseArgs, uninstall: true, dshHome: home } } as never)
+    );
+    expect(uninstall.thrown).toBeUndefined();
+    expect(uninstall.exit).toBe(0);
+    expect(uninstall.stdout).toContain("Uninstall complete");
   });
 });

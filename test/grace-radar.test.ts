@@ -4,7 +4,7 @@
  * POSIX fake executable + fake MCP server (no real TrendRadar, no network).
  */
 import { describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -18,10 +18,12 @@ import {
   RADAR_EXCLUDED_TOOLS,
   RADAR_LIVE_CLI_MODES,
   RADAR_MODES,
+  radarCommand,
   radarArguments,
   runRadar,
   runRadarStatus,
 } from "../src/grace-radar";
+import { RADAR_RAW_BASE, RADAR_TAGS_URL } from "../src/grace-radar-install";
 
 const POSIX_ONLY = process.platform !== "win32";
 const FIXTURE = join(dirname(fileURLToPath(import.meta.url)), "fixtures", "trendradar", "fake-trendradar-mcp.mjs");
@@ -663,4 +665,527 @@ describe("radar CLI end-to-end", () => {
       fake.cleanup();
     }
   });
+});
+
+// ─── Curated mode mapping coverage (all local modes) ───────────────────
+
+describe("radar curated mode mapping", () => {
+  test("every local mode maps to its allowlisted tool with defaults and curated flags", () => {
+    expect(radarArguments("latest", {})).toEqual({ tool: "get_latest_news", callArgs: { limit: 20 } });
+    expect(radarArguments("latest", { platforms: "zhihu, weibo", limit: "5", "include-urls": true })).toEqual({
+      tool: "get_latest_news",
+      callArgs: { platforms: ["zhihu", "weibo"], limit: 5, include_url: true },
+    });
+    expect(radarArguments("trending", {})).toEqual({
+      tool: "get_trending_topics",
+      callArgs: { top_n: 10, mode: "current", extract_mode: "keywords" },
+    });
+    expect(radarArguments("trending", { extract: "auto" }).callArgs.extract_mode).toBe("auto_extract");
+    expect(radarArguments("search", {
+      query: "ai",
+      platforms: "zhihu, weibo",
+      limit: "5",
+      range: "today",
+      "include-urls": true,
+    })).toEqual({
+      tool: "search_news",
+      callArgs: {
+        query: "ai",
+        search_mode: "keyword",
+        date_range: "today",
+        platforms: ["zhihu", "weibo"],
+        limit: 5,
+        include_url: true,
+      },
+    });
+    expect(radarArguments("news-by-date", { range: "2026-12-01", platforms: "zhihu", limit: "3", "include-urls": true })).toEqual({
+      tool: "get_news_by_date",
+      callArgs: { date_range: "2026-12-01", platforms: ["zhihu"], limit: 3, include_url: true },
+    });
+    expect(radarArguments("rss", { feeds: "a,b", days: "2", limit: "4", "include-summary": true })).toEqual({
+      tool: "get_latest_rss",
+      callArgs: { feeds: ["a", "b"], days: 2, limit: 4, include_summary: true },
+    });
+    expect(radarArguments("rss-search", { query: "ai", feeds: "a", days: "2", limit: "4", "include-summary": true })).toEqual({
+      tool: "search_rss",
+      callArgs: { keyword: "ai", feeds: ["a"], days: 2, limit: 4, include_summary: true },
+    });
+    expect(radarArguments("rss-status", {})).toEqual({ tool: "get_rss_feeds_status", callArgs: {} });
+    expect(radarArguments("web-search", { topics: "t1,t2", days: "3", limit: "4", "include-summary": true })).toEqual({
+      tool: "get_latest_web_search",
+      callArgs: { topics: ["t1", "t2"], days: 3, limit: 4, include_summary: true },
+    });
+    expect(radarArguments("web-search-history", { query: "ai", topics: "t1", days: "3", limit: "4", "include-summary": true })).toEqual({
+      tool: "search_web_history",
+      callArgs: { keyword: "ai", topics: ["t1"], days: 3, limit: 4, include_summary: true },
+    });
+    expect(radarArguments("web-search-status", {})).toEqual({ tool: "get_web_search_status", callArgs: {} });
+    expect(radarArguments("dates", {})).toEqual({ tool: "list_available_dates", callArgs: { source: "both" } });
+    expect(radarArguments("dates", { source: "local" })).toEqual({ tool: "list_available_dates", callArgs: { source: "local" } });
+    expect(radarArguments("trend", { topic: "ai", mode: "rising", range: "7d", granularity: "hour" })).toEqual({
+      tool: "analyze_topic_trend",
+      callArgs: { topic: "ai", analysis_type: "rising", date_range: "7d", granularity: "hour" },
+    });
+    expect(radarArguments("insights", { mode: "keyword", topic: "ai", range: "7d", top: "5" })).toEqual({
+      tool: "analyze_data_insights",
+      callArgs: { insight_type: "keyword", topic: "ai", date_range: "7d", top_n: 5 },
+    });
+    expect(radarArguments("sentiment", { topic: "ai", platforms: "zhihu", range: "7d", limit: "5", "include-urls": true })).toEqual({
+      tool: "analyze_sentiment",
+      callArgs: { topic: "ai", platforms: ["zhihu"], date_range: "7d", limit: 5, include_url: true },
+    });
+    expect(radarArguments("related", { query: "headline", range: "7d", threshold: "0.8", limit: "5", "include-urls": true })).toEqual({
+      tool: "find_related_news",
+      callArgs: { reference_title: "headline", date_range: "7d", threshold: 0.8, limit: 5, include_url: true },
+    });
+    expect(radarArguments("summary", { mode: "weekly", range: "7d" })).toEqual({
+      tool: "generate_summary_report",
+      callArgs: { report_type: "weekly", date_range: "7d" },
+    });
+    expect(radarArguments("aggregate", { range: "7d", platforms: "zhihu", threshold: "0.6", limit: "5", "include-urls": true })).toEqual({
+      tool: "aggregate_news",
+      callArgs: { date_range: "7d", platforms: ["zhihu"], similarity_threshold: 0.6, limit: 5, include_url: true },
+    });
+    expect(radarArguments("compare", { range1: "today", range2: "yesterday", topic: "ai", mode: "detail", platforms: "zhihu", top: "5" })).toEqual({
+      tool: "compare_periods",
+      callArgs: {
+        period1: "today",
+        period2: "yesterday",
+        topic: "ai",
+        compare_type: "detail",
+        platforms: ["zhihu"],
+        top_n: 5,
+      },
+    });
+    expect(radarArguments("format-guide", { channel: "wecom" })).toEqual({
+      tool: "get_channel_format_guide",
+      callArgs: { channel: "wecom" },
+    });
+    expect(radarArguments("range", { query: "last week" })).toEqual({
+      tool: "resolve_date_range",
+      callArgs: { expression: "last week" },
+    });
+  });
+
+  test("mode-specific flags are validated with actionable usage errors", () => {
+    expect(() => radarArguments("call", {})).toThrow(/--tool is required/);
+    expect(() => radarArguments("call", { tool: "search_news", args: `{"q":"${"x".repeat(16 * 1024)}"}` }))
+      .toThrow(/--args is too large/);
+    expect(() => radarArguments("call", { tool: "x".repeat(241) })).toThrow(/--tool is too long/);
+
+    expect(() => radarArguments("search", {})).toThrow(/--query is required/);
+    expect(() => radarArguments("rss-search", {})).toThrow(/--query is required/);
+    expect(() => radarArguments("web-search-history", {})).toThrow(/--query is required/);
+    expect(() => radarArguments("related", {})).toThrow(/--query is required/);
+    expect(() => radarArguments("range", {})).toThrow(/--query is required/);
+    expect(() => radarArguments("trend", {})).toThrow(/--topic is required/);
+    expect(() => radarArguments("sentiment", {})).toThrow(/--topic is required/);
+    expect(() => radarArguments("compare", { range2: "today" })).toThrow(/--range1 is required/);
+    expect(() => radarArguments("compare", { range1: "today" })).toThrow(/--range2 is required/);
+    expect(() => radarArguments("latest", { top: "51" })).toThrow(/--top must be an integer between 1 and 50/);
+    expect(() => radarArguments("rss", { days: "0" })).toThrow(/--days must be an integer between 1 and 30/);
+    expect(() => radarArguments("related", { query: "x", threshold: "1.5" }))
+      .toThrow(/--threshold must be a number between 0 and 1/);
+    expect(() => radarArguments("aggregate", { threshold: "abc" }))
+      .toThrow(/--threshold must be a number between 0 and 1/);
+    expect(() => radarArguments("search", { query: "x".repeat(241) })).toThrow(/--query is too long/);
+    expect(() => radarArguments("latest", { platforms: Array.from({ length: 51 }, (_, index) => `p${index + 1}`).join(",") }))
+      .toThrow(/At most 50 comma-separated values/);
+    // Empty comma-separated values collapse to undefined instead of an empty list.
+    expect(radarArguments("latest", { platforms: " , " })).toEqual({ tool: "get_latest_news", callArgs: { limit: 20 } });
+    expect(radarArguments("latest", { platforms: "zhihu, zhihu" }).callArgs.platforms).toEqual(["zhihu"]);
+  });
+
+  test("read-article URL guard covers documentation, benchmarking, NAT64/6to4/Teredo and IPv4/IPv6 ranges", () => {
+    const refused = [
+      "http://.../article",
+      "not a url",
+      "https://example.com/\u0001article",
+      "http://100.64.0.1/article",
+      "http://192.0.0.1/article",
+      "http://192.0.2.1/article",
+      "http://192.88.99.1/article",
+      "http://198.18.0.1/article",
+      "http://198.51.100.1/article",
+      "http://203.0.113.1/article",
+      "http://255.255.255.255/article",
+      "http://printer.internal/article",
+      "http://printer.home.arpa/article",
+      "http://printer.lan/article",
+      "http://exa_mple.com/article",
+      "http://-bad.example.com/article",
+      "http://[::ffff:192.168.1.1]/article",
+      "http://[2002:c000:0201::]/article",
+      "http://[2001:0::1]/article",
+      "http://[2001:db8::1]/article",
+      "http://[64:ff9b::7f00:1]/article",
+    ];
+    for (const url of refused) {
+      const error = thrownBy(() => radarArguments("read-article", { url }));
+      expect(error.code).toBe("RADAR_INVALID_URL");
+      expect(error.exitCode).toBe(2);
+    }
+    for (const [url, normalized] of [
+      ["https://example.com./article", "https://example.com./article"],
+      ["http://[::ffff:8.8.8.8]/article", "http://[::ffff:808:808]/article"],
+      ["http://[2002:0808:0808::]/article", "http://[2002:808:808::]/article"],
+      ["http://[64:ff9b::808:808]/article", "http://[64:ff9b::808:808]/article"],
+    ] as const) {
+      expect(radarArguments("read-article", { url }).callArgs.url).toBe(normalized);
+    }
+  });
+});
+
+// ─── Status advisory branches and update checks ────────────────────────
+
+describe("radar status advisory branches", () => {
+  test("disabled, unavailable and unsupported states stay exit 0 with typed findings", async () => {
+    const root = makeRoot();
+    try {
+      const env = { PATH: "", HOME: root, TMPDIR: tmpdir(), MYGRACE_TRENDRADAR: "off" };
+      const disabled = await runRadarStatus(root, cloneDefault(), env);
+      expect(disabled.envelope.exitCode).toBe(0);
+      expect(disabled.data.connected).toBe(false);
+      expect(disabled.data.error).toContain("MYGRACE_TRENDRADAR");
+      expect(disabled.envelope.findings[0]?.code).toBe("INTEGRATION_UNAVAILABLE");
+      expect(disabled.envelope.findings[0]?.severity).toBe("info");
+
+      const unavailableConfig = cloneDefault();
+      unavailableConfig.integrations.trendradar.root = join(root, "missing-root");
+      const unavailable = await runRadarStatus(root, unavailableConfig, { PATH: "", HOME: root, TMPDIR: tmpdir() });
+      expect(unavailable.envelope.exitCode).toBe(0);
+      expect(unavailable.data.error).toContain("root not found");
+      expect(unavailable.envelope.findings[0]?.code).toBe("INTEGRATION_UNAVAILABLE");
+      expect(unavailable.envelope.findings[0]?.severity).toBe("info");
+
+      const requiredConfig = cloneDefault();
+      requiredConfig.integrations.trendradar.enabled = true;
+      requiredConfig.integrations.trendradar.root = join(root, "missing-root");
+      const required = await runRadarStatus(root, requiredConfig, { PATH: "", HOME: root, TMPDIR: tmpdir() });
+      expect(required.envelope.findings[0]?.severity).toBe("warning");
+
+      const unsupportedRoot = makeRoot("6.11.0", "4.2.0");
+      try {
+        const bin = join(unsupportedRoot, "fake-bin");
+        writeFileSync(bin, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+        const unsupportedConfig = cloneDefault();
+        unsupportedConfig.integrations.trendradar.root = unsupportedRoot;
+        unsupportedConfig.integrations.trendradar.bin = bin;
+        const unsupported = await runRadarStatus(unsupportedRoot, unsupportedConfig, {
+          PATH: "",
+          HOME: unsupportedRoot,
+          TMPDIR: tmpdir(),
+        });
+        expect(unsupported.envelope.exitCode).toBe(0);
+        expect(unsupported.data.connected).toBe(false);
+        expect(unsupported.data.error).toContain("Expected TrendRadar");
+        expect(unsupported.envelope.findings[0]?.code).toBe("INTEGRATION_UNSUPPORTED_VERSION");
+        expect(unsupported.envelope.findings[0]?.severity).toBe("warning");
+      } finally {
+        rmSync(unsupportedRoot, { recursive: true, force: true });
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("status --check-updates runs an injected offline update check", async () => {
+    const root = makeRoot();
+    const installDir = join(root, "managed-install");
+    const config = cloneDefault();
+    config.integrations.trendradar.installDir = installDir;
+    const bytes = (value: string) => new TextEncoder().encode(value).buffer;
+    const fetchImpl = (async (url: string) => {
+      if (url === RADAR_TAGS_URL) {
+        return {
+          ok: true,
+          status: 200,
+          statusText: "OK",
+          arrayBuffer: async () => bytes(JSON.stringify([{ name: "v6.12.0", commit: { sha: "a".repeat(40) } }])),
+        };
+      }
+      if (url === `${RADAR_RAW_BASE}/v6.12.0/version`) {
+        return { ok: true, status: 200, statusText: "OK", arrayBuffer: async () => bytes("6.12.0\n") };
+      }
+      if (url === `${RADAR_RAW_BASE}/v6.12.0/version_mcp`) {
+        return { ok: true, status: 200, statusText: "OK", arrayBuffer: async () => bytes("4.2.0\n") };
+      }
+      return { ok: false, status: 404, statusText: "Not Found", arrayBuffer: async () => bytes("") };
+    }) as never;
+    try {
+      const env = { PATH: "", HOME: root, TMPDIR: tmpdir(), MYGRACE_TRENDRADAR: "off" };
+      const { envelope, data } = await runRadarStatus(root, config, env, {
+        checkUpdates: true,
+        deps: { fetchImpl },
+      });
+      expect(envelope.exitCode).toBe(0);
+      expect(data.updates).toMatchObject({
+        installDir,
+        installed: null,
+        updateAvailable: true,
+        latest: { tag: "v6.12.0", version: "6.12.0", mcpVersion: "4.2.0" },
+      });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("a disabled integration refuses queries with exit 2 before spawning anything", async () => {
+    const root = makeRoot();
+    try {
+      const config = cloneDefault();
+      const env = { PATH: "", HOME: root, TMPDIR: tmpdir(), MYGRACE_TRENDRADAR: "off" };
+      await expect(runRadar("latest", {}, { root, config, env })).rejects.toMatchObject({
+        code: "INTEGRATION_UNAVAILABLE",
+        exitCode: 2,
+      });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  posixTest("status probe failures are advisory: missing launcher scripts and tool timeouts", async () => {
+    const root = makeRoot();
+    try {
+      for (const [name, expectedArgs] of [
+        ["python", ["-m", "mcp_server.server", "--project-root", root]],
+        ["uv", ["run", "--project", root, "python", "-m", "mcp_server.server", "--project-root", root]],
+      ] as const) {
+        const bin = join(root, name);
+        const log = join(root, `${name}.args`);
+        const quotedLog = log.replaceAll("'", `'\\''`);
+        writeFileSync(bin, `#!/bin/sh\nprintf '%s\\n' "$@" > '${quotedLog}'\nexit 1\n`, { mode: 0o755 });
+        chmodSync(bin, 0o755);
+        const config = configWith(root, bin);
+        const { envelope, data } = await runRadarStatus(root, config, { PATH: "", HOME: root, TMPDIR: tmpdir() });
+        expect(envelope.exitCode).toBe(0);
+        expect(data.connected).toBe(false);
+        expect(data.error).toContain("TrendRadar MCP session failed");
+        expect(readFileSync(log, "utf-8").trim().split("\n")).toEqual([...expectedArgs]);
+      }
+
+      const slow = makeFake("timeout");
+      try {
+        const config = configWith(slow.root, slow.bin, 100);
+        const { envelope, data } = await runRadarStatus(slow.root, config, {
+          PATH: "",
+          HOME: slow.root,
+          TMPDIR: tmpdir(),
+        });
+        expect(envelope.exitCode).toBe(0);
+        expect(data.connected).toBe(false);
+        expect(data.error).toMatch(/timed out|timeout/i);
+      } finally {
+        slow.cleanup();
+      }
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 10_000);
+});
+
+// ─── CLI command in-process coverage ────────────────────────────────────
+
+class RadarExitSignal extends Error {}
+
+interface RadarCommandRun {
+  exit: number;
+  stdout: string;
+  stderr: string;
+  thrown: unknown;
+}
+
+async function runRadarCommand(fn: () => Promise<unknown>): Promise<RadarCommandRun> {
+  const originalExit = process.exit;
+  const originalLog = console.log;
+  const originalError = console.error;
+  const originalStdoutWrite = process.stdout.write;
+  const originalStderrWrite = process.stderr.write;
+  const stdout: string[] = [];
+  const stderr: string[] = [];
+  let exitCode: number | undefined;
+  let thrown: unknown;
+  process.exit = ((code?: number) => {
+    exitCode = code ?? 0;
+    throw new RadarExitSignal(`exit:${code ?? 0}`);
+  }) as never;
+  console.log = ((...values: unknown[]) => {
+    stdout.push(`${values.map((value) => String(value)).join(" ")}\n`);
+  }) as typeof console.log;
+  console.error = ((...values: unknown[]) => {
+    stderr.push(`${values.map((value) => String(value)).join(" ")}\n`);
+  }) as typeof console.error;
+  process.stdout.write = ((chunk: unknown) => {
+    stdout.push(String(chunk));
+    return true;
+  }) as typeof process.stdout.write;
+  process.stderr.write = ((chunk: unknown) => {
+    stderr.push(String(chunk));
+    return true;
+  }) as typeof process.stderr.write;
+  try {
+    await fn();
+  } catch (error) {
+    if (!(error instanceof RadarExitSignal)) thrown = error;
+  } finally {
+    process.exit = originalExit;
+    console.log = originalLog;
+    console.error = originalError;
+    process.stdout.write = originalStdoutWrite;
+    process.stderr.write = originalStderrWrite;
+  }
+  return { exit: exitCode ?? 0, stdout: stdout.join(""), stderr: stderr.join(""), thrown };
+}
+
+async function withRadarEnv<T>(patch: Record<string, string | undefined>, fn: () => Promise<T>): Promise<T> {
+  const previous: Record<string, string | undefined> = {};
+  for (const key of Object.keys(patch)) previous[key] = process.env[key];
+  try {
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    return await fn();
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+}
+
+describe("radar CLI command (in-process)", () => {
+  test("tools action prints the mode catalogue and allowlists in text and JSON", async () => {
+    const text = await runRadarCommand(() =>
+      radarCommand.run!({ args: { action: "tools", path: REPO, format: "text" } } as never)
+    );
+    expect(text.thrown).toBeUndefined();
+    expect(text.exit).toBe(0);
+    expect(text.stdout).toContain("MyGRACE radar modes");
+    expect(text.stdout).toContain("CLI-only live/crawl actions");
+    expect(text.stdout).toContain("Allowed tools (21)");
+    expect(text.stdout).toContain("Managed actions");
+
+    const json = await runRadarCommand(() =>
+      radarCommand.run!({ args: { action: "tools", path: REPO, format: "json" } } as never)
+    );
+    expect(json.thrown).toBeUndefined();
+    expect(json.exit).toBe(0);
+    const envelope = JSON.parse(json.stdout) as {
+      ok: boolean;
+      data: {
+        modes: Array<{ mode: string }>;
+        liveModes: Array<{ mode: string }>;
+        allowedTools: string[];
+        managedActions: string[];
+      };
+    };
+    expect(envelope.ok).toBe(true);
+    expect(envelope.data.modes.map((row) => row.mode)).toEqual(Object.keys(RADAR_MODES));
+    expect(envelope.data.liveModes.map((row) => row.mode)).toEqual(["collect", "live-search", "read-article"]);
+    expect(envelope.data.allowedTools).toHaveLength(21);
+    expect(envelope.data.managedActions).toEqual(["install", "update", "uninstall"]);
+  });
+
+  test("install --check is rejected and uninstall reports a missing managed install", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "mygrace-radar-cli-"));
+    const installDir = join(dir, "managed-install");
+    try {
+      const invalid = await runRadarCommand(() =>
+        radarCommand.run!({ args: { action: "install", check: true, path: REPO, format: "text" } } as never)
+      );
+      expect(invalid.thrown).toBeDefined();
+      expect((invalid.thrown as { message?: string }).message).toContain("--check is only valid");
+
+      await withRadarEnv({ MYGRACE_TRENDRADAR_INSTALL_DIR: installDir }, async () => {
+        const uninstall = await runRadarCommand(() =>
+          radarCommand.run!({ args: { action: "uninstall", path: REPO, format: "text" } } as never)
+        );
+        expect(uninstall.thrown).toBeUndefined();
+        expect(uninstall.exit).toBe(0);
+        expect(uninstall.stdout).toContain("No managed TrendRadar install found");
+        expect(uninstall.stdout).toContain("dir:     ");
+
+        const invalidVersion = await runRadarCommand(() =>
+          radarCommand.run!({ args: { action: "install", version: "bogus", path: REPO, format: "text" } } as never)
+        );
+        expect((invalidVersion.thrown as { code?: string }).code).toBe("USAGE");
+        expect((invalidVersion.thrown as { message?: string }).message).toContain("must look like 6.12.0");
+
+        const missingUpdate = await runRadarCommand(() =>
+          radarCommand.run!({ args: { action: "update", check: true, path: REPO, format: "text" } } as never)
+        );
+        expect((missingUpdate.thrown as { code?: string }).code).toBe("RADAR_NOT_INSTALLED");
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("invalid project config surfaces a typed config error before any integration work", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "mygrace-radar-config-"));
+    try {
+      writeFileSync(join(dir, "mygrace.config.json"), "{ not valid json");
+      const result = await runRadarCommand(() =>
+        radarCommand.run!({ args: { action: "tools", path: dir, format: "text" } } as never)
+      );
+      expect(result.thrown).toBeInstanceOf(Error);
+      expect((result.thrown as { code?: string }).code).toBe("CONFIG_INVALID");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("status action prints an advisory disabled report", async () => {
+    await withRadarEnv({ MYGRACE_TRENDRADAR: "off" }, async () => {
+      const result = await runRadarCommand(() =>
+        radarCommand.run!({ args: { action: "status", path: REPO, format: "text" } } as never)
+      );
+      expect(result.thrown).toBeUndefined();
+      expect(result.exit).toBe(0);
+      expect(result.stdout).toContain("MyGRACE TrendRadar");
+      expect(result.stdout).toContain("State:      disabled");
+      expect(result.stdout).toContain("Connected:  no");
+      expect(result.stdout).toContain("Note:");
+      expect(result.stdout).toContain("Hint:");
+      expect(result.stdout).toContain("Status is advisory");
+    });
+  });
+
+  posixTest("status, query and live actions print status details and results through the CLI", async () => {
+    const fake = makeFake("ok");
+    try {
+      await withRadarEnv(
+        { MYGRACE_TRENDRADAR_ROOT: fake.root, MYGRACE_TRENDRADAR_BIN: fake.bin },
+        async () => {
+          const status = await runRadarCommand(() =>
+            radarCommand.run!({ args: { action: "status", path: REPO, format: "text" } } as never)
+          );
+          expect(status.thrown).toBeUndefined();
+          expect(status.exit).toBe(0);
+          expect(status.stdout).toContain("Connected:  yes");
+          expect(status.stdout).toContain("System:     ");
+          expect(status.stdout).toContain("Reported:   6.12.0");
+
+          const latest = await runRadarCommand(() =>
+            radarCommand.run!({ args: { action: "latest", path: REPO, format: "text", limit: "2" } } as never)
+          );
+          expect(latest.thrown).toBeUndefined();
+          expect(latest.exit).toBe(0);
+          expect(latest.stdout).toContain("TrendRadar get_latest_news —");
+          expect(latest.stdout).toContain("\"tool\": \"get_latest_news\"");
+
+          const collect = await runRadarCommand(() =>
+            radarCommand.run!({ args: { action: "collect", path: REPO, format: "text", platforms: "zhihu" } } as never)
+          );
+          expect(collect.thrown).toBeUndefined();
+          expect(collect.exit).toBe(0);
+          expect(collect.stdout).toContain("CLI-only live action; network");
+          expect(collect.stdout).toContain("\"tool\": \"trigger_crawl\"");
+        }
+      );
+    } finally {
+      fake.cleanup();
+    }
+  }, 15_000);
 });

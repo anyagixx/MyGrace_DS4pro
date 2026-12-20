@@ -1,0 +1,50 @@
+<!-- Phase-6 plan: external validation and adoption. These items need humans/real users and are not completable by agents alone. Target 50-200 lines. -->
+<Phase-6 name="External validation and adoption" status="pending">
+  <description>
+    Track the externally owned P0 evidence that cannot be produced by code alone:
+    real design partners, independent security/product review, second maintainer
+    capacity, real-usage benchmarks and an accessibility/user-study track. Nothing
+    in this phase is marked done without real external evidence; independence and
+    "not performed" status are recorded honestly in docs/reviews and decisions.
+  </description>
+
+  <step-1 module="M-CI" description="Recruit 3-5 design partners on real repositories; run baseline vs after measurements (setup time, first green ci, defects caught, time saved, 4-week retention) with opt-in surveys and no hidden telemetry." status="pending" />
+  <step-2 module="M-CI" description="Obtain an independent security and product review from a different model family or human reviewer; record verifier identity/family, scope, verdict and findings in docs/reviews without fabricating independence." status="pending" />
+  <step-3 module="M-CI" description="Recruit a second maintainer/reviewer with triage, review and release responsibilities; document bus-factor reduction and contributor onboarding in MAINTAINERS.md/SUPPORT.md." status="pending" />
+  <step-4 module="M-CI" description="Run real-usage multi-repo guard pilot (M1-M4 raw counts), large-repo scale test, usability study and accessibility audit of the optional status panel; record raw counts and limitations." status="pending" />
+  <step-5 module="M-CI" description="Publish external compatibility matrix and validate a second harness end-to-end; localize docs only if a concrete audience and maintenance capacity exist." status="pending" />
+
+  <step-6 module="M-CI" description="Review design-partner onboarding privacy and opt-in survey protocol; publish safe-reporting guidance and a reproducible benchmark protocol." status="pending" />
+
+  <!-- External-only gate: do not close this phase without real human/user evidence. -->
+
+  <outcome>
+    <item-1>External design-partner evidence and an honest independent review exist, or the gaps remain explicitly open in the scorecard.</item-1>
+    <item-2>A second maintainer and contributor path reduce bus factor; real-usage guard/scale/usability evidence is documented.</item-2>
+  </outcome>
+
+  <deliverables>
+    <item-1>Design-partner reports with baseline/after metrics and opt-in survey results.</item-1>
+    <item-2>Independent review ledger entry with real reviewer identity/family and verdict.</item-2>
+    <item-3>Second maintainer committed; support/triage expectations documented.</item-3>
+    <item-4>Multi-repo guard pilot, scale test, usability study and accessibility audit reports.</item-4>
+    <item-5>Published compatibility matrix and second-harness verification note.</item-5>
+    <item-6>Privacy-safe onboarding/survey protocol for design partners.</item-6>
+  </deliverables>
+
+  <acceptance-gates>
+    <item-1>No phase step is marked done without a linked real external artifact (report, issue, review record or human commitment).</item-1>
+    <item-2>Independence claims match the actual reviewer family/human and are never inferred from test success.</item-2>
+    <item-3>Adoption metrics are explicit and no hidden telemetry is introduced.</item-3>
+    <item-4>Each design-partner artifact names the repository, commit, commands and limitations without leaking secrets or private code.</item-4>
+    <item-5>Independent review findings stay in the ledger even when resolved; unresolved items block the relevant claim.</item-5>
+  </acceptance-gates>
+
+  <risks>
+    <item-1>External participants may not be available; the phase stays wip rather than fabricating evidence.</item-1>
+    <item-2>Design-partner data can contain sensitive code; use opt-in, minimal collection and public-safe reporting.</item-2>
+    <item-3>Independent review may expose architectural or security changes that require a new phase and release.</item-3>
+    <item-4>Benchmarks remain author-run unless a real external participant executes and reports them.</item-4>
+    <item-5>Accessibility/i18n scope may grow beyond one release; keep explicit status rather than implied compliance.</item-5>
+  </risks>
+</Phase-6>

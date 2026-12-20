@@ -24,8 +24,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { chmodSync, cpSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
   CLI_MAX_BUFFER,
@@ -37,6 +37,8 @@ import {
   rememberActiveProject,
   resolveLauncher,
   resolveTimeoutMs,
+  runCli,
+  type CliLauncher,
 } from "../src/grace-mcp";
 import { writeTrustRecord } from "../src/grace-test";
 import {
@@ -939,6 +941,425 @@ describe("in-process MCP transport (coverage for server handlers)", () => {
     } finally {
       await client.close().catch(() => {});
       await server.close().catch(() => {});
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+// ─── In-process coverage for runCli/failure/success formatting ──────────
+
+/** Run `bun -e <code>` as a fake MyGRACE CLI without writing files or relying on PATH. */
+function inlineLauncher(code: string): CliLauncher {
+  return {
+    command: process.execPath,
+    args: ["-e", code],
+    source: "env",
+    describe: () => "inline bun -e launcher",
+  };
+}
+
+async function withInProcessServer<T>(
+  launcher: CliLauncher,
+  fn: (client: Client) => Promise<T>
+): Promise<T> {
+  const server = createMcpServer(launcher);
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  const client = new Client({ name: "mygrace-inproc-extra", version: "1.0.0" }, { capabilities: {} });
+  await server.connect(serverTransport);
+  await client.connect(clientTransport);
+  try {
+    return await fn(client);
+  } finally {
+    await client.close().catch(() => {});
+    await server.close().catch(() => {});
+  }
+}
+
+type CapturedResult = {
+  isError?: boolean;
+  content?: Array<{ type?: string; text?: string }>;
+  structuredContent?: { error?: Record<string, unknown> };
+};
+
+function resultText(result: unknown): string {
+  return textOf(result as { content?: Array<{ type: string; text?: string }> });
+}
+
+async function withEnv<T>(patch: Record<string, string | undefined>, fn: () => Promise<T>): Promise<T> {
+  const previous: Record<string, string | undefined> = {};
+  for (const key of Object.keys(patch)) previous[key] = process.env[key];
+  try {
+    for (const [key, value] of Object.entries(patch)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    return await fn();
+  } finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+}
+
+describe("MCP in-process success formatting", () => {
+  test("stdout-only, stderr-only, combined and empty output all surface meaningful text", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "mygrace-mcp-format-"));
+    try {
+      const cases: Array<{ code: string; expected: string[]; absent?: string[] }> = [
+        { code: 'console.log("stdout-only")', expected: ["stdout-only"] },
+        { code: 'console.error("stderr-only")', expected: ["stderr-only"] },
+        { code: 'console.log("out"); console.error("err")', expected: ["out", "[stderr]", "err"] },
+        { code: "0", expected: ["(no output)"] },
+      ];
+      for (const entry of cases) {
+        await withInProcessServer(inlineLauncher(entry.code), async (client) => {
+          const result = (await client.callTool({ name: "mygrace_status", arguments: { path: dir } })) as CapturedResult;
+          expect(result.isError).not.toBe(true);
+          const text = resultText(result);
+          for (const expected of entry.expected) expect(text).toContain(expected);
+        });
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("compact lint digest drops the banner and keeps counts, findings and stderr", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "mygrace-mcp-digest-"));
+    try {
+      const lintOutput = [
+        "MyGRACE Lint Report",
+        "===================",
+        "Errors: 0",
+        "Warnings: 2",
+        "✗ anomaly",
+      ].join("\n");
+      const launcher = inlineLauncher(`console.log(${JSON.stringify(lintOutput)}); console.error("lint-stderr")`);
+      await withInProcessServer(launcher, async (client) => {
+        const digest = (await client.callTool({
+          name: "mygrace_lint",
+          arguments: { path: dir, compact: true },
+        })) as CapturedResult;
+        expect(digest.isError).not.toBe(true);
+        const text = resultText(digest);
+        expect(text).toContain("Errors: 0");
+        expect(text).toContain("Warnings: 2");
+        expect(text).toContain("✗ anomaly");
+        expect(text).toContain("lint-stderr");
+        expect(text).not.toContain("MyGRACE Lint Report");
+        expect(text).not.toContain("===================");
+
+        const full = (await client.callTool({
+          name: "mygrace_lint",
+          arguments: { path: dir, compact: false },
+        })) as CapturedResult;
+        expect(full.isError).not.toBe(true);
+        expect(resultText(full)).toContain("MyGRACE Lint Report");
+      });
+
+      // Empty stdout with stderr must not lose the stderr diagnostic in digest mode.
+      await withInProcessServer(inlineLauncher('console.error("only-stderr-in-digest")'), async (client) => {
+        const result = (await client.callTool({
+          name: "mygrace_lint",
+          arguments: { path: dir, compact: true },
+        })) as CapturedResult;
+        expect(result.isError).not.toBe(true);
+        expect(resultText(result)).toContain("only-stderr-in-digest");
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("MCP in-process failure formatting", () => {
+  test("nonzero CLI exit keeps stdout, stderr and exit code (MYGRACE_EXIT_NONZERO)", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "mygrace-mcp-exit-"));
+    try {
+      const launcher = inlineLauncher('console.log("out-line"); console.error("bad thing"); process.exit(3)');
+      await withInProcessServer(launcher, async (client) => {
+        const result = (await client.callTool({ name: "mygrace_status", arguments: { path: dir } })) as CapturedResult;
+        expect(result.isError).toBe(true);
+        const text = resultText(result);
+        expect(text).toContain("MYGRACE_EXIT_3");
+        expect(text).toContain("out-line");
+        expect(text).toContain("bad thing");
+        expect(text).toContain("[stderr]");
+        expect(result.structuredContent?.error?.code).toBe("MYGRACE_EXIT_NONZERO");
+        expect(result.structuredContent?.error?.exitCode).toBe(3);
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("CLI timeout returns MYGRACE_TIMEOUT using the configured budget", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "mygrace-mcp-timeout-"));
+    try {
+      await withEnv({ MYGRACE_MCP_TIMEOUT_MS: "50" }, async () => {
+        const launcher = inlineLauncher("setTimeout(() => {}, 5000)");
+        await withInProcessServer(launcher, async (client) => {
+          const result = (await client.callTool({ name: "mygrace_status", arguments: { path: dir } })) as CapturedResult;
+          expect(result.isError).toBe(true);
+          const text = resultText(result);
+          expect(text).toContain("MYGRACE_TIMEOUT");
+          expect(text).toContain("50 ms");
+          expect(result.structuredContent?.error?.code).toBe("MYGRACE_TIMEOUT");
+          expect(result.structuredContent?.error?.timeoutMs).toBe(50);
+        });
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 15_000);
+
+  test("CLI output over the capture budget returns MYGRACE_OUTPUT_TOO_LARGE", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "mygrace-mcp-buffer-"));
+    try {
+      const launcher = inlineLauncher("process.stdout.write('x'.repeat(11 * 1024 * 1024))");
+      await withInProcessServer(launcher, async (client) => {
+        const result = (await client.callTool({ name: "mygrace_status", arguments: { path: dir } })) as CapturedResult;
+        expect(result.isError).toBe(true);
+        const text = resultText(result);
+        expect(text).toContain("MYGRACE_OUTPUT_TOO_LARGE");
+        expect(text).toContain(String(CLI_MAX_BUFFER));
+        expect(result.structuredContent?.error?.code).toBe("MYGRACE_OUTPUT_TOO_LARGE");
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 15_000);
+
+  test("launcher spawn failure returns MYGRACE_LAUNCH_FAILED without a stack trace", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "mygrace-mcp-launch-"));
+    try {
+      const launcher: CliLauncher = {
+        command: join(dir, "missing-mygrace"),
+        args: [],
+        source: "env",
+        describe: () => "missing test launcher",
+      };
+      await withInProcessServer(launcher, async (client) => {
+        const result = (await client.callTool({ name: "mygrace_status", arguments: { path: dir } })) as CapturedResult;
+        expect(result.isError).toBe(true);
+        const text = resultText(result);
+        expect(text).toContain("MYGRACE_LAUNCH_FAILED");
+        expect(text).toContain("missing test launcher");
+        expect(text).not.toContain("    at ");
+        expect(result.structuredContent?.error?.code).toBe("MYGRACE_LAUNCH_FAILED");
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("internal handler exceptions become one readable MYGRACE_MCP_INTERNAL line", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "mygrace-mcp-internal-"));
+    try {
+      const launcher: CliLauncher = {
+        get command(): string {
+          throw new Error("launcher-exploded");
+        },
+        args: [],
+        source: "env",
+        describe: () => "exploding launcher",
+      };
+      await withInProcessServer(launcher, async (client) => {
+        const result = (await client.callTool({ name: "mygrace_status", arguments: { path: dir } })) as CapturedResult;
+        expect(result.isError).toBe(true);
+        const text = resultText(result);
+        expect(text).toContain("MYGRACE_MCP_INTERNAL");
+        expect(text).toContain("launcher-exploded");
+        expect(text).not.toContain("    at ");
+        expect(result.structuredContent?.error?.code).toBe("MYGRACE_MCP_INTERNAL");
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("invalid arguments, unknown tools and show_file mapping conflicts are structured and never spawn", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "mygrace-mcp-args-"));
+    try {
+      const launcher = inlineLauncher('console.log("SHOULD-NOT-RUN")');
+      await withInProcessServer(launcher, async (client) => {
+        const badType = (await client.callTool({ name: "mygrace_status", arguments: { path: 42 } })) as CapturedResult;
+        expect(badType.isError).toBe(true);
+        expect(resultText(badType)).toContain("INVALID_TOOL_ARGUMENTS");
+        expect(badType.structuredContent?.error?.code).toBe("INVALID_TOOL_ARGUMENTS");
+
+        const unknown = (await client.callTool({ name: "mygrace_not_a_tool", arguments: {} })) as CapturedResult;
+        expect(unknown.isError).toBe(true);
+        expect(resultText(unknown)).toContain("UNKNOWN_TOOL");
+        expect(unknown.structuredContent?.error?.code).toBe("UNKNOWN_TOOL");
+
+        const conflict = (await client.callTool({
+          name: "mygrace_show_file",
+          arguments: { file: "AGENTS.md", path: "README.md", projectRoot: dir },
+        })) as CapturedResult;
+        expect(conflict.isError).toBe(true);
+        const text = resultText(conflict);
+        expect(text).toContain("MYGRACE_MAPPING_FAILED");
+        expect(text).toContain("must match");
+        expect(conflict.structuredContent?.error?.code).toBe("MYGRACE_MAPPING_FAILED");
+        for (const result of [badType, unknown, conflict]) {
+          expect(resultText(result)).not.toContain("SHOULD-NOT-RUN");
+        }
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("a nonexistent project root omits the child cwd but still completes", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "mygrace-mcp-cwd-"));
+    try {
+      const missingRoot = join(dir, "does-not-exist");
+      await withInProcessServer(inlineLauncher("console.log(process.cwd())"), async (client) => {
+        const result = (await client.callTool({
+          name: "mygrace_status",
+          arguments: { path: missingRoot },
+        })) as CapturedResult;
+        expect(result.isError).not.toBe(true);
+        expect(resultText(result).trim()).toBe(process.cwd());
+      });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("runCli result classification", () => {
+  test("success, nonzero exit, ENOENT, timeout and max-buffer truncation map to structured results", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "mygrace-runcli-"));
+    const launcherFor = (code: string): CliLauncher => ({
+      command: process.execPath,
+      args: ["-e", code],
+      source: "env",
+      describe: () => "inline",
+    });
+    try {
+      const ok = await runCli(launcherFor('console.log("ok")'), [], { timeoutMs: 5_000 });
+      expect(ok).toMatchObject({ exitCode: 0, stdout: "ok\n", stderr: "", timedOut: false });
+      expect(ok.launchError).toBeUndefined();
+      expect(ok.outputTruncated).toBeUndefined();
+
+      const nonzero = await runCli(launcherFor("process.exit(3)"), [], { timeoutMs: 5_000 });
+      expect(nonzero.exitCode).toBe(3);
+      expect(nonzero.timedOut).toBe(false);
+      expect(nonzero.launchError).toBeUndefined();
+
+      const missing = await runCli(
+        { command: join(dir, "does-not-exist"), args: [], source: "env", describe: () => "missing" },
+        [],
+        { timeoutMs: 5_000 }
+      );
+      expect(missing.exitCode).toBe(127);
+      expect(missing.launchError).toBeInstanceOf(Error);
+      expect((missing.launchError as NodeJS.ErrnoException).code).toBe("ENOENT");
+      expect(missing.timedOut).toBe(false);
+
+      const timedOut = await runCli(launcherFor("setTimeout(() => {}, 5000)"), [], { timeoutMs: 100 });
+      expect(timedOut.timedOut).toBe(true);
+      expect(timedOut.launchError).toBeUndefined();
+
+      const truncated = await runCli(launcherFor("process.stdout.write('x'.repeat(11 * 1024 * 1024))"), [], {
+        timeoutMs: 10_000,
+      });
+      expect(truncated.outputTruncated).toBe(true);
+      expect(truncated.exitCode).toBe(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 20_000);
+});
+
+describe("launcher, timeout and project-memory edge cases", () => {
+  test("MYGRACE_BIN whitespace is ignored, script lookups fall back cleanly and checkout candidates are tried in order", () => {
+    const pathFallback = resolveLauncher({
+      env: { MYGRACE_BIN: "   " },
+      moduleDir: "/nonexistent/mygrace/src",
+      exists: () => false,
+    });
+    expect(pathFallback.source).toBe("path");
+    expect(pathFallback.describe()).toContain("PATH");
+
+    const missingScript = resolveLauncher({
+      env: { MYGRACE_BIN: "/tmp/mygrace-does-not-exist.ts" },
+      exists: () => false,
+    });
+    expect(missingScript).toMatchObject({
+      command: "/tmp/mygrace-does-not-exist.ts",
+      args: [],
+      source: "env",
+    });
+    expect(missingScript.describe()).toContain("MYGRACE_BIN /tmp/mygrace-does-not-exist.ts");
+
+    const envScript = resolveLauncher({
+      env: { MYGRACE_BIN: resolve(ROOT, "src", "grace.ts") },
+      execPath: "/fake/bin/bun",
+      exists: () => true,
+      isBun: true,
+    });
+    expect(envScript.describe()).toContain("MYGRACE_BIN script");
+
+    const jsCheckout = resolveLauncher({
+      env: {},
+      execPath: "/fake/bin/bun",
+      moduleDir: "/fake/mygrace/src",
+      exists: (path) => path.replaceAll("\\", "/").endsWith("/src/grace.js"),
+      isBun: true,
+    });
+    expect(jsCheckout.source).toBe("checkout");
+    expect(jsCheckout.args).toEqual(["run", resolve("/fake/mygrace/src/grace.js")]);
+    expect(jsCheckout.describe()).toContain("grace.js");
+
+    const mjsCheckout = resolveLauncher({
+      env: {},
+      execPath: "/fake/bin/node",
+      moduleDir: "/fake/mygrace/src",
+      exists: (path) => path.replaceAll("\\", "/").endsWith("/src/grace.mjs"),
+      isBun: false,
+    });
+    expect(mjsCheckout.source).toBe("checkout");
+    expect(mjsCheckout.args).toEqual([resolve("/fake/mygrace/src/grace.mjs")]);
+
+    expect(resolveTimeoutMs({ MYGRACE_MCP_TIMEOUT_MS: "   " })).toBe(DEFAULT_TIMEOUT_MS);
+    expect(resolveTimeoutMs({ MYGRACE_MCP_TIMEOUT_MS: "12.9" })).toBe(12);
+    expect(resolveTimeoutMs({ MYGRACE_MCP_TIMEOUT_MS: "Infinity" })).toBe(DEFAULT_TIMEOUT_MS);
+    expect(resolveTimeoutMs({ MYGRACE_MCP_TIMEOUT_MS: "NaN" })).toBe(DEFAULT_TIMEOUT_MS);
+  });
+
+  test("project memory tolerates empty/unreadable state and ignores whitespace-only explicit roots", () => {
+    const dir = mkdtempSync(join(tmpdir(), "mygrace-mem-edge-"));
+    try {
+      expect(activeProjectFile({ MYGRACE_ACTIVE_PROJECT_FILE: "   ", HOME: "/home/example" })).toBe(
+        join("/home/example", ".mygrace", "active-project")
+      );
+      expect(activeProjectFile({ HOME: "   " })).toBe(join(homedir(), ".mygrace", "active-project"));
+
+      const emptyFile = join(dir, "empty");
+      writeFileSync(emptyFile, "  \n", "utf-8");
+      expect(readActiveProject({ MYGRACE_ACTIVE_PROJECT_FILE: emptyFile })).toBeUndefined();
+
+      const missing = join(dir, "missing");
+      expect(readActiveProject({ MYGRACE_ACTIVE_PROJECT_FILE: missing })).toBeUndefined();
+
+      // Pointing the state file at a directory makes read/write throw; both helpers stay silent.
+      const asDirectory = join(dir, "state-dir");
+      mkdirSync(asDirectory);
+      expect(readActiveProject({ MYGRACE_ACTIVE_PROJECT_FILE: asDirectory })).toBeUndefined();
+      expect(() => rememberActiveProject(DEMO, { MYGRACE_ACTIVE_PROJECT_FILE: asDirectory })).not.toThrow();
+
+      // Explicit whitespace-only path falls through to the remembered valid project.
+      const stateFile = join(dir, "state.json");
+      rememberActiveProject(DEMO, { MYGRACE_ACTIVE_PROJECT_FILE: stateFile });
+      const tool = getToolDefinition("mygrace_status")!;
+      expect(applyProjectMemory(tool, { path: "   " }, { MYGRACE_ACTIVE_PROJECT_FILE: stateFile }).path).toBe(
+        resolve(DEMO)
+      );
+    } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
