@@ -1,6 +1,6 @@
 # MyGRACE — матрица функций: что делает, как вызывать, кому
 
-**Версия:** v4.24.0 + unreleased M-ORACLES · **Актуальный справочник:** [README — Complete tool and feature catalog](../README.md#complete-tool-and-feature-catalog)
+**Версия:** v4.25.0 · **Актуальный справочник:** [README — Complete tool and feature catalog](../README.md#complete-tool-and-feature-catalog)
 
 Это практическая карта всех поверхностей MyGRACE: CLI (20 команд), MCP (23 инструмента),
 17 навыков (skills), git/DSH/CI guardrails, опциональные интеграции и служебные
@@ -295,4 +295,4 @@
 - **Freeze — дисциплина дрейфа, а не неизменяемый ledger:** `--force` перезаписывает после ревью.
 - **Провенанс evidence — метаданные**, не криптографическое доказательство независимого ревью.
 - **TrendRadar — внешний GPL-3.0 процесс:** не входит в MIT-артефакты MyGRACE; 21 read-only инструмент разрешён, 10 сетевых/мутирующих/секретных исключены; промпт-инъекции из внешних новостей рассматриваются как untrusted data.
-- **Счётчики (v4.24.0 + unreleased M-ORACLES):** 20 CLI-команд, 23 MCP-инструмента, 17 skills, 38 модулей, 5 фаз (4 done, 1 wip), 38 верификаций, 936 тестов / 47 файлов (913 / 46 в v4.24.0). Опционально: M-ORACLES — Oracles 0.0.7 и Playwright шаблоны + pinned пилот (`docs/oracles-pilot.md`); pstack companion pack (`setup install --pstack`, ADR-20), ручная активация и шаблон стартового промпта (v4.24.0), verification bridge; Демо-store исправления (накопление stock, frozen catalog, внутренние пробелы в суммах) из v4.23.1; LIVE status panel теперь первый класс (`M-PANEL`/`V-M-PANEL`, multi-main-view фикс); из v4.22.0 — workspace-aware панель, CLI-only TrendRadar live/crawl и Agent-Reach адаптер; нормальные запросы TrendRadar/MCP остаются локальными read-only.
+- **Счётчики v4.25.0:** 20 CLI-команд, 23 MCP-инструмента, 17 skills, 38 модулей, 5 фаз (4 done, 1 wip), 38 верификаций, 936 тестов / 47 файлов (913 / 46 в v4.24.0). Опционально: M-ORACLES — Oracles 0.0.7 и Playwright шаблоны + pinned пилот (`docs/oracles-pilot.md`); pstack companion pack (`setup install --pstack`, ADR-20), ручная активация и шаблон стартового промпта (v4.24.0), verification bridge; Демо-store исправления (накопление stock, frozen catalog, внутренние пробелы в суммах) из v4.23.1; LIVE status panel теперь первый класс (`M-PANEL`/`V-M-PANEL`, multi-main-view фикс); из v4.22.0 — workspace-aware панель, CLI-only TrendRadar live/crawl и Agent-Reach адаптер; нормальные запросы TrendRadar/MCP остаются локальными read-only.

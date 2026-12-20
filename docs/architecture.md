@@ -6,7 +6,7 @@ Decisions and their rationale live in [`ROADMAP.md`](../ROADMAP.md) ยง4 (ADR-1 โ
 ADR-8); the change workflow lives in [`CONTRIBUTING.md`](../CONTRIBUTING.md); the
 trust boundary lives in [`SECURITY.md`](../SECURITY.md).
 
-> **Snapshot:** **v4.24.0 + unreleased M-ORACLES** source tree after the optional Oracles/Playwright verification templates and pinned pilot, the manual pstack activation contract + startup prompt, and the v4.23.1 demo-store cumulative-stock/frozen-catalog/whitespace patch; includes the v4.23.0 opt-in pstack companion pack (pinned installer/bridge + verification bridge), first-class `M-PANEL` LIVE status panel and the v4.22.0 workspace-aware panel + TrendRadar live/crawl + Agent-Reach pass: strict XML
+> **Snapshot:** **v4.25.0** source tree after the optional Oracles/Playwright verification templates and pinned pilot, the manual pstack activation contract + startup prompt, and the v4.23.1 demo-store cumulative-stock/frozen-catalog/whitespace patch; includes the v4.23.0 opt-in pstack companion pack (pinned installer/bridge + verification bridge), first-class `M-PANEL` LIVE status panel and the v4.22.0 workspace-aware panel + TrendRadar live/crawl + Agent-Reach pass: strict XML
 > layer, typed errors/exit codes, safe ids/paths, project config (including
 > `trace`), lint teeth with incremental `--changed`, trust-gated argv execution
 > with command-level hashes, hardened read-only MCP trust surface, atomic

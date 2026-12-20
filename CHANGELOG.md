@@ -7,6 +7,10 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [4.25.0] — 2026-12-21
+
 ### Added
 
 - **Optional Oracles and browser E2E templates (`M-ORACLES`):** opt-in
