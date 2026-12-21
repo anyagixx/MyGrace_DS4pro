@@ -1,0 +1,50 @@
+<!-- Phase-9 plan: external skill packs, cross-family review and security self-audit. Target 50-200 lines. -->
+<Phase-9 name="External skill packs, cross-family review and security self-audit" status="done">
+  <description>
+    Curate the best of coder-xieshijie/dev-skills and
+    BagelHole/DevOps-Security-Agent-Skills without bloating MyGRACE core:
+    ship both complete MIT repositories as offline pinned optional packs with
+    one router skill each, add an honest cross-family review guide adapted from
+    dev-skills, apply the top DevOps-Security skills to a MyGRACE security
+    self-audit, and update reviewer/prompt rules with attribution. No automatic
+    workflow override, no auto-install/auto-run, no core skill count change.
+    Requirement UC-020.
+  </description>
+
+  <step-1 module="M-SKILL-PACK" description="Add src/grace-skill-pack.ts for the pinned dev-skills 0.25.0 and devops-security 2.0.0 archives: SHA-256, safe tar listing, required content checks, full pack extraction to $DSH_HOME/<pack>, MYGRACE_PACK_PIN.json, one router skill with rewritten pack path, dry-run/idempotent, refuse unmanaged/wrong-version targets, managed-only uninstall, status; tests test/grace-skill-pack.test.ts and V-M-SKILL-PACK." status="pending" />
+  <step-2 module="M-INSTALL" description="Wire setup install --dev-skills, --devops-security and --uninstall variants; combine safely with --archify/--pstack; keep core 17 skills/MCP/trust unchanged; update help/actions and tests in test/grace-install.test.ts; V-M-INSTALL scenarios 18-19." status="done" />
+  <step-3 module="M-SUPPLY" description="Ship packages/skill-packs (two pinned archives, PACKS_PIN.json, licenses/notices) in the release tarball; add pack-smoke and supply-chain checks for hashes/content/licenses; V-M-SUPPLY scenario 7." status="done" />
+  <step-4 module="M-CI" description="Write docs/harness/external-skill-packs.md, docs/harness/cross-family-review.md (adapted from dev-skills, attribution), docs/security-self-audit.md (top BagelHole skills); update mygrace-reviewer skill with review/prompt rules and cross-family honesty, regenerate DSH bundle, update THIRD_PARTY_NOTICES/README/AGENTS/MATURITY/architecture/scorecard/function-matrix/CHANGELOG; close/freeze Phase-9, release v4.29.0, install locally with the new packs." status="done" />
+
+  <outcome>
+    <item-1>All content of both MIT repos is available on demand through pinned optional packs; only two router skills enter the DSH catalog.</item-1>
+    <item-2>Cross-family review guidance and security self-audit close real gaps without claiming independent review that did not happen.</item-2>
+    <item-3>No new runtime dependency, auto-install, auto-run, workflow override or core skill count change.</item-3>
+  </outcome>
+
+  <deliverables>
+    <item-1>New module M-SKILL-PACK + V-M-SKILL-PACK + test/grace-skill-pack.test.ts.</item-1>
+    <item-2>setup install/uninstall --dev-skills/--devops-security with dry-run/idempotency/refusal tests.</item-2>
+    <item-3>Pinned archives + PACKS_PIN.json + licenses under packages/skill-packs and pack-smoke/supply-chain tests.</item-3>
+    <item-4>Router skills skills/dev-skills/SKILL.md and skills/devops-security/SKILL.md.</item-4>
+    <item-5>external-skill-packs.md, cross-family-review.md, security-self-audit.md; reviewer skill and attribution updates.</item-5>
+    <item-6>Phase-9 decisions/reviews, refrozen acceptance, v4.29.0 release and local opt-in install.</item-6>
+    <item-7>Core 17 skills, CLI 20, MCP 23 and trust semantics remain unchanged; optional routers add two external skills only.</item-7>
+  </deliverables>
+
+  <acceptance-gates>
+    <item-1>Archive SHA-256 matches: dev-skills 403a51e5cc5556ae2a5cf3a0beec4813ce383bc0091c1acb5fbeb30b769208ab; devops-security 514f0c274eb10b89fbc1ac058f804d8a441b655617085af4c9bced331dec8031.</item-1>
+    <item-2>Installed packs contain full content (10 and 163 SKILL.md), licenses/notices, pin marker and one rewritten router; uninstall removes only managed paths.</item-2>
+    <item-3>Router skills warn about MyGRACE precedence, untrusted scripts, Archify/tech-diagram overlap, cross-family requirements and stale/untested upstream status.</item-3>
+    <item-4>Cross-family review doc never invents independent evidence; security self-audit states limits; reviewer skill and THIRD_PARTY_NOTICES updated.</item-4>
+    <item-5>lint --strict --frozen / verify / ci --tests / release:check pass; release assets include packs + SBOM/checksums; local install reports 4.29.0.</item-5>
+  </acceptance-gates>
+
+  <risks>
+    <item-1>Packs add ~3.2 MB archives to release tarball; full content is not loaded into catalog, but disk/license footprint grows. MIT notices preserved.</item-1>
+    <item-2>Upstream dev-skills workflow requires two model families, Node 24 and PR/MR CLI; it is reference/opt-in only and must not override MyGRACE plan/verify/execute or fake independence.</item-2>
+    <item-3>DevOps-Security has no CI/tests, many knowledge-only skills and untrusted shell scripts; pack is reference only, scripts never auto-run, no production-ready claim.</item-3>
+    <item-4>Router skills add two descriptions to DSH catalog when installed; still far smaller than 173 entries. Unmanaged existing pack/router dirs must be preserved.</item-4>
+    <item-5>Phase-8 freeze changes with UC-020/V-M; Phase-9 must close/refreeze and request human trust for new commands.</item-5>
+  </risks>
+</Phase-9>

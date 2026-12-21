@@ -1,0 +1,36 @@
+<!-- Canonical verification entry. <module-checks> is read by mygrace verify; commands are trust-gated (run `mygrace trust` after review). -->
+<V-M-SKILL-PACK MODULE="M-SKILL-PACK" PRIORITY="high" STATUS="done">
+  <test-files>
+    <file>test/grace-skill-pack.test.ts</file>
+  </test-files>
+
+  <module-checks>
+    <check-1>bun test test/grace-skill-pack.test.ts</check-1>
+  </module-checks>
+
+  <scenarios>
+    <scenario-1 kind="success">Install from each bundled pinned archive (dev-skills 0.25.0 / devops-security 2.0.0): SHA-256 and safe tar listing verified; full pack extracted to $DSH_HOME/&lt;pack&gt; with all upstream SKILL.md files and licenses; MYGRACE_PACK_PIN.json written; one router skill installed with the pack path rewritten; status reports installed/managed/version; dry-run writes nothing; reinstall is idempotent.</scenario-1>
+    <scenario-2 kind="failure">Unmanaged existing pack/router directories, wrong managed version, archive hash mismatch, unsafe/unexpected tar entries, missing required content, missing archive and missing router source are refused with coded SKILL_PACK_* problems; existing files are preserved and no partial install remains.</scenario-2>
+    <scenario-3 kind="success">Uninstall removes only the managed pack directory and managed router skill; unmanaged/foreign directories are left in place; dry-run plans only; absent pack reports nothing-to-remove; the other pack and core skills remain untouched.</scenario-3>
+    <scenario-4 kind="success">Both packs can be installed side by side; tests use only the bundled archives/temp directories and never the network.</scenario-4>
+  </scenarios>
+
+  <required-log-markers>
+    <marker-1>No runtime log markers; behavior is asserted through actions/problems, installed files, markers, router contents and status.</marker-1>
+  </required-log-markers>
+
+
+  <counterexamples>
+    <counterexample scenario="scenario-2" baseline="fail" evidence="test/grace-skill-pack.test.ts: unmanaged pack/router, wrong-version marker, hash mismatch, unexpected/missing archive content, missing archive and missing router source cases assert SKILL_PACK_* problems and preserved files/no partial install" />
+    <counterexample scenario="scenario-3" baseline="fail" evidence="test/grace-skill-pack.test.ts: managed-only uninstall, unmanaged preservation, dry-run, second uninstall nothing-to-remove and other-pack-untouched cases assert removal boundaries" />
+  </counterexamples>
+
+  <evidence source="internal self-review; independent review NOT PERFORMED (docs/reviews/Phase-9.md)" generatedAt="2026-12-21">
+    <item>Direct run: bun test test/grace-skill-pack.test.ts passed 15 tests (181 expects); both real archives install full 10/163 SKILL.md packs, licenses/notices, pin markers and rewritten routers; all failure cases use temp DSH homes; no network; no independent verification performed.</item>
+  </evidence>
+
+  <notes>
+    <note-1>Covered by test/grace-skill-pack.test.ts (15 tests, 181 expects); uses the real bundled archives plus temp DSH homes.</note-1>
+    <note-2>No network; upstream content is untrusted reference and scripts are never executed.</note-2>
+  </notes>
+</V-M-SKILL-PACK>

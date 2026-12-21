@@ -3,7 +3,7 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "MyGRACE — MyGRACE",
-    "subtitle": "40 modules · 158 dependencies · 40 verifications",
+    "subtitle": "41 modules · 160 dependencies · 41 verifications",
     "output": "architecture.html",
     "quality_profile": "standard"
   },
@@ -519,6 +519,21 @@
       ]
     },
     {
+      "id": "M-SKILL-PACK",
+      "type": "external",
+      "label": "External skill knowledge packs",
+      "sublabel": "INTEGRATION · done",
+      "tag": "V-M-SKILL-PACK",
+      "pos": [
+        733,
+        788
+      ],
+      "size": [
+        453,
+        72
+      ]
+    },
+    {
       "id": "M-STATUS",
       "type": "backend",
       "label": "Project health status",
@@ -601,7 +616,7 @@
       "tag": "V-M-XML",
       "pos": [
         733,
-        788
+        940
       ],
       "size": [
         453,
@@ -658,7 +673,8 @@
         "M-MCP-COMMANDS",
         "M-PANEL",
         "M-RADAR",
-        "M-RADAR-INSTALL"
+        "M-RADAR-INSTALL",
+        "M-SKILL-PACK"
       ]
     },
     {
@@ -844,6 +860,11 @@
       "to": "M-PATHS"
     },
     {
+      "id": "M-SKILL-PACK-to-M-ERRORS",
+      "from": "M-SKILL-PACK",
+      "to": "M-ERRORS"
+    },
+    {
       "id": "M-STATUS-to-M-LINT",
       "from": "M-STATUS",
       "to": "M-LINT"
@@ -874,16 +895,16 @@
       "dot": "cyan",
       "title": "Graph",
       "items": [
-        "40 modules · 158 declared dependencies",
-        "36 primary edges drawn · 8 phases · 40 verifications"
+        "41 modules · 160 declared dependencies",
+        "37 primary edges drawn · 9 phases · 41 verifications"
       ]
     },
     {
       "dot": "emerald",
       "title": "Verification",
       "items": [
-        "40/40 modules reference a verification file",
-        "53 declared test files"
+        "41/41 modules reference a verification file",
+        "54 declared test files"
       ]
     },
     {

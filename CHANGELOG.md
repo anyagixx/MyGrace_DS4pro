@@ -9,6 +9,42 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.29.0] — 2026-12-21
+
+### Added
+
+- **Optional external skill packs:** full pinned MIT repositories
+  `dev-skills` 0.25.0 (10 SKILL.md incl. verify template) and
+  `DevOps-Security` 2.0.0 (163 SKILL.md), installed offline by explicit
+  `setup install --dev-skills` / `--devops-security`; full content on disk plus
+  one router skill each (`dev-skills`, `devops-security`) so 173 skills do not
+  bloat the DSH catalog. Dry-run, idempotent, unmanaged/wrong-version refusal,
+  managed-only uninstall, licenses/notices and SHA-256/tar checks.
+- **Cross-family review guide:** `docs/harness/cross-family-review.md` adapted
+  from dev-skills (worktrees, fresh subagent + another model family, cross-exam,
+  findings ledger, honest `NOT PERFORMED` when no second family exists).
+- **Security self-audit:** `docs/security-self-audit.md` applying top
+  DevOps-Security skills to MyGRACE's MCP/trust/guard/supply-chain controls;
+  author self-audit only, not independent or certification.
+- **Reviewer criteria:** `grace-reviewer` skill now includes five adapted
+  review criteria and cross-family/NOT PERFORMED guidance; DSH bundle
+  regenerated; THIRD_PARTY_NOTICES updated.
+- **Supply chain:** 25 supply-chain tests and pack-smoke verify both pack
+  archives, PINS, licenses, safe tar listings and router sources.
+
+### Fixed
+
+- `SECURITY.md` MCP tool count corrected from 21 to 23; links to the new
+  security/review/pack docs added.
+
+### Changed
+
+- Root suite 1061 → 1088 tests / 50 files; coverage 91.6% functions / 87.2%
+  lines; demo unchanged 18/3. Core skills remain 17, CLI 20, MCP 23; installed
+  optional routers add external skills only. Release tarball includes ~3.2 MB
+  of pinned pack assets. No auto-install, auto-run, workflow override or
+  runtime dependency.
+
 ## [4.28.2] — 2026-12-21
 
 ### Fixed

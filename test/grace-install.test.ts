@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import {
   chmodSync,
   cpSync,
@@ -57,6 +57,10 @@ import {
   writeLauncherFile,
 } from "../src/grace-install";
 import { ConfigError, EXIT, MyGraceError, UsageError } from "../src/grace-errors";
+
+// The optional pack tests extract the real bundled archives (dev-skills ~2.6 MB,
+// devops-security ~0.7 MB); give every test in this file a generous budget.
+setDefaultTimeout(30_000);
 
 const created: string[] = [];
 
@@ -951,6 +955,230 @@ describe.skipIf(process.platform === "win32")("optional Archify companion pack (
   });
 });
 
+// External skill packs are extracted with `tar`, like pstack/Archify (POSIX-tested here).
+describe.skipIf(process.platform === "win32")("optional external skill packs (--dev-skills / --devops-security)", () => {
+  const countSkillFiles = (root: string): number => {
+    let count = 0;
+    for (const entry of readdirSync(root, { withFileTypes: true })) {
+      const full = join(root, entry.name);
+      if (entry.isDirectory()) count += countSkillFiles(full);
+      else if (entry.isFile() && entry.name === "SKILL.md") count += 1;
+    }
+    return count;
+  };
+
+  test("installs the pinned dev-skills 0.25.0 pack + router, keeps core skills/MCP, and is idempotent", () => {
+    const home = tempHome();
+    const base = runInstall({ home, profile: "web" });
+    expect(base.exitCode).toBe(EXIT.OK);
+    const patchBefore = readFileSync(profilePatchPath(home, "web"), "utf-8");
+    const mcpRowBefore = extractRow(patchBefore, MCP_ENTRY_ID);
+
+    const install = runInstall({ home, profile: "web", devSkills: true });
+    expect(install.exitCode).toBe(EXIT.OK);
+    expect(install.problems).toEqual([]);
+
+    const packDir = join(home, "dev-skills-pack");
+    expect(existsSync(join(packDir, "skills", "cross-review", "SKILL.md"))).toBe(true);
+    expect(existsSync(join(packDir, "skills", "review-rules", "SKILL.md"))).toBe(true);
+    expect(existsSync(join(packDir, "LICENSE"))).toBe(true);
+    expect(existsSync(join(packDir, "THIRD_PARTY_NOTICES.md"))).toBe(true);
+    expect(countSkillFiles(packDir)).toBe(10);
+    const pin = JSON.parse(readFileSync(join(packDir, "MYGRACE_PACK_PIN.json"), "utf-8"));
+    expect(pin.pack).toBe("dev-skills");
+    expect(pin.version).toBe("0.25.0");
+    expect(pin.managedBy).toBe("mygrace");
+
+    const router = readFileSync(join(home, "skills", "dev-skills", "SKILL.md"), "utf-8");
+    expect(router).toContain("name: dev-skills");
+    expect(router).toContain(packDir);
+    expect(router).not.toContain("~/.dsh/dev-skills-pack");
+    expect(existsSync(join(home, "devops-security-pack"))).toBe(false);
+    expect(existsSync(join(home, "skills", "devops-security"))).toBe(false);
+
+    // Core 17 MyGRACE skills remain installed alongside the optional pack.
+    const graceSkills = readdirSync(join(home, "skills")).filter((name) => name.startsWith("mygrace-"));
+    expect(graceSkills.length).toBe(17);
+    expect(existsSync(join(home, "skills", "mygrace-ask", "SKILL.md"))).toBe(true);
+
+    // The MCP row is byte-identical and no extra MCP row is added.
+    const patchAfter = readFileSync(profilePatchPath(home, "web"), "utf-8");
+    expect(patchAfter).toBe(patchBefore);
+    expect(extractRow(patchAfter, MCP_ENTRY_ID)).toEqual(mcpRowBefore);
+    expect(parsePatchContent(patchAfter).length).toBe(parsePatchContent(patchBefore).length);
+
+    const pinBefore = readFileSync(join(packDir, "MYGRACE_PACK_PIN.json"), "utf-8");
+    const second = runInstall({ home, profile: "web", devSkills: true });
+    expect(second.exitCode).toBe(EXIT.OK);
+    expect(second.problems).toEqual([]);
+    expect(
+      second.actions.some((action) => action.status === "info" && /dev-skills/i.test(action.message) && /already/i.test(action.message))
+    ).toBe(true);
+    expect(readFileSync(join(packDir, "MYGRACE_PACK_PIN.json"), "utf-8")).toBe(pinBefore);
+    expect(readFileSync(profilePatchPath(home, "web"), "utf-8")).toBe(patchBefore);
+  });
+
+  test("installs the pinned devops-security 2.0.0 pack (163 SKILL.md) with README/LICENSE and rewritten router", () => {
+    const home = tempHome();
+    const install = runInstall({ home, profile: "web", devopsSecurity: true });
+    expect(install.exitCode).toBe(EXIT.OK);
+    expect(install.problems).toEqual([]);
+
+    const packDir = join(home, "devops-security-pack");
+    expect(countSkillFiles(packDir)).toBe(163);
+    expect(existsSync(join(packDir, "README.md"))).toBe(true);
+    expect(existsSync(join(packDir, "LICENSE"))).toBe(true);
+    expect(existsSync(join(packDir, "security", "ai", "mcp-server-security", "SKILL.md"))).toBe(true);
+    expect(existsSync(join(packDir, "security", "scanning", "sbom-supply-chain", "SKILL.md"))).toBe(true);
+    const pin = JSON.parse(readFileSync(join(packDir, "MYGRACE_PACK_PIN.json"), "utf-8"));
+    expect(pin.pack).toBe("devops-security");
+    expect(pin.version).toBe("2.0.0");
+    expect(pin.managedBy).toBe("mygrace");
+
+    const router = readFileSync(join(home, "skills", "devops-security", "SKILL.md"), "utf-8");
+    expect(router).toContain("name: devops-security");
+    expect(router).toContain(packDir);
+    expect(router).not.toContain("~/.dsh/devops-security-pack");
+
+    // Core 17 MyGRACE skills remain installed; the other pack is absent.
+    expect(readdirSync(join(home, "skills")).filter((name) => name.startsWith("mygrace-")).length).toBe(17);
+    expect(existsSync(join(home, "dev-skills-pack"))).toBe(false);
+    expect(existsSync(join(home, "skills", "dev-skills"))).toBe(false);
+
+    const second = runInstall({ home, profile: "web", devopsSecurity: true });
+    expect(second.exitCode).toBe(EXIT.OK);
+    expect(second.problems).toEqual([]);
+    expect(
+      second.actions.some((action) => action.status === "info" && /devops-security/i.test(action.message) && /already/i.test(action.message))
+    ).toBe(true);
+  });
+
+  test("--dev-skills dry-run plans without writing; default install installs neither pack", () => {
+    const dryHome = tempHome();
+    const planned = runInstall({ home: dryHome, profile: "web", devSkills: true, dryRun: true });
+    expect(planned.exitCode).toBe(EXIT.OK);
+    expect(planned.problems).toEqual([]);
+    expect(planned.actions.some((action) => action.status === "planned" && /dev-skills/i.test(action.message))).toBe(true);
+    expect(existsSync(join(dryHome, "skills"))).toBe(false);
+    expect(existsSync(join(dryHome, "dev-skills-pack"))).toBe(false);
+
+    const plainHome = tempHome();
+    const plain = runInstall({ home: plainHome, profile: "web" });
+    expect(plain.exitCode).toBe(EXIT.OK);
+    expect(existsSync(join(plainHome, "dev-skills-pack"))).toBe(false);
+    expect(existsSync(join(plainHome, "devops-security-pack"))).toBe(false);
+    expect(existsSync(join(plainHome, "skills", "dev-skills"))).toBe(false);
+    expect(existsSync(join(plainHome, "skills", "devops-security"))).toBe(false);
+    expect(existsSync(join(plainHome, "pstack-pack"))).toBe(false);
+    expect(existsSync(join(plainHome, "archify-pack"))).toBe(false);
+  });
+
+  test("refuses unmanaged existing dev-skills pack or router and leaves user files untouched", () => {
+    const packHome = tempHome();
+    const userPack = join(packHome, "dev-skills-pack");
+    mkdirSync(userPack, { recursive: true });
+    writeFileSync(join(userPack, "keep.txt"), "keep\n");
+    const packResult = runInstall({ home: packHome, profile: "web", devSkills: true });
+    expect(packResult.exitCode).toBe(EXIT.FINDINGS);
+    expect(packResult.problems.some((entry) => entry.code === "SKILL_PACK_UNMANAGED")).toBe(true);
+    expect(readFileSync(join(userPack, "keep.txt"), "utf-8")).toBe("keep\n");
+    expect(existsSync(join(packHome, "skills", "dev-skills", "SKILL.md"))).toBe(false);
+
+    const routerHome = tempHome();
+    const userRouter = join(routerHome, "skills", "dev-skills");
+    mkdirSync(userRouter, { recursive: true });
+    writeFileSync(join(userRouter, "SKILL.md"), "user dev-skills router\n");
+    const routerResult = runInstall({ home: routerHome, profile: "web", devSkills: true });
+    expect(routerResult.exitCode).toBe(EXIT.FINDINGS);
+    expect(routerResult.problems.some((entry) => entry.code === "SKILL_PACK_UNMANAGED")).toBe(true);
+    expect(readFileSync(join(userRouter, "SKILL.md"), "utf-8")).toBe("user dev-skills router\n");
+    expect(existsSync(join(routerHome, "dev-skills-pack"))).toBe(false);
+  });
+
+  test("refuses a differently versioned managed pack without overwriting it", () => {
+    const home = tempHome();
+    const oldPack = join(home, "dev-skills-pack");
+    mkdirSync(oldPack, { recursive: true });
+    writeFileSync(join(oldPack, "keep.txt"), "old pack\n");
+    writeFileSync(
+      join(oldPack, "MYGRACE_PACK_PIN.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        pack: "dev-skills",
+        version: "0.24.0",
+        upstreamCommit: "aaa962ce1f4c89859f6970b23edf5bbf9c57a015",
+        archiveSha256: "403a51e5cc5556ae2a5cf3a0beec4813ce383bc0091c1acb5fbeb30b769208ab",
+        managedBy: "mygrace",
+      })
+    );
+    const result = runInstall({ home, profile: "web", devSkills: true });
+    expect(result.exitCode).toBe(EXIT.FINDINGS);
+    expect(result.problems.some((entry) => entry.code === "SKILL_PACK_VERSION")).toBe(true);
+    expect(readFileSync(join(oldPack, "keep.txt"), "utf-8")).toBe("old pack\n");
+    expect(existsSync(join(home, "skills", "dev-skills", "SKILL.md"))).toBe(false);
+  });
+
+  test("both flags combine with --archify/--pstack; selective uninstall removes only managed paths", () => {
+    const home = tempHome();
+    const all = runInstall({ home, profile: "web", devSkills: true, devopsSecurity: true, archify: true, pstack: true });
+    expect(all.exitCode).toBe(EXIT.OK);
+    expect(all.problems).toEqual([]);
+    for (const dir of [
+      join(home, "dev-skills-pack"),
+      join(home, "devops-security-pack"),
+      join(home, "archify-pack"),
+      join(home, "pstack-pack"),
+    ]) {
+      expect(existsSync(dir)).toBe(true);
+    }
+    for (const router of ["dev-skills", "devops-security", "archify", "archify-pr", "pstack"]) {
+      expect(existsSync(join(home, "skills", router, "SKILL.md"))).toBe(true);
+    }
+
+    const unmanaged = join(home, "skills", "user-packs-extra");
+    mkdirSync(unmanaged, { recursive: true });
+    writeFileSync(join(unmanaged, "keep.txt"), "keep\n");
+
+    const devOnly = runInstall({ home, profile: "web", uninstall: true, devSkills: true });
+    expect(devOnly.exitCode).toBe(EXIT.OK);
+    expect(existsSync(join(home, "dev-skills-pack"))).toBe(false);
+    expect(existsSync(join(home, "skills", "dev-skills"))).toBe(false);
+    // Other packs and unrelated user content survive the selective uninstall.
+    expect(existsSync(join(home, "devops-security-pack", "MYGRACE_PACK_PIN.json"))).toBe(true);
+    expect(existsSync(join(home, "skills", "devops-security", "SKILL.md"))).toBe(true);
+    expect(existsSync(join(home, "archify-pack", "ARCHIFY_PIN.json"))).toBe(true);
+    expect(existsSync(join(home, "pstack-pack", "PSTACK_PIN.json"))).toBe(true);
+    expect(readFileSync(join(unmanaged, "keep.txt"), "utf-8")).toBe("keep\n");
+
+    const devopsOnly = runInstall({ home, profile: "web", uninstall: true, devopsSecurity: true });
+    expect(devopsOnly.exitCode).toBe(EXIT.OK);
+    expect(existsSync(join(home, "devops-security-pack"))).toBe(false);
+    expect(existsSync(join(home, "skills", "devops-security"))).toBe(false);
+    expect(existsSync(join(home, "archify-pack", "ARCHIFY_PIN.json"))).toBe(true);
+    expect(existsSync(join(home, "pstack-pack", "PSTACK_PIN.json"))).toBe(true);
+  });
+
+  test("--uninstall --devops-security preserves unmanaged pack/router and reports nothing to remove when absent", () => {
+    const userHome = tempHome();
+    const userPack = join(userHome, "devops-security-pack");
+    mkdirSync(userPack, { recursive: true });
+    writeFileSync(join(userPack, "keep.txt"), "keep\n");
+    const userRouter = join(userHome, "skills", "devops-security");
+    mkdirSync(userRouter, { recursive: true });
+    writeFileSync(join(userRouter, "SKILL.md"), "user router\n");
+    const preserved = runInstall({ home: userHome, profile: "web", uninstall: true, devopsSecurity: true });
+    expect(preserved.exitCode).toBe(EXIT.OK);
+    expect(preserved.problems).toEqual([]);
+    expect(readFileSync(join(userPack, "keep.txt"), "utf-8")).toBe("keep\n");
+    expect(readFileSync(join(userRouter, "SKILL.md"), "utf-8")).toBe("user router\n");
+
+    const absentHome = tempHome();
+    const absent = runInstall({ home: absentHome, profile: "web", uninstall: true, devSkills: true });
+    expect(absent.exitCode).toBe(EXIT.OK);
+    expect(absent.actions.some((entry) => entry.status === "info" && /nothing to remove/i.test(entry.message))).toBe(true);
+  });
+});
+
 // ─── Existing status snapshot coverage (kept from v1 test file) ─────────
 
 import { buildStatusSnapshot, statusCommand, statusFindings } from "../src/grace-status";
@@ -1590,6 +1818,8 @@ describe("setup subcommands (in-process)", () => {
       panel: false,
       pstack: false,
       archify: false,
+      devSkills: false,
+      devopsSecurity: false,
       node: false,
       bundle: false,
     };
@@ -1651,6 +1881,8 @@ describe("setup subcommands (in-process)", () => {
       panel: false,
       pstack: false,
       archify: true,
+      devSkills: false,
+      devopsSecurity: false,
       node: false,
       bundle: false,
       dshHome: home,
@@ -1681,5 +1913,56 @@ describe("setup subcommands (in-process)", () => {
     expect(uninstall.exit).toBe(0);
     expect(existsSync(join(home, "skills", "archify"))).toBe(false);
     expect(existsSync(join(home, "archify-pack"))).toBe(false);
+  });
+
+  test("setup install --dev-skills/--devops-security routes through the CLI, is dry-run safe and uninstalls", async () => {
+    const home = tempHome("[]\n");
+    const dryHome = tempHome("[]\n");
+    const args = {
+      profile: "web",
+      dryRun: false,
+      uninstall: false,
+      panel: false,
+      pstack: false,
+      archify: false,
+      devSkills: true,
+      devopsSecurity: true,
+      node: false,
+      bundle: false,
+      dshHome: home,
+    };
+    const dry = await runInstallCommand(() =>
+      installDshCommand.run!({ args: { ...args, dryRun: true, dshHome: dryHome } } as never)
+    );
+    expect(dry.thrown).toBeUndefined();
+    expect(dry.exit).toBe(0);
+    expect(dry.stdout).toContain("DRY RUN");
+    expect(dry.stdout).toContain("dev-skills");
+    expect(dry.stdout).toContain("devops-security");
+    expect(existsSync(join(dryHome, "skills"))).toBe(false);
+    expect(existsSync(join(dryHome, "dev-skills-pack"))).toBe(false);
+    expect(existsSync(join(dryHome, "devops-security-pack"))).toBe(false);
+
+    const install = await runInstallCommand(() =>
+      installDshCommand.run!({ args } as never)
+    );
+    expect(install.thrown).toBeUndefined();
+    expect(install.exit).toBe(0);
+    expect(install.stdout).toContain("dev-skills");
+    expect(install.stdout).toContain("devops-security");
+    expect(existsSync(join(home, "dev-skills-pack", "MYGRACE_PACK_PIN.json"))).toBe(true);
+    expect(existsSync(join(home, "skills", "dev-skills", "SKILL.md"))).toBe(true);
+    expect(existsSync(join(home, "devops-security-pack", "MYGRACE_PACK_PIN.json"))).toBe(true);
+    expect(existsSync(join(home, "skills", "devops-security", "SKILL.md"))).toBe(true);
+
+    const uninstall = await runInstallCommand(() =>
+      installDshCommand.run!({ args: { ...args, uninstall: true } } as never)
+    );
+    expect(uninstall.thrown).toBeUndefined();
+    expect(uninstall.exit).toBe(0);
+    expect(existsSync(join(home, "dev-skills-pack"))).toBe(false);
+    expect(existsSync(join(home, "devops-security-pack"))).toBe(false);
+    expect(existsSync(join(home, "skills", "dev-skills"))).toBe(false);
+    expect(existsSync(join(home, "skills", "devops-security"))).toBe(false);
   });
 });

@@ -194,6 +194,16 @@
       <RelatedModules>M-ARCHIFY-PACK,M-DIAGRAM,M-INSTALL,M-INTEGRATIONS,M-SUPPLY,M-CI</RelatedModules>
     </UC-019>
 
+    <UC-020>
+      <Actor>Operator or agent using MyGRACE with optional external skill packs and cross-family review</Actor>
+      <Action>Opts in to pinned dev-skills and DevOps-Security knowledge packs through router skills, and uses the curated cross-family review and security self-audit guidance.</Action>
+      <Goal>Make all content of the two MIT upstream skill repositories available on demand without bloating the DSH skill catalog or MyGRACE core, and add honest cross-family review and security self-audit guidance with attribution.</Goal>
+      <Preconditions>Explicit operator command `setup install --dev-skills` / `--devops-security`; $DSH_HOME writable; optional second model family CLI for cross-family review; no network in installer/tests.</Preconditions>
+      <AcceptanceCriteria>Pinned archives (dev-skills 0.25.0 commit aaa962c…; DevOps-Security 2.0.0 commit 0365f57…) with MIT notices install as full pack dirs plus one router skill each; archive SHA-256/tar safety/unmanaged/wrong-version/dry-run/idempotent/managed-only uninstall are tested; core 17 skills/MCP/CLI/trust unchanged; router skills are not auto-activated and warn about MyGRACE precedence, untrusted scripts, Archify overlap and cross-family requirements; docs/harness/cross-family-review.md and docs/security-self-audit.md are honest about NOT PERFORMED/independent review limits; reviewer skill and THIRD_PARTY_NOTICES updated; no auto-install/auto-run/network.</AcceptanceCriteria>
+      <Priority>high</Priority>
+      <RelatedModules>M-SKILL-PACK,M-INSTALL,M-SUPPLY,M-CI</RelatedModules>
+    </UC-020>
+
   </UseCases>
 
   <NonGoals>

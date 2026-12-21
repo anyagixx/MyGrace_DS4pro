@@ -22,6 +22,11 @@
  *      companion pack (`archify` + `archify-pr` skills to `$DSH_HOME/skills`,
  *      legal metadata and update-check-disabled wrapper to
  *      `$DSH_HOME/archify-pack`; the core skill set and MCP row do not change).
+ *   7. optionally (`--dev-skills`/`--devops-security`) installs a pinned MIT
+ *      external skill pack (`$DSH_HOME/dev-skills-pack` or
+ *      `$DSH_HOME/devops-security-pack`) plus one router skill
+ *      (`$DSH_HOME/skills/dev-skills` or `devops-security`); the core skill
+ *      set and MCP row do not change.
  *
  * Design rules (ROADMAP ADR-3/ADR-7, Wave 1.4):
  *   - user config is parsed with the `yaml` package BEFORE and AFTER every
@@ -43,8 +48,8 @@
 
 // START_MODULE_CONTRACT
 //   PURPOSE: Install/uninstall MyGRACE into DeepSeek Harness with validated, atomic config edits and honest exit codes.
-//   SCOPE: Writes only under $DSH_HOME (skills/, mygrace/bin/, profiles/<profile>/cordis.patch.yml, profile package manager for --panel, pstack-pack + skills/pstack for --pstack, and archify-pack + skills/archify{,-pr} for --archify). No network; --pstack/--archify need system tar.
-//   DEPENDS: grace-errors (typed errors/exit codes), grace-archify-pack (optional --archify pack), yaml (structured patch parsing), node:fs, node:path, node:child_process
+//   SCOPE: Writes only under $DSH_HOME (skills/, mygrace/bin/, profiles/<profile>/cordis.patch.yml, profile package manager for --panel, pstack-pack + skills/pstack for --pstack, archify-pack + skills/archify{,-pr} for --archify, and dev-skills-pack + skills/dev-skills / devops-security-pack + skills/devops-security for --dev-skills/--devops-security). No network; --pstack/--archify/--dev-skills/--devops-security need system tar.
+//   DEPENDS: grace-errors (typed errors/exit codes), grace-archify-pack (optional --archify pack), grace-skill-pack (optional --dev-skills/--devops-security packs), yaml (structured patch parsing), node:fs, node:path, node:child_process
 //   LINKS: ROADMAP.md (ADR-3, ADR-7, W1.4), analysis/04-integration-packaging.md
 // END_MODULE_CONTRACT
 
@@ -62,6 +67,7 @@
 //   writeLauncherFile()                — PATH-free launcher script for the MCP server's CLI calls
 //   installPstack()/uninstallPstack()  — opt-in pinned pstack pack + single bridge skill (--pstack)
 //   installArchify()/uninstallArchify() — opt-in pinned Archify 3.4.0 pack via grace-archify-pack (--archify)
+//   installExternalSkillPack()/uninstallExternalSkillPack() — opt-in pinned dev-skills / devops-security packs via grace-skill-pack
 //   runInstall()                       — orchestrator returning actions + typed problems + exit code
 //   installDshCommand                  — `mygrace setup install` citty command
 // END_MODULE_MAP
@@ -85,6 +91,12 @@
 //     update-check-disabled wrapper); `--uninstall --archify` removes only
 //     managed paths; dry-run/idempotent/unmanaged refusal; core skills, MCP
 //     and trust unchanged.
+//   Phase 9 (v4.29):
+//   - opt-in `--dev-skills` / `--devops-security` wire M-SKILL-PACK: installs
+//     the pinned MIT external skill packs under $DSH_HOME/<pack>-pack plus one
+//     router skill each; dry-run/idempotent/unmanaged refusal; flags combine
+//     with --pstack/--archify; core skills, MCP, trust and default install
+//     unchanged.
 // END_CHANGE_SUMMARY
 
 import { defineCommand } from "citty";
@@ -118,6 +130,13 @@ import {
   type ArchifyPackAction,
   type ArchifyPackProblem,
 } from "./grace-archify-pack";
+import {
+  installSkillPack,
+  uninstallSkillPack,
+  type SkillPackAction,
+  type SkillPackId,
+  type SkillPackProblem,
+} from "./grace-skill-pack";
 export { atomicWriteFile, cleanupBackups, createTimestampedBackup, listBackupFiles } from "./grace-install-fs";
 
 // ─── Constants ──────────────────────────────────────────────────────────
@@ -957,6 +976,10 @@ export interface InstallOptions {
   pstack?: boolean;
   /** Install the opt-in pinned Archify 3.4.0 companion pack (archify + archify-pr skills + metadata/wrapper). */
   archify?: boolean;
+  /** Install the opt-in pinned dev-skills 0.25.0 MIT workflow pack + router skill. */
+  devSkills?: boolean;
+  /** Install the opt-in pinned DevOps-Security 2.0.0 MIT knowledge pack + router skill. */
+  devopsSecurity?: boolean;
 }
 
 function problem(code: string, message: string, options: { hint?: string; exitCode?: ExitCode } = {}): InstallProblem {
@@ -1677,6 +1700,42 @@ function uninstallArchify(home: string, dryRun: boolean, actions: InstallAction[
   for (const entry of packProblems) problems.push(problem(entry.code, entry.message, { hint: entry.hint }));
 }
 
+// ─── Optional external skill packs (--dev-skills / --devops-security) ────
+
+/** Install one opt-in pinned MIT external skill pack via M-SKILL-PACK. */
+function installExternalSkillPack(
+  id: SkillPackId,
+  home: string,
+  dryRun: boolean,
+  actions: InstallAction[],
+  problems: InstallProblem[]
+): void {
+  const packActions: SkillPackAction[] = [];
+  const packProblems: SkillPackProblem[] = [];
+  installSkillPack(id, home, dryRun, packActions, packProblems);
+  for (const action of packActions) {
+    actions.push({ status: action.status === "warning" ? "info" : action.status, message: action.message });
+  }
+  for (const entry of packProblems) problems.push(problem(entry.code, entry.message, { hint: entry.hint }));
+}
+
+/** Remove only the managed paths of one pinned MIT external skill pack via M-SKILL-PACK. */
+function uninstallExternalSkillPack(
+  id: SkillPackId,
+  home: string,
+  dryRun: boolean,
+  actions: InstallAction[],
+  problems: InstallProblem[]
+): void {
+  const packActions: SkillPackAction[] = [];
+  const packProblems: SkillPackProblem[] = [];
+  uninstallSkillPack(id, home, dryRun, packActions, packProblems);
+  for (const action of packActions) {
+    actions.push({ status: action.status === "warning" ? "info" : action.status, message: action.message });
+  }
+  for (const entry of packProblems) problems.push(problem(entry.code, entry.message, { hint: entry.hint }));
+}
+
 /**
  * Run the installer without printing: returns the actions performed and the
  * typed problems that make the command exit non-zero. `dryRun` never writes.
@@ -1714,6 +1773,8 @@ export function runInstall(options: InstallOptions): InstallResult {
     uninstallPanel(home, options.profile, dryRun, actions, problems, outcome.restored);
     if (options.pstack === true) uninstallPstack(home, dryRun, actions, problems);
     if (options.archify === true) uninstallArchify(home, dryRun, actions, problems);
+    if (options.devSkills === true) uninstallExternalSkillPack("dev-skills", home, dryRun, actions, problems);
+    if (options.devopsSecurity === true) uninstallExternalSkillPack("devops-security", home, dryRun, actions, problems);
     // Keep backups when an edit failed: they are the only reliable restore point.
     if (problems.length === 0 || dryRun) cleanupPatchBackups(home, options.profile, dryRun, actions, problems);
     if (!dryRun) {
@@ -1743,6 +1804,8 @@ export function runInstall(options: InstallOptions): InstallResult {
     if (options.panel === true) installPanel(home, options.profile, dryRun, actions, problems);
     if (options.pstack === true) installPstack(home, dryRun, actions, problems);
     if (options.archify === true) installArchify(home, dryRun, actions, problems);
+    if (options.devSkills === true) installExternalSkillPack("dev-skills", home, dryRun, actions, problems);
+    if (options.devopsSecurity === true) installExternalSkillPack("devops-security", home, dryRun, actions, problems);
     if (!dryRun) rememberInstall(home, options.profile, patchPath, before, actions, problems);
   }
 
@@ -2224,7 +2287,7 @@ export const installDshCommand = defineCommand({
   meta: {
     name: "install",
     description:
-      "Install MyGRACE into DeepSeek Harness: skills to $DSH_HOME/skills, a PATH-free MCP row in the profile's cordis.patch.yml, (with --panel) the opt-in LIVE MyGRACE status card (host route /api/mygrace.status + polling sidebar card), and (with --pstack/--archify) the pinned companion packs. --dry-run/--uninstall supported; --bundle was removed in v1.1.",
+      "Install MyGRACE into DeepSeek Harness: skills to $DSH_HOME/skills, a PATH-free MCP row in the profile's cordis.patch.yml, (with --panel) the opt-in LIVE MyGRACE status card (host route /api/mygrace.status + polling sidebar card), and (with --pstack/--archify) the pinned companion packs, plus (with --dev-skills/--devops-security) the pinned MIT external skill packs (one router skill each; offline; upstream scripts untrusted; never auto-installed). --dry-run/--uninstall supported; --bundle was removed in v1.1.",
   },
   args: {
     profile: { type: "string", default: "web", description: "DSH profile to patch (default: web)" },
@@ -2245,6 +2308,18 @@ export const installDshCommand = defineCommand({
       default: false,
       description:
         "Also install the opt-in pinned Archify 3.4.0 companion pack (archify + archify-pr skills) to $DSH_HOME/skills and legal metadata + update-check-disabled wrapper to $DSH_HOME/archify-pack; no core skill count change; offline bundled archive",
+    },
+    devSkills: {
+      type: "boolean",
+      default: false,
+      description:
+        "Also install the opt-in pinned dev-skills 0.25.0 MIT workflow pack to $DSH_HOME/dev-skills-pack plus one router skill to $DSH_HOME/skills/dev-skills; no core skill count change; offline bundled archive; upstream scripts are untrusted reference and never auto-run; never auto-installed",
+    },
+    devopsSecurity: {
+      type: "boolean",
+      default: false,
+      description:
+        "Also install the opt-in pinned DevOps-Security 2.0.0 MIT knowledge pack (163 skills) to $DSH_HOME/devops-security-pack plus one router skill to $DSH_HOME/skills/devops-security; no core skill count change; offline bundled archive; upstream scripts are untrusted reference and never auto-run; never auto-installed",
     },
     node: {
       type: "boolean",
@@ -2279,6 +2354,8 @@ export const installDshCommand = defineCommand({
       panel: args.panel === true,
       pstack: args.pstack === true,
       archify: args.archify === true,
+      devSkills: args.devSkills === true,
+      devopsSecurity: args.devopsSecurity === true,
       node: args.node === true,
     });
 
@@ -2315,7 +2392,7 @@ export const installDshCommand = defineCommand({
     }
 
     if (uninstall) {
-      console.log("Uninstall complete: skills, launcher, MCP row, panel and backup residue removed.");
+      console.log("Uninstall complete: skills, launcher, MCP row, panel, companion packs and backup residue removed.");
       return;
     }
 

@@ -1,6 +1,6 @@
 # MyGRACE — матрица функций: что делает, как вызывать, кому
 
-**Версия:** v4.28.2 · **Актуальный справочник:** [README — Complete tool and feature catalog](../README.md#complete-tool-and-feature-catalog)
+**Версия:** v4.29.0 · **Актуальный справочник:** [README — Complete tool and feature catalog](../README.md#complete-tool-and-feature-catalog)
 
 Это практическая карта всех поверхностей MyGRACE: CLI (20 команд), MCP (23 инструмента),
 17 навыков (skills), git/DSH/CI guardrails, опциональные интеграции и служебные
@@ -262,7 +262,7 @@
 | Команда | Что делает | Кому |
 |---|---|---|
 | `bun run typecheck` | `tsc --noEmit` (strict). | CI / H / A |
-| `bun test` | Полный корневой тестовый набор (1061 тест / 49 файлов; 1017 / 48 в v4.27.0) + 18 demo / 3 файла через `test:demo`. | CI / H / A |
+| `bun test` | Полный корневой тестовый набор (1088 тестов / 50 файлов; 1061 / 49 в v4.28.2) + 18 demo / 3 файла через `test:demo`. | CI / H / A |
 | `bun run test:scoped` | Тесты `test/` (без demo). | H / A |
 | `bun run test:demo` | Интеграционные тесты `examples/demo-store`. | H / CI |
 | `bun run coverage:check` | Coverage gate (90% functions / 85% lines). | CI |
@@ -275,7 +275,7 @@
 | `bun run capsule:validate` | Валидация определений capsules. | CI |
 | `bun run node:check` | Сборка Node-бандлов + MCP/CLI smoke на Node. | CI |
 | `bun run audit:prod` | Аудит production-зависимостей (high+). | CI |
-| `bun run sbom` | Детерминированный CycloneDX 1.5 SBOM production-зависимостей в `dist/mygrace-sbom.cdx.json` (102 компонента на v4.28.0); `sbom:check` ловит дрейф (`SBOM_DRIFT`). | CI / H / релиз |
+| `bun run sbom` | Детерминированный CycloneDX 1.5 SBOM production-зависимостей в `dist/mygrace-sbom.cdx.json` (102 компонента на v4.29.0); `sbom:check` ловит дрейф (`SBOM_DRIFT`). | CI / H / релиз |
 | `bun run check` | `mygrace ci --path . --frozen` (включает проверку freeze и lint/status). | CI / H |
 | `bun run pack:smoke` | Упаковка tarball и smoke установленного CLI. | CI |
 | `bun run publish:dry` | Релизный артефакт: pack, import completeness, offline install, CLI smoke. | H / CI |
@@ -297,4 +297,4 @@
 - **Freeze — дисциплина дрейфа, а не неизменяемый ledger:** `--force` перезаписывает после ревью.
 - **Провенанс evidence — метаданные**, не криптографическое доказательство независимого ревью.
 - **TrendRadar — внешний GPL-3.0 процесс:** не входит в MIT-артефакты MyGRACE; 21 read-only инструмент разрешён, 10 сетевых/мутирующих/секретных исключены; промпт-инъекции из внешних новостей рассматриваются как untrusted data.
-- **Счётчики v4.28.0:** 20 CLI-команд, 23 MCP-инструмента, 17 core skills (опциональный Archify-пакет добавляет 2 внешних skill), 40 модулей, 8 фаз (7 done, 1 pending — Phase-6 external), 40 верификаций, 1061 тест / 49 файлов (+18 demo / 3), покрытие 91.51% functions / 87.36% lines. v4.28.0: Archify 3.4.0 — offline pinned pack `archify`+`archify-pr` через `setup install --archify`, детект и диапазон `>=3.4 <4`, workflow schema v2, `--check-artifacts`, real-binary CI smoke (`archify-smoke`) и release smoke, bridge `docs/harness/archify-bridge.md`; Phase-8 frozen. v4.27.0: Modern Web Guidance — форсированный `DISABLE_TELEMETRY=1`/`DO_NOT_TRACK=1`, pin 1.0.5, bridge; Phase-7 frozen. M-SUPPLY: SBOM + SHA-pinned Actions; M-ORACLES: Playwright и Oracles пилоты закрыты/ограничены честно; 11 критичных V-M с counterexamples; `--require-independent` остаётся предупреждением (NOT PERFORMED). Опционально: M-ORACLES — Oracles 0.0.7 и Playwright шаблоны + pinned пилот (`docs/oracles-pilot.md`); pstack companion pack (`setup install --pstack`, ADR-20), ручная активация и шаблон стартового промпта (v4.24.0), verification bridge; Демо-store исправления (накопление stock, frozen catalog, внутренние пробелы в суммах) из v4.23.1; LIVE status panel теперь первый класс (`M-PANEL`/`V-M-PANEL`, multi-main-view фикс); из v4.22.0 — workspace-aware панель, CLI-only TrendRadar live/crawl и Agent-Reach адаптер; нормальные запросы TrendRadar/MCP остаются локальными read-only.
+- **Счётчики v4.29.0:** 20 CLI-команд, 23 MCP-инструмента, 17 core skills (опциональные паки добавляют router skills: Archify 2 + dev-skills 1 + devops-security 1 + pstack 1), 41 модуль, 9 фаз (8 done, 1 pending — Phase-6 external), 41 верификация, 1088 тестов / 50 файлов (+18 demo / 3), покрытие 91.6% functions / 87.2% lines. v4.29.0: полные pinned MIT-паки dev-skills 0.25.0 (10 SKILL.md) и DevOps-Security 2.0.0 (163 SKILL.md) через `setup install --dev-skills` / `--devops-security`, один router skill на пак (без 173 записей в каталоге), cross-family review guide, reviewer criteria, author security self-audit; Phase-9 frozen. v4.28.0: Archify 3.4.0 — offline pinned pack `archify`+`archify-pr` через `setup install --archify`, детект и диапазон `>=3.4 <4`, workflow schema v2, `--check-artifacts`, real-binary CI smoke (`archify-smoke`) и release smoke, bridge `docs/harness/archify-bridge.md`; Phase-8 frozen. v4.27.0: Modern Web Guidance — форсированный `DISABLE_TELEMETRY=1`/`DO_NOT_TRACK=1`, pin 1.0.5, bridge; Phase-7 frozen. M-SUPPLY: SBOM + SHA-pinned Actions; M-ORACLES: Playwright и Oracles пилоты закрыты/ограничены честно; 11 критичных V-M с counterexamples; `--require-independent` остаётся предупреждением (NOT PERFORMED). Опционально: M-ORACLES — Oracles 0.0.7 и Playwright шаблоны + pinned пилот (`docs/oracles-pilot.md`); pstack companion pack (`setup install --pstack`, ADR-20), ручная активация и шаблон стартового промпта (v4.24.0), verification bridge; Демо-store исправления (накопление stock, frozen catalog, внутренние пробелы в суммах) из v4.23.1; LIVE status panel теперь первый класс (`M-PANEL`/`V-M-PANEL`, multi-main-view фикс); из v4.22.0 — workspace-aware панель, CLI-only TrendRadar live/crawl и Agent-Reach адаптер; нормальные запросы TrendRadar/MCP остаются локальными read-only.

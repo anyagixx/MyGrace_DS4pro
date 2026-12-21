@@ -1,0 +1,51 @@
+<!-- Module contract for M-SKILL-PACK. Target 30-80 lines (sizeBudgets.module); keep it a contract, not an implementation log. -->
+<M-SKILL-PACK NAME="External skill knowledge packs" TYPE="INTEGRATION" STATUS="done">
+  <purpose>Install, inspect and remove optional pinned third-party skill/knowledge packs (dev-skills and DevOps-Security) as full offline pack directories plus one router skill each, without registering hundreds of skills in the DSH catalog or changing MyGRACE core skills/trust.</purpose>
+  <path>src/grace-skill-pack.ts</path>
+  <depends>M-ERRORS</depends>
+  <verification-ref>V-M-SKILL-PACK</verification-ref>
+
+  <annotations>
+    <export-SKILL_PACKS PURPOSE="Pinned specs: dev-skills 0.25.0 (commit aaa962ce…, archive SHA 403a51e5…), devops-security 2.0.0 (commit 0365f57a…, archive SHA 514f0c27…)." />
+    <export-SKILL_PACK_IDS PURPOSE="Supported pack ids in display order." />
+    <export-skillPackArchivePath PURPOSE="Resolve a pack archive under packages/skill-packs/assets." />
+    <export-installSkillPack PURPOSE="Verify SHA/tar/pin/content, extract to $DSH_HOME/<packDir>, write MYGRACE_PACK_PIN.json, install one router skill with rewritten pack path; dry-run/idempotent; refuse unmanaged/wrong-version targets." />
+    <export-uninstallSkillPack PURPOSE="Remove only managed pack dir and router skill; leave unmanaged content untouched." />
+    <export-skillPackStatus PURPOSE="Report installed/managed/version for a pack." />
+  </annotations>
+
+  <CrossLink to="M-INSTALL" relation="setup install/uninstall --dev-skills / --devops-security calls this module" />
+  <CrossLink to="M-SUPPLY" relation="pinned archives and licenses ship in the release tarball and are checked by pack-smoke/supply-chain tests" />
+  <CrossLink to="M-CI" relation="cross-family review/security self-audit docs and reviewer skill use the packs as opt-in reference" />
+
+  <contract>
+    <purpose>Opt-in pinned knowledge packs with full content and router-only catalog exposure.</purpose>
+    <inputs>
+      <param name="id" type="dev-skills|devops-security" description="Pack id." />
+      <param name="home" type="string" description="$DSH_HOME (default ~/.dsh)." />
+      <param name="dryRun" type="boolean" description="Plan without writing." />
+      <param name="archivePath" type="string?" description="Optional test override; default bundled asset." />
+    </inputs>
+    <outputs>
+      <param name="actions" type="SkillPackAction[]" description="done/planned/info actions." />
+      <param name="problems" type="SkillPackProblem[]" description="Coded failures." />
+    </outputs>
+    <errors>
+      <error code="SKILL_PACK_ARCHIVE_MISSING" description="Bundled archive not found." />
+      <error code="SKILL_PACK_HASH_MISMATCH" description="Archive bytes do not match the pinned SHA-256." />
+      <error code="SKILL_PACK_INVALID_ARCHIVE" description="Unsafe/unexpected entries or missing required content." />
+      <error code="SKILL_PACK_UNMANAGED" description="Existing pack/router is not MyGRACE-managed; preserved." />
+      <error code="SKILL_PACK_VERSION" description="Existing managed pack is a different pinned version; preserved." />
+      <error code="SKILL_PACK_EXTRACT_FAILED" description="tar extraction/staging failed." />
+      <error code="SKILL_PACK_INSTALL_FAILED" description="Atomic install or router write failed." />
+      <error code="SKILL_PACK_REMOVE_FAILED" description="Removal of a managed target failed." />
+      <error code="SKILL_PACK_ROUTER_MISSING" description="Bundled router skill source not found." />
+    </errors>
+  </contract>
+
+  <notes>
+    <note-1>Archives: packages/skill-packs/assets/{dev-skills-pack-0.25.0.tgz,devops-security-pack-2.0.0.tgz}; full upstream content (minus .git), licenses/notices included. No network, no auto-update.</note-1>
+    <note-2>Tests: 15 tests / 181 expects; full content counts 10 and 163 SKILL.md. Installed layout: $DSH_HOME/dev-skills-pack or devops-security-pack (MYGRACE_PACK_PIN.json marker) + $DSH_HOME/skills/dev-skills or devops-security (one router SKILL.md with pack path rewritten). Only router skills enter DSH catalog; 163+10 upstream skills stay on disk and are read on demand.</note-2>
+    <note-3>Upstream scripts/content are untrusted reference; never auto-run. Packs are optional and off by default; docs/harness/external-skill-packs.md states licenses, overlap (tech-diagram vs Archify), stale/untested upstream status and MyGRACE precedence.</note-3>
+  </notes>
+</M-SKILL-PACK>

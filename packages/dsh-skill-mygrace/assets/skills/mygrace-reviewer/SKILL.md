@@ -8,7 +8,38 @@ whenToUse: "Before merging a wave, after a refactor, at a phase boundary, or whe
 
 ## Review rules (Wave 20)
 
-Follow [`docs/review-rules.md`](../../docs/review-rules.md) for the full checklist: scope/diff, contract↔code, verification quality, evidence/freeze/decisions/reviews honesty, trust/guard/CI, multi-agent safety, and pass/fail/partial verdicts. Never convert an unverified claim or missing second model family into a pass.
+Follow [`docs/review-rules.md`](../../../docs/review-rules.md) for the full checklist: scope/diff, contract↔code, verification quality, evidence/freeze/decisions/reviews honesty, trust/guard/CI, multi-agent safety, and pass/fail/partial verdicts. Never convert an unverified claim or missing second model family into a pass.
+
+## Review criteria (adapted from dev-skills review-rules)
+
+Apply these five criteria alongside `docs/review-rules.md`. For each issue state
+the location, triggering scenario or maintenance consequence, basis, and the
+smallest fix; separate real defects from suggestions and trade-offs for the
+user, and do not invent issues to fill a count.
+
+1. **Correct and complete** — meets the requirement; no triggerable bug or
+   missing behavior.
+2. **Minimum necessary change** — reuses existing code; a smaller-area approach
+   with fewer concepts; weigh maintenance cost, not just diff size.
+3. **Complexity proportionate to benefit** — state trigger likelihood,
+   consequences and cost; list unlikely-case safeguards as trade-offs; do not
+   reject a necessary safeguard just because it handles a race.
+4. **Enough extensibility** — will the next similar change be easier? Test
+   against concrete changes, not hypothetical frameworks.
+5. **Less to understand, clear ownership** — less context needed; state,
+   decisions and resources have an owner; failures trace to the responsible
+   layer and the change can be rolled back; avoid duplicated rules.
+
+## Cross-family review (optional, human-initiated)
+
+A same-family review is self-review, never independent verification. Cross-family
+review needs a model from another family via an operator-provided CLI; follow
+[`docs/harness/cross-family-review.md`](../../../docs/harness/cross-family-review.md)
+and record the actual reviewers. If no second family or human reviewer is
+available, write `Independent cross-review: NOT PERFORMED — <reason>` and
+`Independent: no` in `docs/reviews/<Phase>.md` per
+[`docs/reviews/README.md`](../../../docs/reviews/README.md); never substitute the
+same family and call it independent, and never invent a reviewer or verdict.
 
 ## First pass — automated (do this first)
 

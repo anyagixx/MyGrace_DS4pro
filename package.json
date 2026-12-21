@@ -1,6 +1,6 @@
 {
   "name": "mygrace-cli",
-  "version": "4.28.2",
+  "version": "4.29.0",
   "description": "MyGRACE — index-first engineering harness for AI coding agents: enforced contracts, lazy-loading knowledge graph, verification traceability, MCP/skills integration.",
   "license": "MIT",
   "homepage": "https://github.com/anyagixx/MyGrace_DS4pro#readme",
@@ -46,7 +46,10 @@
     "dist",
     "skills/pstack",
     "packages/pstack-pack",
-    "packages/archify-pack"
+    "packages/archify-pack",
+    "packages/skill-packs",
+    "skills/dev-skills",
+    "skills/devops-security"
   ],
   "type": "module",
   "packageManager": "bun@1.3.8",

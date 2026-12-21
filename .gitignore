@@ -22,6 +22,7 @@ coverage/
 *.tgz
 !packages/pstack-pack/assets/*.tgz
 !packages/archify-pack/assets/*.tgz
+!packages/skill-packs/assets/*.tgz
 
 # capsule-eval raw headless session logs stay local (may contain model output)
 analysis/capsule-eval/runs/

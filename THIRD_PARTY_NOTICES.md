@@ -131,3 +131,76 @@ The archive is installed only on explicit `mygrace setup install --pstack`. The
 DSH adapter (`docs/harness/pstack-dsh.md`), bridge skill
 (`skills/pstack/SKILL.md`) and `PSTACK_PIN.json` are MyGRACE material, not
 upstream pstack; upstream's original LICENSE is preserved inside the archive.
+
+## dev-skills review criteria and cross-family review guidance (adapted)
+
+`skills/mygrace/grace-reviewer/SKILL.md` adapts the five review criteria from
+`skills/review-rules/SKILL.md`, and
+`docs/harness/cross-family-review.md` adapts the `cross-review` and
+`cross-model` guidance, in [coder-xieshijie/dev-skills](https://github.com/coder-xieshijie/dev-skills)
+at commit `aaa962ce1f4c89859f6970b23edf5bbf9c57a015` (v0.25.0), licensed under
+the MIT License (the upstream LICENSE and `THIRD_PARTY_NOTICES.md` are also
+preserved in the optional `packages/skill-packs` archive; the latter credits
+`mattpocock/skills` and `cathrynlavery/diagram-design`, as noted in the
+dev-skills section above):
+
+> MIT License
+>
+> Copyright (c) 2026 Xie Shijie
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
+`review-rules` and `agent-prompt-rules` come from the same MIT-licensed upstream
+pack; this release adapts the review criteria and cross-review/cross-model
+guidance, while `agent-prompt-rules` remains unmodified reference content in the
+optional pack.
+
+## DevOps-Security-Agent-Skills (optional knowledge pack)
+
+The optional DevOps-Security v2.0.0 pack under `packages/skill-packs` is
+vendored from [BagelHole/DevOps-Security-Agent-Skills](https://github.com/BagelHole/DevOps-Security-Agent-Skills)
+at commit `0365f57a079b1332f95cf26e31dd2d5332a8399f` (2026-05-22), licensed
+under the MIT License:
+
+> MIT License
+>
+> Copyright (c) 2026 Toby Miller
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
+The pack preserves the upstream `LICENSE`; its 163 `SKILL.md` files are
+untrusted reference knowledge, installed only on explicit
+`mygrace setup install --devops-security`, and never auto-run. Nine of its
+skills are cited as a checklist in `docs/security-self-audit.md`.

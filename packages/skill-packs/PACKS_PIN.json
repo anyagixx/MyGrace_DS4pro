@@ -1,0 +1,18 @@
+{
+  "dev-skills": {
+    "version": "0.25.0",
+    "upstreamCommit": "aaa962ce1f4c89859f6970b23edf5bbf9c57a015",
+    "dir": "dev-skills",
+    "archive": "dev-skills-pack-0.25.0.tgz",
+    "archiveSha256": "403a51e5cc5556ae2a5cf3a0beec4813ce383bc0091c1acb5fbeb30b769208ab",
+    "archiveBytes": 2597958
+  },
+  "devops-security": {
+    "version": "2.0.0",
+    "upstreamCommit": "0365f57a079b1332f95cf26e31dd2d5332a8399f",
+    "dir": "devops-security",
+    "archive": "devops-security-pack-2.0.0.tgz",
+    "archiveSha256": "514f0c274eb10b89fbc1ac058f804d8a441b655617085af4c9bced331dec8031",
+    "archiveBytes": 659374
+  }
+}

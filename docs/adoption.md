@@ -24,7 +24,7 @@ self-owned benchmarks.
 4. Record results and limitations in an issue using the "Adoption report"
    template.
 
-## Current evidence (v4.28.2)
+## Current evidence (v4.29.0)
 
 Product scorecard (Big Tech lens, evidence-based RAG): [`docs/scorecard.md`](scorecard.md).
 
@@ -39,6 +39,7 @@ Product scorecard (Big Tech lens, evidence-based RAG): [`docs/scorecard.md`](sco
   market validation. The protocol and report templates are in
   [`docs/adoption-kit.md`](adoption-kit.md); contributions are welcome via the
   External case study / External security review issue templates.
+- v4.29.0 knowledge/review evidence (author-run, not external adoption): pinned MIT dev-skills 0.25.0 and DevOps-Security 2.0.0 packs installed as full on-disk content with one router skill each, no catalog bloat; cross-family review guide (requires another model family; independent review NOT PERFORMED), reviewer criteria and author security self-audit; 1088 root tests / 50 files, coverage 91.6% functions / 87.2% lines, Phase-9 frozen; external adoption/independent review remain Phase-6 (0 external users).
 - v4.28.0 integration evidence (author-run, not external adoption): full optional Archify 3.4.0 skill pack (`archify` + `archify-pr`, offline pinned archive with Apache-2.0/MIT notices), `setup install --archify`, pack detection with range `>=3.4 <4`, workflow schema v2 + `--check-artifacts`, real Archify 3.4.0 validate/deliver smoke in CI/release, 1061 root tests / 49 files, coverage 91.51% functions / 87.36% lines, Phase-8 frozen; direct Archify skill runs remain outside `mygrace trust`; external adoption/independent review remain Phase-6 (0 external users).
 - v4.27.0 hardening evidence (author-run, not external adoption): Modern Web Guidance bridge (`docs/harness/modern-web-guidance-bridge.md`), forced `DISABLE_TELEMETRY=1`/`DO_NOT_TRACK=1` child env, pinned docs/hints/benchmarks `modern-web-guidance@1.0.5` with 1.0.2 compatibility, 1017 root tests / 48 files, coverage 91.4% functions / 87.55% lines, Phase-7 frozen; no new dependency/auto-install/vendoring; external adoption and independent review remain Phase-6 (0 external users).
 - v4.26.1 hardening evidence (author-run, not external adoption): deterministic production SBOM attached to releases, SHA-pinned GitHub Actions, 11 critical V-M counterexamples/self-review evidence (independent review NOT PERFORMED), real Chromium headless-shell Playwright pilot (`docs/playwright-pilot.md`), Oracles strict-gap closure (`docs/oracles-pilot.md`), 1012 root tests / 48 files, coverage 91.4% functions / 87.54% lines, Phase-5 frozen; external adoption/independent review remain Phase-6 (0 external users).

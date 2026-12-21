@@ -26,6 +26,8 @@
     <scenario-13 kind="failure">setup install --pstack refuses an existing unmanaged or differently pinned pstack-pack without overwriting it, and dry-run writes no pack or bridge.</scenario-13>
     <scenario-16 kind="success">setup install --archify installs the pinned Archify 3.4.0 pack (archify + archify-pr + legal metadata) under $DSH_HOME, is dry-run safe and idempotent, leaves core 17 skills/MCP/trust unchanged, and --uninstall --archify removes only managed paths.</scenario-16>
     <scenario-17 kind="failure">setup install --archify refuses unmanaged or differently versioned Archify skill/metadata directories without overwriting them; no archive pack is installed unless --archify is passed.</scenario-17>
+    <scenario-18 kind="success">setup install --dev-skills and --devops-security install the pinned packs + one router skill each under $DSH_HOME, are dry-run safe/idempotent, preserve core 17 skills/MCP/trust and can be combined with --archify/--pstack; --uninstall removes only managed paths.</scenario-18>
+    <scenario-19 kind="failure">setup install --dev-skills/--devops-security refuse unmanaged or wrong-version pack/router directories without overwriting; no pack is installed unless its flag is passed.</scenario-19>
   </scenarios>
 
   <required-log-markers>
@@ -37,13 +39,16 @@
     <counterexample scenario="scenario-13" baseline="fail" evidence="test/grace-install.test.ts: 'refuses an unmanaged existing pstack-pack and leaves it untouched' asserts PSTACK_PACK_UNMANAGED and preserved files; '--dry-run plans pstack without writing the pack or bridge' asserts no pack/bridge written" />
     <counterexample scenario="scenario-16" baseline="fail" evidence="test/grace-install.test.ts: 'installs the pinned Archify 3.4.0 pack, keeps core skills/MCP, and is idempotent', '--dry-run plans Archify...', '--uninstall --archify...' and CLI routing test assert install/uninstall/dry-run behavior" />
     <counterexample scenario="scenario-17" baseline="fail" evidence="test/grace-install.test.ts: 'refuses an unmanaged existing skills/archify...' and 'refuses unmanaged metadata and differently versioned managed Archify skill markers' assert ARCHIFY_PACK_UNMANAGED/ARCHIFY_PACK_VERSION and preserved files" />
+    <counterexample scenario="scenario-18" baseline="fail" evidence="test/grace-install.test.ts: 'installs the pinned dev-skills pack...', 'installs the pinned devops-security pack...', both/combined packs and CLI routing tests assert install/idempotent/uninstall behavior" />
+    <counterexample scenario="scenario-19" baseline="fail" evidence="test/grace-install.test.ts: unmanaged pack/router and wrong-version managed marker tests assert SKILL_PACK_UNMANAGED/SKILL_PACK_VERSION and preserved files" />
   </counterexamples>
 
-  <evidence source="internal self-review; independent review NOT PERFORMED (docs/reviews/Phase-8.md)" generatedAt="2026-12-21">
-    <item>Direct runs: bun test test/grace-install.test.ts passed 86 tests and test/grace-install-e2e.test.ts passed 12 tests; malformed/read-only profile, byte-identical uninstall, panel failure matrix, pstack and Archify pack install/dry-run/unmanaged-refusal/uninstall paths asserted; no independent verification performed.</item>
+  <evidence source="internal self-review; independent review NOT PERFORMED (docs/reviews/Phase-9.md)" generatedAt="2026-12-21">
+    <item>Direct runs: bun test test/grace-install.test.ts passed 94 tests and test/grace-install-e2e.test.ts passed 12 tests; malformed/read-only profile, byte-identical uninstall, panel failure matrix, pstack and Archify pack install/dry-run/unmanaged-refusal/uninstall paths asserted; no independent verification performed.</item>
   </evidence>
 
   <notes>
+    <note-6>Skill-pack installer coverage: --dev-skills/--devops-security install the full pinned packs + one router each; dry-run/idempotent; unmanaged/wrong-version refusal; selective --uninstall removes only managed pack/router; flags combine with --archify/--pstack; core 17 skills/MCP/trust unchanged.</note-6>
     <note-5>Archify installer coverage: --archify installs the pinned 3.4.0 pack (archify + archify-pr, metadata, wrapper) from the offline bundled archive; dry-run/idempotent; unmanaged/wrong-version targets refused; --uninstall --archify removes managed paths only; core 17 skills/MCP/trust unchanged; pstack behavior unchanged.</note-5>
     <note-4>pstack installer coverage lives in test/grace-install.test.ts: pinned archive/pin/adapter/license extraction, bridge path rewriting, core-skill coexistence, idempotent reinstall, uninstall, dry-run and unmanaged-pack refusal. Archive extraction uses system `tar`, like the managed TrendRadar installer; tests are POSIX-only (skip on win32).</note-4>
     <note-1>Covered by test/grace-install.test.ts, test/grace-install-e2e.test.ts, test/grace-panel.test.ts (installer tests include the pstack assertions; the panel suite uses a React hooks harness for workspace/worktree switching and stale-response abort).</note-1>

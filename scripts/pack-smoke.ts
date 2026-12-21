@@ -12,6 +12,9 @@
  *   4. runs `setup install --dry-run` against a throwaway DSH_HOME,
  *   5. verifies the optional Archify companion pack asset ships intact
  *      (SHA-256, safe tar listing, pin and legal metadata).
+ *   6. verifies the pinned external skill packs (dev-skills, devops-security)
+ *      ship intact (SHA-256, PACKS_PIN.json, safe nested tar listings,
+ *      licenses, key content and router skills).
  *
  * Exits 1 with an actionable message on the first failed assertion.
  *
@@ -20,7 +23,7 @@
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { findElements, parseXml } from "../src/grace-xml";
@@ -29,6 +32,71 @@ const ROOT = resolve(import.meta.dirname, "..");
 const KEEP = process.argv.includes("--keep");
 const ARCHIFY_ARCHIVE_RELATIVE = join("packages", "archify-pack", "assets", "archify-pack-3.4.0.tgz");
 const ARCHIFY_ARCHIVE_SHA256 = "18d05a3418427c50fd0e49cfb98e8dbd26f3118a24feb8674ebdda2ea15de002";
+const SKILL_PACKS_RELATIVE = join("packages", "skill-packs");
+const SKILL_PACK_ROUTERS = ["dev-skills", "devops-security"] as const;
+const SKILL_PACK_LEGAL_FILES = [
+  "dev-skills-LICENSE",
+  "dev-skills-THIRD_PARTY_NOTICES.md",
+  "devops-security-LICENSE",
+] as const;
+
+interface SkillPackSmokeSpec {
+  id: string;
+  version: string;
+  upstreamCommit: string;
+  root: string;
+  archive: string;
+  sha256: string;
+  bytes: number;
+  skillCount: number;
+  required: string[];
+}
+
+const SKILL_PACKS: readonly SkillPackSmokeSpec[] = [
+  {
+    id: "dev-skills",
+    version: "0.25.0",
+    upstreamCommit: "aaa962ce1f4c89859f6970b23edf5bbf9c57a015",
+    root: "dev-skills",
+    archive: "dev-skills-pack-0.25.0.tgz",
+    sha256: "403a51e5cc5556ae2a5cf3a0beec4813ce383bc0091c1acb5fbeb30b769208ab",
+    bytes: 2_597_958,
+    skillCount: 10,
+    required: [
+      "dev-skills/LICENSE",
+      "dev-skills/THIRD_PARTY_NOTICES.md",
+      "dev-skills/skills/cross-review/SKILL.md",
+      "dev-skills/skills/review-rules/SKILL.md",
+      "dev-skills/skills/agent-prompt-rules/SKILL.md",
+      "dev-skills/skills/repo-readiness/SKILL.md",
+    ],
+  },
+  {
+    id: "devops-security",
+    version: "2.0.0",
+    upstreamCommit: "0365f57a079b1332f95cf26e31dd2d5332a8399f",
+    root: "devops-security",
+    archive: "devops-security-pack-2.0.0.tgz",
+    sha256: "514f0c274eb10b89fbc1ac058f804d8a441b655617085af4c9bced331dec8031",
+    bytes: 659_374,
+    skillCount: 163,
+    required: [
+      "devops-security/README.md",
+      "devops-security/LICENSE",
+      "devops-security/security/ai/mcp-server-security/SKILL.md",
+      "devops-security/security/scanning/sbom-supply-chain/SKILL.md",
+    ],
+  },
+];
+
+interface SkillPackPinEntry {
+  version: string;
+  upstreamCommit: string;
+  dir: string;
+  archive: string;
+  archiveSha256: string;
+  archiveBytes: number;
+}
 
 interface SmokeContext {
   workDir: string;
@@ -208,6 +276,102 @@ function checkArchifyPackShipped(ctx: SmokeContext): void {
   log("Archify pack asset shipped intact (SHA-256 + safe tar listing + pin/licenses)");
 }
 
+/** 6. The pinned external skill packs, pin metadata, licenses and routers must ship intact. */
+function checkSkillPacksShipped(ctx: SmokeContext): void {
+  const packsDir = join(ctx.packageDir, SKILL_PACKS_RELATIVE);
+  const pinPath = join(packsDir, "PACKS_PIN.json");
+  if (!existsSync(pinPath)) {
+    fail("skill packs PACKS_PIN.json is missing from the tarball", "add packages/skill-packs to package.json files");
+  }
+  let pin: Record<string, SkillPackPinEntry>;
+  try {
+    pin = JSON.parse(readFileSync(pinPath, "utf-8")) as Record<string, SkillPackPinEntry>;
+  } catch (error) {
+    fail(`packaged skill packs PACKS_PIN.json is invalid JSON: ${String(error)}`);
+  }
+
+  for (const legal of SKILL_PACK_LEGAL_FILES) {
+    if (!existsSync(join(packsDir, "licenses", legal))) {
+      fail(
+        `packaged skill pack legal file "licenses/${legal}" is missing`,
+        "add packages/skill-packs to package.json files",
+      );
+    }
+  }
+  for (const router of SKILL_PACK_ROUTERS) {
+    if (!existsSync(join(ctx.packageDir, "skills", router, "SKILL.md"))) {
+      fail(
+        `packaged router skill "skills/${router}/SKILL.md" is missing`,
+        `add skills/${router} to package.json files`,
+      );
+    }
+  }
+
+  for (const spec of SKILL_PACKS) {
+    const archivePath = join(packsDir, "assets", spec.archive);
+    if (!existsSync(archivePath)) {
+      fail(
+        `skill pack archive ${spec.archive} is missing from the tarball`,
+        "add packages/skill-packs to package.json files",
+      );
+    }
+    const bytes = statSync(archivePath).size;
+    if (bytes !== spec.bytes) {
+      fail(`packaged skill pack archive ${spec.archive} is ${bytes} bytes, expected ${spec.bytes}`);
+    }
+    const digest = createHash("sha256").update(readFileSync(archivePath)).digest("hex");
+    if (digest !== spec.sha256) {
+      fail(`packaged skill pack archive ${spec.archive} SHA-256 is ${digest}, expected ${spec.sha256}`);
+    }
+
+    const pinEntry = pin[spec.id];
+    if (
+      pinEntry === undefined ||
+      pinEntry.version !== spec.version ||
+      pinEntry.upstreamCommit !== spec.upstreamCommit ||
+      pinEntry.dir !== spec.root ||
+      pinEntry.archive !== spec.archive ||
+      pinEntry.archiveSha256 !== spec.sha256 ||
+      pinEntry.archiveBytes !== spec.bytes
+    ) {
+      fail(`packaged PACKS_PIN.json entry "${spec.id}" does not match the pinned archive`);
+    }
+
+    const entries = new Set(
+      run("tar", ["-tzf", archivePath], ctx.workDir)
+        .split(/\r?\n/u)
+        .map((entry) => entry.trim().replace(/^\.\//u, ""))
+        .filter((entry) => entry !== ""),
+    );
+    for (const entry of entries) {
+      if (
+        !entry.startsWith(`${spec.root}/`) ||
+        entry.startsWith("/") ||
+        /^[A-Za-z]:/u.test(entry) ||
+        entry.includes("\\") ||
+        entry.split("/").includes("..")
+      ) {
+        fail(`packaged skill pack archive ${spec.id} has unsafe entry "${entry}"`);
+      }
+    }
+    for (const required of spec.required) {
+      if (!entries.has(required)) fail(`packaged skill pack archive ${spec.id} is missing "${required}"`);
+    }
+    const skillCount = [...entries].filter((entry) => entry.endsWith("/SKILL.md")).length;
+    if (skillCount !== spec.skillCount) {
+      fail(`packaged skill pack archive ${spec.id} has ${skillCount} SKILL.md files, expected ${spec.skillCount}`);
+    }
+    const types = run("tar", ["-tvzf", archivePath], ctx.workDir)
+      .split(/\r?\n/u)
+      .filter((line) => line.trim() !== "")
+      .map((line) => line.trimStart()[0]);
+    if (!types.every((type) => type === "-" || type === "d")) {
+      fail(`packaged skill pack archive ${spec.id} contains non-file/directory entries`);
+    }
+  }
+  log("skill packs shipped intact (SHA-256 + PACKS_PIN.json + safe tar listings + licenses + routers)");
+}
+
 function main(): void {
   const started = Date.now();
   const ctx = prepare();
@@ -217,6 +381,7 @@ function main(): void {
     checkInitDsh(ctx);
     checkInstallDryRun(ctx);
     checkArchifyPackShipped(ctx);
+    checkSkillPacksShipped(ctx);
     log(`OK (${Date.now() - started} ms) — tarball ${relative(ROOT, ctx.tarball) || ctx.tarball}`);
   } finally {
     if (KEEP) {

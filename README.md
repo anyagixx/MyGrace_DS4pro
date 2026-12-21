@@ -14,7 +14,7 @@ an MCP server (23 tools). It does not generate code, call a model, or send telem
 and external tools it launches receive telemetry-off env defaults (`DISABLE_TELEMETRY=1`,
 `DO_NOT_TRACK=1`) — it enforces traceability and context discipline for the agent you already use.
 
-Current version: `4.28.2` (v4.28.2 cross-platform test fixes: Windows CRLF normalization and longer pack-test timeout; v4.28.1 packaging fix: bundled Archify archive is tracked and shipped after the v4.28.0 CI failure; Archify 3.4.0 full optional integration: offline pinned `archify` + `archify-pr` skill pack via `setup install --archify`, pack detection and tested range `>=3.4 <4`, workflow schema v2 and `--check-artifacts`, real-binary CI smoke, opt-in bridge; Modern Web Guidance telemetry hardening; deterministic SBOM + SHA-pinned Actions; Phase-5/7/8 freezes; links: [Archify bridge](docs/harness/archify-bridge.md), [MWG bridge](docs/harness/modern-web-guidance-bridge.md), [Oracles bridge](docs/harness/oracles-verification-bridge.md), [decisions](docs/decisions/Phase-8.md), [scorecard](docs/scorecard.md))
+Current version: `4.29.0` (external skill packs + cross-family review + security self-audit: optional pinned MIT dev-skills 0.25.0 and DevOps-Security 2.0.0 packs with one router skill each via `setup install --dev-skills` / `--devops-security`, full content on disk, no catalog bloat; adapted cross-family review guide, reviewer criteria, author security self-audit; Archify 3.4.0 pack; Modern Web Guidance hardening; deterministic SBOM + SHA-pinned Actions; Phase-5/7/8/9 freezes; links: [external packs](docs/harness/external-skill-packs.md), [cross-family review](docs/harness/cross-family-review.md), [security self-audit](docs/security-self-audit.md), [Archify bridge](docs/harness/archify-bridge.md), [scorecard](docs/scorecard.md))
 
 > Distribution is **GitHub Releases + source**: there is no npm publication
 > (decision 2026-11-25). `@osovv` is a third-party scope (the project's starting
@@ -75,12 +75,12 @@ agent skills are in [Skills](#skills-17-shared-from-skillsmygrace).
 | **Independent evidence and acceptance freeze** | evidence provenance attrs, `--require-independent`, `phase freeze`/`--frozen`, `docs/freeze.json`, decision and cross-review ledgers, review rules | [Verification readiness](#verification-readiness-provenance-and-freeze), [`docs/review-rules.md`](docs/review-rules.md) |
 | **Guardrails and adoption** | `setup hooks` (pre-commit/pre-push), `setup guard` (DSH guard, advisory/strict, audit events, `stats`), `setup ci` (GitHub Actions gate), `docs/guard-pilot.md` | [Setup](#setup-guardrails-and-adoption-tooling), [`docs/guard-pilot.md`](docs/guard-pilot.md) |
 | **Context and token control** | `context packet/focus/cost`, measured context model, 17 skills, 23 MCP tools, evidence/report digests | [Skills](#skills-17-shared-from-skillsmygrace), [Measured context](#measured-context-tokenizer--linebyte-model) |
-| **Optional external extensions** | Octocode code graph, **Archify 3.4.0 skill pack + diagrams** (`setup install --archify`), Modern Web Guidance, **TrendRadar local trend intel + explicit CLI-only live/crawl** (external GPL-3.0 MCP, managed installer/update), **Agent-Reach live search/read** (external MIT CLI, read-only allowlist), **optional Oracles/Playwright verification templates**, trust-gated lint providers, guidance packs (lock/sign/registry), capsules, sharded indexes, monorepo projects, Node bundles, workspace-aware status panel, DSH skill bundle | [Optional integrations](#optional-integrations-adr-9), [Archify bridge](docs/harness/archify-bridge.md), [TrendRadar](#optional-trendradar-integration-external-gpl-30), [Agent-Reach](#optional-agent-reach-integration-external-mit-live-reads), [Oracles/Playwright](#optional-oracles-and-browser-e2e-templates) |
+| **Optional external extensions** | Octocode code graph, **Archify 3.4.0 skill pack + diagrams** (`setup install --archify`), **optional dev-skills and DevOps-Security knowledge packs** (`setup install --dev-skills` / `--devops-security`; one router each), Modern Web Guidance, **TrendRadar local trend intel + explicit CLI-only live/crawl** (external GPL-3.0 MCP, managed installer/update), **Agent-Reach live search/read** (external MIT CLI, read-only allowlist), **optional Oracles/Playwright verification templates**, trust-gated lint providers, guidance packs (lock/sign/registry), capsules, sharded indexes, monorepo projects, Node bundles, workspace-aware status panel, DSH skill bundle | [Optional integrations](#optional-integrations-adr-9), [Archify bridge](docs/harness/archify-bridge.md), [TrendRadar](#optional-trendradar-integration-external-gpl-30), [Agent-Reach](#optional-agent-reach-integration-external-mit-live-reads), [Oracles/Playwright](#optional-oracles-and-browser-e2e-templates) |
 | **Distribution and release** | Bun/Node runtime, packed tarball, SHA-256 + build-provenance attestation, deterministic production SBOM, SHA-pinned GitHub Actions, GitHub Releases, MCP stdio server, DSH skills, plugin manifests, README/docs/scorecard/visuals/case studies | [Install](#install), [Release engineering](#release-engineering-and-distribution), [`docs/scorecard.md`](docs/scorecard.md) |
-| **Project truth and release gates** | 1061-test suite + demo tests + OS matrix CI, requirement/scenario integrity, SBOM + SHA-pinned workflows, `validate:docs`, `validate:skills`, `check:generated`, `diagram:check`, `capsule:validate`, `pack:smoke`, `node:check`, `audit:prod`, `release:check`, `publish:dry`, frozen self-check | [Development](#development), [Release engineering](#release-engineering-and-distribution) |
+| **Project truth and release gates** | 1088-test suite + demo tests + OS matrix CI, requirement/scenario integrity, SBOM + SHA-pinned workflows, `validate:docs`, `validate:skills`, `check:generated`, `diagram:check`, `capsule:validate`, `pack:smoke`, `node:check`, `audit:prod`, `release:check`, `publish:dry`, frozen self-check | [Development](#development), [Release engineering](#release-engineering-and-distribution) |
 
-**At a glance:** 20 CLI commands, 23 MCP tools, 17 skills, 40 modules / 8 phases /
-40 verifications in this repository, 1061 tests / 49 files (plus 18 demo tests / 3 files); the release tarball and
+**At a glance:** 20 CLI commands, 23 MCP tools, 17 core skills (optional packs add external routers), 41 modules / 9 phases /
+41 verifications in this repository, 1088 tests / 50 files (plus 18 demo tests / 3 files); the release tarball and
 packed CLI are checked by `pack:smoke`. Limits and honest evidence status are in
 [`docs/MATURITY.md`](docs/MATURITY.md) and [`docs/scorecard.md`](docs/scorecard.md).
 
@@ -380,6 +380,7 @@ separately licensed:
 |---|---|---|---|
 | [Octocode](https://github.com/Muvon/octocode) | real import edges + MODULE_MAP↔symbol checks (read-only MCP graph; no index, no LLM) | `impact --code-graph`, `trace --code`, `integrations status` | `>=0.29 <0.30` |
 | [Archify](https://github.com/tt-a1i/archify) | deterministic diagram rendering from the docs graph; optional full 3.4.0 skill pack (see [bridge](docs/harness/archify-bridge.md)) | `mygrace diagram`, `mygrace setup install --archify`, `mygrace integrations status` | `>=3.4 <4` |
+| [dev-skills](https://github.com/coder-xieshijie/dev-skills) / [DevOps-Security](https://github.com/BagelHole/DevOps-Security-Agent-Skills) (MIT) | optional pinned knowledge/workflow packs (10 + 163 upstream SKILL.md; full content on disk, one router skill each; see [bridge](docs/harness/external-skill-packs.md)) | `mygrace setup install --dev-skills`, `--devops-security`, `--uninstall` variants | pinned `0.25.0` / `2.0.0` |
 | [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance) | up-to-date web-platform guidance for agents (opt-in CLI guidance pack; `legacy-scan` lint provider; see [bridge](docs/harness/modern-web-guidance-bridge.md)) | `integrations status`, `context guidance` (as a configured pack), `lintProviders` legacy-scan | `>=1.0 <2` (docs/examples pin `1.0.5`) |
 | [TrendRadar](https://github.com/sansan0/TrendRadar) (GPL-3.0) | local hot-news/RSS/trend analytics; explicit CLI-only live/crawl actions | `radar ...`, `mygrace_radar` | app `>=6.12 <6.13`, MCP `>=4.2 <4.3` |
 | [Agent-Reach](https://github.com/Panniantong/Agent-Reach) (MIT) | live platform search/read via CLI; read-only allowlist | `reach ...`, `mygrace_reach` | `>=1.6 <1.7` |
@@ -955,6 +956,26 @@ contract in `bun test`; real-binary smoke in CI via the pinned `archify-smoke`
 job against the bundled 3.4.0 archive, and locally with
 `bun run test:integrations:archify`).
 
+### Optional external skill packs (dev-skills, DevOps-Security)
+
+Two pinned MIT repositories are available as **offline optional packs** without
+loading 173 upstream SKILL.md entries into the DSH catalog. Each pack is installed as a full
+directory under `$DSH_HOME` plus **one router skill**:
+
+```bash
+mygrace setup install --dev-skills          # dev-skills 0.25.0: nine upstream skills + verify template
+mygrace setup install --devops-security     # DevOps-Security 2.0.0: 163 upstream SKILL.md files
+mygrace setup install --uninstall --dev-skills --devops-security
+```
+
+The router skills are `dev-skills` and `devops-security`; they read the
+upstream `SKILL.md` files on demand, never auto-run upstream scripts and keep
+MyGRACE plan/verification/execute/trust authoritative. Cross-family review
+guidance is in [`docs/harness/cross-family-review.md`](docs/harness/cross-family-review.md);
+the author security self-audit is in [`docs/security-self-audit.md`](docs/security-self-audit.md).
+See [`docs/harness/external-skill-packs.md`](docs/harness/external-skill-packs.md)
+for licenses, limits, precedence rules and why only routers are registered.
+
 ### Optional Archify skill pack (v3.4.0)
 
 Beyond the three docs-graph kinds, the full Archify experience comes from the
@@ -1086,7 +1107,7 @@ mygrace inspect module shard [--group-by type|status|prefix] [--apply] [--path <
 
 Measured on the synthetic large-project fixture (150 modules in 3 shards):
 `lint` ≈44 ms in-process, CLI `status` ≈137 ms, `module list` 150/150,
-`runCiGate` 0 findings. This repository stays flat (40 modules) and keeps its
+`runCiGate` 0 findings. This repository stays flat (41 modules) and keeps its
 `0 errors / 0 warnings` result, so sharding is opt-in, not required.
 
 ## Multi-language projects
@@ -1184,7 +1205,7 @@ index entry.
 
 ```bash
 bun run typecheck               # tsc --noEmit (strict)
-bun test                        # unit/integration tests (1061 tests / 49 files); use test:scoped for test/ only
+bun test                        # unit/integration tests (1088 tests / 50 files); use test:scoped for test/ only
 bun run test:demo               # demo-store integration tests (18 tests / 3 files)
 bun run test:integrations:trendradar  # optional real TrendRadar smoke (needs MYGRACE_TRENDRADAR_ROOT)
 bun run lint:demo               # lint the checked-in demo (must be 0/0)
@@ -1204,7 +1225,7 @@ bun run release:check           # release:check == ci (what a tag must pass befo
 bun run ci                      # all of the above (release gate)
 
 # repo self-check (dogfooding): the project's own docs/ graph
-# (40 modules, 8 phases, 40 verifications, 1061 tests / 49 files + 18 demo; PASS)
+# (41 modules, 9 phases, 41 verifications, 1088 tests / 50 files + 18 demo; PASS)
 bun run src/grace.ts ci --path . --frozen
 ```
 

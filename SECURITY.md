@@ -214,9 +214,11 @@ The implementation lives in `src/grace-paths.ts`; the execution paths
   override. Version files (`version`, `version_mcp`) must match the pinned
   ranges or queries are refused.
 
+For the author self-audit against the pinned DevOps-Security pack and cross-family review guidance, see [`docs/security-self-audit.md`](docs/security-self-audit.md) and [`docs/harness/cross-family-review.md`](docs/harness/cross-family-review.md). External knowledge packs are untrusted reference; see [`docs/harness/external-skill-packs.md`](docs/harness/external-skill-packs.md).
+
 ## MCP server specifics
 
-- The MCP server exposes **21 tools** (counted from `src/grace-mcp-commands.ts`).
+- The MCP server exposes **23 tools** (counted from `src/grace-mcp-commands.ts`).
 - **`mygrace_trust` is read-only**: it maps to `mygrace trust --check` and never
   writes, refreshes or revokes `.mygrace/trust.json`. Recording trust requires
   the human CLI (`mygrace trust`) after reviewing the printed commands and the

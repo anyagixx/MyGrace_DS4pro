@@ -8,4 +8,5 @@
   <Phase-6 name="External validation and adoption" status="pending" steps="6" />
   <Phase-7 name="Modern Web Guidance integration hardening" status="done" steps="4" />
   <Phase-8 name="Archify 3.4.0 full optional integration" status="done" steps="6" />
+  <Phase-9 name="External skill packs, cross-family review and security self-audit" status="done" steps="4" />
 </PlanIndex>

@@ -15,6 +15,7 @@
     <scenario-4 kind="success">Workflow pin policy accepts only owner/repo@40-hex-SHA (comment allowed) for uses: entries (local ./ actions allowed) and flags floating tags such as @v4 as ACTION_NOT_PINNED; all committed .github/workflows files pass.</scenario-4>
     <scenario-5 kind="success">Release workflow packs the tarball first, then generates/checks the SBOM so the packed tarball is unchanged, includes it in SHA256SUMS, release assets and provenance attestation; CI truth-checks generate/check the SBOM; README/release docs mention the SBOM and immutable action pins.</scenario-5>
     <scenario-6 kind="success">The release tarball ships packages/archify-pack with the pinned 3.4.0 archive, pin and licenses; checksum/content tests pass; a SHA-pinned CI archify-smoke job extracts the bundled pack and runs the real-binary Archify smoke; release workflow also runs it.</scenario-6>
+    <scenario-7 kind="success">The release tarball ships packages/skill-packs with both pinned archives, PACKS_PIN.json and licenses/notices; pack-smoke and supply-chain tests verify SHA-256/content/licenses and package files.</scenario-7>
   </scenarios>
 
   <required-log-markers>
@@ -25,15 +26,17 @@
     <counterexample scenario="scenario-3" baseline="fail" evidence="test/supply-chain.test.ts: 'malformed input exits 1 with SBOM_INPUT_INVALID and no partial write' and 'rejects missing or malformed package.json and bun.lock inputs' assert coded failure and no partial write" />
     <counterexample scenario="scenario-4" baseline="fail" evidence="test/supply-chain.test.ts: 'allows 40-hex SHA pins and local ./ actions, rejects floating refs', 'checkWorkflowText flags only floating uses: entries' and 'reports invalid workflow YAML instead of silently passing' assert ACTION_NOT_PINNED/WORKFLOW_YAML_INVALID" />
     <counterexample scenario="scenario-6" baseline="fail" evidence="test/supply-chain.test.ts: 'archive exists...', 'pin metadata and legal files match...', 'tar listing is safe...', 'CI archify-smoke job is pinned...' and 'release workflow runs the real Archify smoke...' assert asset/hash/pin/legal and workflow ordering" />
+    <counterexample scenario="scenario-7" baseline="fail" evidence="test/supply-chain.test.ts: bundled external skill packs tests assert archive sizes/hashes/pins/licenses/safe tar counts (10/163 SKILL.md) and package/router inclusion; pack-smoke verifies shipped archives" />
   </counterexamples>
 
-  <evidence source="internal self-review; independent review NOT PERFORMED (docs/reviews/Phase-8.md)" generatedAt="2026-12-21">
-    <item>Direct run: bun test test/supply-chain.test.ts passed 21 tests (1722 expects); smoke generation produced 102 production components; bundled Archify archive SHA-256 18d05a34... and tar/license checks pass; CI has 9 SHA-pinned jobs including archify-smoke; release runs real smoke before pack/SBOM/attest/upload; no independent verification performed.</item>
+  <evidence source="internal self-review; independent review NOT PERFORMED (docs/reviews/Phase-9.md)" generatedAt="2026-12-21">
+    <item>Direct run: bun test test/supply-chain.test.ts passed 25 tests (1791 expects); smoke generation produced 102 production components; bundled Archify archive SHA-256 18d05a34... and tar/license checks pass; CI has 9 SHA-pinned jobs including archify-smoke; release runs real smoke before pack/SBOM/attest/upload; no independent verification performed.</item>
   </evidence>
 
   <notes>
     <note-1>No new runtime dependency. Tests use temp dirs and fixture locks/workflows; network is not used by tests.</note-1>
     <note-2>SBOM is a release artifact (not committed, not inside the packed tarball); pinned action SHAs are recorded in workflow comments and validated by tests. The optional Archify pack asset IS shipped in the tarball and is not an npm dependency/SBOM component.</note-2>
+    <note-4>v4.29.0/Phase-9: packages/skill-packs (dev-skills 0.25.0 / devops-security 2.0.0 archives, PACKS_PIN.json, licenses) and router sources; 25 supply-chain tests and pack-smoke verify shipped hashes/content; no new CI job.</note-4>
     <note-3>v4.28.0/Phase-8: packages/archify-pack archive/pin/licenses, pack-smoke verification, CI archify-smoke job and release smoke step; 21 supply-chain tests.</note-3>
   </notes>
 </V-M-SUPPLY>

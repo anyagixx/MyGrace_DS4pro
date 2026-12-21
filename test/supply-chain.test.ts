@@ -32,14 +32,39 @@ const ARCHIFY_ARCHIVE_SHA256 = "18d05a3418427c50fd0e49cfb98e8dbd26f3118a24feb867
 const ARCHIFY_PIN_PATH = join(ARCHIFY_PACK_DIR, "ARCHIFY_PIN.json");
 const ARCHIFY_PACK_VERSION = "3.4.0";
 const ARCHIFY_PACK_COMMIT = "50e924bcff4a9c89feb831b3ba94539e9cd84f72";
+const SKILL_PACKS_DIR = join(REPO_ROOT, "packages", "skill-packs");
+const SKILL_PACKS_PIN_PATH = join(SKILL_PACKS_DIR, "PACKS_PIN.json");
+const SKILL_PACKS_LICENSES_DIR = join(SKILL_PACKS_DIR, "licenses");
+const DEV_SKILLS_ARCHIVE_RELATIVE = "packages/skill-packs/assets/dev-skills-pack-0.25.0.tgz";
+const DEV_SKILLS_ARCHIVE = join(REPO_ROOT, ...DEV_SKILLS_ARCHIVE_RELATIVE.split("/"));
+const DEV_SKILLS_ARCHIVE_SHA256 = "403a51e5cc5556ae2a5cf3a0beec4813ce383bc0091c1acb5fbeb30b769208ab";
+const DEV_SKILLS_ARCHIVE_BYTES = 2_597_958;
+const DEV_SKILLS_VERSION = "0.25.0";
+const DEV_SKILLS_COMMIT = "aaa962ce1f4c89859f6970b23edf5bbf9c57a015";
+const DEVOPS_SECURITY_ARCHIVE_RELATIVE = "packages/skill-packs/assets/devops-security-pack-2.0.0.tgz";
+const DEVOPS_SECURITY_ARCHIVE = join(REPO_ROOT, ...DEVOPS_SECURITY_ARCHIVE_RELATIVE.split("/"));
+const DEVOPS_SECURITY_ARCHIVE_SHA256 = "514f0c274eb10b89fbc1ac058f804d8a441b655617085af4c9bced331dec8031";
+const DEVOPS_SECURITY_ARCHIVE_BYTES = 659_374;
+const DEVOPS_SECURITY_VERSION = "2.0.0";
+const DEVOPS_SECURITY_COMMIT = "0365f57a079b1332f95cf26e31dd2d5332a8399f";
 
 interface PackageManifest {
   name: string;
   version: string;
   license?: string;
+  files?: string[];
   scripts?: Record<string, string>;
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
+}
+
+interface SkillPackPin {
+  version: string;
+  upstreamCommit: string;
+  dir: string;
+  archive: string;
+  archiveSha256: string;
+  archiveBytes: number;
 }
 
 const PACKAGE_JSON = JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf-8")) as PackageManifest;
@@ -86,6 +111,23 @@ function listArchiveEntries(archive: string): string[] {
 
 function archiveFileText(archive: string, entry: string): string {
   return runTar(["-xOzf", archive, entry]);
+}
+
+function listArchiveTypes(archive: string): string[] {
+  return runTar(["-tvzf", archive])
+    .split(/\r?\n/u)
+    .filter((line) => line.trim() !== "")
+    .map((line) => line.trimStart()[0]);
+}
+
+function unsafeArchiveEntries(entries: string[]): string[] {
+  return entries.filter(
+    (entry) =>
+      entry.startsWith("/") ||
+      /^[A-Za-z]:/u.test(entry) ||
+      entry.includes("\\") ||
+      entry.split("/").includes(".."),
+  );
 }
 
 function workflowJobBlock(workflow: string, jobId: string): string {
@@ -909,5 +951,153 @@ describe("Archify pack supply-chain wiring", () => {
     expect(release).toContain(`oven-sh/setup-bun@${setupBunSha} # v2.2.0`);
     expect(release).toContain(`actions/setup-node@${setupNodeSha} # v4.4.0`);
     expect(checkWorkflowText(release, "release.yml")).toEqual([]);
+  });
+});
+
+// ─── bundled external skill packs ───────────────────────────────────────
+
+describe("bundled external skill packs", () => {
+  test("archives exist, match PACKS_PIN.json sizes and pinned SHA-256", () => {
+    const pin = readJson<Record<string, SkillPackPin>>(SKILL_PACKS_PIN_PATH);
+    expect(Object.keys(pin).sort()).toEqual(["dev-skills", "devops-security"]);
+    expect(pin["dev-skills"]).toEqual({
+      version: DEV_SKILLS_VERSION,
+      upstreamCommit: DEV_SKILLS_COMMIT,
+      dir: "dev-skills",
+      archive: "dev-skills-pack-0.25.0.tgz",
+      archiveSha256: DEV_SKILLS_ARCHIVE_SHA256,
+      archiveBytes: DEV_SKILLS_ARCHIVE_BYTES,
+    });
+    expect(pin["devops-security"]).toEqual({
+      version: DEVOPS_SECURITY_VERSION,
+      upstreamCommit: DEVOPS_SECURITY_COMMIT,
+      dir: "devops-security",
+      archive: "devops-security-pack-2.0.0.tgz",
+      archiveSha256: DEVOPS_SECURITY_ARCHIVE_SHA256,
+      archiveBytes: DEVOPS_SECURITY_ARCHIVE_BYTES,
+    });
+
+    for (const [archive, expectedBytes, expectedSha] of [
+      [DEV_SKILLS_ARCHIVE, DEV_SKILLS_ARCHIVE_BYTES, DEV_SKILLS_ARCHIVE_SHA256],
+      [DEVOPS_SECURITY_ARCHIVE, DEVOPS_SECURITY_ARCHIVE_BYTES, DEVOPS_SECURITY_ARCHIVE_SHA256],
+    ] as const) {
+      expect(existsSync(archive)).toBe(true);
+      expect(statSync(archive).size).toBe(expectedBytes);
+      expect(sha256File(archive)).toBe(expectedSha);
+    }
+  });
+
+  test("licenses and third-party notices are copied from the MIT archives", () => {
+    const pin = readJson<Record<string, SkillPackPin>>(SKILL_PACKS_PIN_PATH);
+    expect(pin["dev-skills"]?.dir).toBe("dev-skills");
+    expect(pin["devops-security"]?.dir).toBe("devops-security");
+
+    for (const license of [
+      {
+        path: join(SKILL_PACKS_LICENSES_DIR, "dev-skills-LICENSE"),
+        archive: DEV_SKILLS_ARCHIVE,
+        entry: "dev-skills/LICENSE",
+        copyright: "Copyright (c) 2026 Xie Shijie",
+      },
+      {
+        path: join(SKILL_PACKS_LICENSES_DIR, "devops-security-LICENSE"),
+        archive: DEVOPS_SECURITY_ARCHIVE,
+        entry: "devops-security/LICENSE",
+        copyright: "Copyright (c) 2026 Toby Miller",
+      },
+    ]) {
+      expect(existsSync(license.path)).toBe(true);
+      expect(statSync(license.path).size).toBeGreaterThan(0);
+      const text = readFileSync(license.path, "utf-8");
+      expect(text).toContain("MIT License");
+      expect(text).toContain(license.copyright);
+      // The colocated license is byte-identical to the archive copy.
+      expect(text).toBe(archiveFileText(license.archive, license.entry));
+    }
+
+    const noticesPath = join(SKILL_PACKS_LICENSES_DIR, "dev-skills-THIRD_PARTY_NOTICES.md");
+    expect(existsSync(noticesPath)).toBe(true);
+    expect(statSync(noticesPath).size).toBeGreaterThan(0);
+    const notices = readFileSync(noticesPath, "utf-8");
+    expect(notices).toContain("# Third-party notices");
+    expect(notices).toContain("mattpocock/skills");
+    expect(notices).toBe(archiveFileText(DEV_SKILLS_ARCHIVE, "dev-skills/THIRD_PARTY_NOTICES.md"));
+  });
+
+  test("tar listings are safe and ship the pinned skills and legal files", () => {
+    const devSkillsEntries = listArchiveEntries(DEV_SKILLS_ARCHIVE);
+    expect(devSkillsEntries.every((entry) => entry.startsWith("dev-skills/"))).toBe(true);
+    expect(unsafeArchiveEntries(devSkillsEntries)).toEqual([]);
+    const devSkillsPresent = new Set(devSkillsEntries);
+    for (const required of [
+      "dev-skills/LICENSE",
+      "dev-skills/THIRD_PARTY_NOTICES.md",
+      "dev-skills/skills/cross-review/SKILL.md",
+      "dev-skills/skills/review-rules/SKILL.md",
+      "dev-skills/skills/agent-prompt-rules/SKILL.md",
+      "dev-skills/skills/repo-readiness/SKILL.md",
+    ]) {
+      expect(devSkillsPresent.has(required)).toBe(true);
+    }
+    expect(devSkillsEntries.filter((entry) => entry.endsWith("/SKILL.md"))).toHaveLength(10);
+
+    const devopsEntries = listArchiveEntries(DEVOPS_SECURITY_ARCHIVE);
+    expect(devopsEntries.every((entry) => entry.startsWith("devops-security/"))).toBe(true);
+    expect(unsafeArchiveEntries(devopsEntries)).toEqual([]);
+    const devopsPresent = new Set(devopsEntries);
+    for (const required of [
+      "devops-security/README.md",
+      "devops-security/LICENSE",
+      "devops-security/security/ai/mcp-server-security/SKILL.md",
+      "devops-security/security/scanning/sbom-supply-chain/SKILL.md",
+    ]) {
+      expect(devopsPresent.has(required)).toBe(true);
+    }
+    expect(devopsEntries.filter((entry) => entry.endsWith("/SKILL.md"))).toHaveLength(163);
+
+    // Only regular files and directories: no symlinks, hardlinks or devices.
+    for (const [archive, expectedFiles] of [
+      [DEV_SKILLS_ARCHIVE, 200],
+      [DEVOPS_SECURITY_ARCHIVE, 230],
+    ] as const) {
+      const types = listArchiveTypes(archive);
+      expect(types.every((type) => type === "-" || type === "d")).toBe(true);
+      expect(types.filter((type) => type === "-")).toHaveLength(expectedFiles);
+    }
+  });
+
+  test("package files ship packs and routers; .gitignore keeps archives; routers reference pack paths", () => {
+    for (const required of ["packages/skill-packs", "skills/dev-skills", "skills/devops-security"]) {
+      expect(PACKAGE_JSON.files).toContain(required);
+    }
+
+    const gitignore = readFileSync(join(REPO_ROOT, ".gitignore"), "utf-8");
+    expect(gitignore).toContain("!packages/skill-packs/assets/*.tgz");
+    expect(gitignore.indexOf("*.tgz")).toBeLessThan(gitignore.indexOf("!packages/skill-packs/assets/*.tgz"));
+
+    const routers = [
+      {
+        path: join(REPO_ROOT, "skills", "dev-skills", "SKILL.md"),
+        name: "dev-skills",
+        packPath: "dev-skills-pack",
+        references: ["skills/<name>/SKILL.md", "LICENSE", "THIRD_PARTY_NOTICES.md"],
+      },
+      {
+        path: join(REPO_ROOT, "skills", "devops-security", "SKILL.md"),
+        name: "devops-security",
+        packPath: "devops-security-pack",
+        references: ["README.md", "<pack>/<category>/<topic>/SKILL.md", "LICENSE"],
+      },
+    ];
+    for (const router of routers) {
+      expect(existsSync(router.path)).toBe(true);
+      const content = readFileSync(router.path, "utf-8");
+      expect(content.startsWith("---\n")).toBe(true);
+      expect(content).toMatch(new RegExp(`^name: ${router.name}$`, "mu"));
+      expect(content).toMatch(/^description: .+$/mu);
+      expect(content).toContain(router.packPath);
+      expect(content).toContain("mygrace setup install");
+      for (const reference of router.references) expect(content).toContain(reference);
+    }
   });
 });
