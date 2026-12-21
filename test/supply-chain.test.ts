@@ -653,8 +653,8 @@ describe("GitHub Actions pin policy", () => {
 
   test("committed workflows satisfy the pin policy and pin all six actions", () => {
     expect(checkWorkflowPins(REPO_ROOT)).toEqual([]);
-    const ci = readFileSync(CI_WORKFLOW, "utf-8");
-    const release = readFileSync(RELEASE_WORKFLOW, "utf-8");
+    const ci = readFileSync(CI_WORKFLOW, "utf-8").replace(/\r\n/g, "\n");
+    const release = readFileSync(RELEASE_WORKFLOW, "utf-8").replace(/\r\n/g, "\n");
     for (const workflow of [ci, release]) {
       expect(checkWorkflowText(workflow, "workflow")).toEqual([]);
       expect(workflow).not.toMatch(/uses:\s+[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+@v\d/);
@@ -682,7 +682,7 @@ describe("GitHub Actions pin policy", () => {
 
 describe("release supply-chain wiring", () => {
   test("release workflow packs, generates and checksums the SBOM, attests and attaches it", () => {
-    const release = readFileSync(RELEASE_WORKFLOW, "utf-8");
+    const release = readFileSync(RELEASE_WORKFLOW, "utf-8").replace(/\r\n/g, "\n");
     const packIndex = release.indexOf("bun pm pack --destination dist");
     const sbomIndex = release.indexOf("bun run scripts/gen-sbom.ts --out dist/mygrace-sbom.cdx.json");
     const sbomCheckIndex = release.indexOf("bun run scripts/gen-sbom.ts --check --out dist/mygrace-sbom.cdx.json");
@@ -739,7 +739,7 @@ describe("release supply-chain wiring", () => {
     expect(PACKAGE_JSON.scripts?.["sbom:check"]).toBe("bun run scripts/gen-sbom.ts --check");
     expect(PACKAGE_JSON.version).toMatch(/^\d+\.\d+\.\d+/);
 
-    const ci = readFileSync(CI_WORKFLOW, "utf-8");
+    const ci = readFileSync(CI_WORKFLOW, "utf-8").replace(/\r\n/g, "\n");
     expect(ci).toContain("bun run sbom");
     expect(ci).toContain("bun run sbom:check");
     expect(ci).toContain("SBOM generation and drift check");
@@ -845,7 +845,7 @@ describe("Archify pack supply-chain wiring", () => {
 
   test("CI archify-smoke job is pinned, verifies and extracts the bundled pack, then runs the real smoke", () => {
     expect(checkWorkflowPins(REPO_ROOT)).toEqual([]);
-    const ci = readFileSync(CI_WORKFLOW, "utf-8");
+    const ci = readFileSync(CI_WORKFLOW, "utf-8").replace(/\r\n/g, "\n");
     for (const jobId of [
       "typecheck",
       "test",
@@ -879,7 +879,7 @@ describe("Archify pack supply-chain wiring", () => {
   });
 
   test("release workflow runs the real Archify smoke before packing, SBOM, attestation and upload", () => {
-    const release = readFileSync(RELEASE_WORKFLOW, "utf-8");
+    const release = readFileSync(RELEASE_WORKFLOW, "utf-8").replace(/\r\n/g, "\n");
     const step = workflowStepBlock(release, smokeStepName);
     expect(step).not.toBe("");
     expect(step).toContain(ARCHIFY_ARCHIVE_RELATIVE);

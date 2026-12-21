@@ -9,6 +9,16 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.28.2] — 2026-12-21
+
+### Fixed
+
+- **Cross-platform CI tests:** the Archify pack test normalizes CRLF when
+  comparing legal metadata with Windows checkouts and sets a 30 s default
+  timeout for archive extraction tests; the supply-chain workflow tests
+  normalize CRLF before matching the pinned CI/release YAML. No product code
+  changed; v4.28.1 remains the release-packaging fix.
+
 ## [4.28.1] — 2026-12-21
 
 ### Fixed

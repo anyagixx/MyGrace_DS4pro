@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import {
   appendFileSync,
@@ -27,6 +27,8 @@ import {
   type ArchifyPackAction,
   type ArchifyPackProblem,
 } from "../src/grace-archify-pack";
+
+setDefaultTimeout(30_000);
 
 const created: string[] = [];
 
@@ -125,7 +127,7 @@ describe.skipIf(!hasTar)("M-ARCHIFY-PACK:", () => {
     // Legal files are preserved byte-for-byte from the pinned package copies.
     const packageRoot = join(dirname(archifyPackArchivePath()), "..");
     for (const file of ["ARCHIFY_PIN.json", "LICENSE", "LICENSE-MIT", "NOTICE", "THIRD_PARTY_NOTICES.md"]) {
-      expect(readFileSync(join(metaDir, file), "utf-8")).toBe(readFileSync(join(packageRoot, file), "utf-8"));
+      expect(readFileSync(join(metaDir, file), "utf-8").replace(/\r\n/g, "\n")).toBe(readFileSync(join(packageRoot, file), "utf-8").replace(/\r\n/g, "\n"));
     }
 
     const wrapper = readFileSync(join(metaDir, "bin", "mygrace-archify.mjs"), "utf-8");

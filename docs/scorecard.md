@@ -1,6 +1,6 @@
 # MyGRACE product scorecard (Big Tech lens)
 
-**Snapshot:** v4.28.1 · 2026-12-21 · **Method:** evidence-based self-assessment.
+**Snapshot:** v4.28.2 · 2026-12-21 · **Method:** evidence-based self-assessment.
 **Independent review:** NOT PERFORMED (no second model family or human reviewer
 available); this is an internal review, not an external audit.
 
@@ -34,7 +34,7 @@ Evidence types are labelled: *measured* (tests/CI/pilot/release), *documented*
 
 ## Scorecard
 
-| # | Criterion | Key metrics | Current evidence (v4.28.1) | Status | Gap | Next step (priority) |
+| # | Criterion | Key metrics | Current evidence (v4.28.2) | Status | Gap | Next step (priority) |
 |---|---|---|---|---|---|---|
 | 1 | **User value / outcome** | Task success, time-to-first-value, time saved, defect/regression reduction | Author-run `pallets/click` verify-kit case study (`docs/case-studies/pallets-click.md`); internal dogfooding; synthetic guard pilot; benchmark harnesses (`analysis/`) | AMBER | No real team outcome; benchmarks are author-run; no controlled before/after study | **P0:** 3–5 design partners; measure baseline vs after (setup time, first `ci` PASS, time saved, defects caught) |
 | 2 | **Adoption** | Target users activated, weekly active developers, repos onboarded | External production users: **0** (`docs/adoption.md`, `ROADMAP.md`); install docs/quickstart/CLI exist | RED | No external adoption; no activation definition; no telemetry by design | **P0:** recruit design partners; opt-in pilot agreement + activation definition (e.g. first green `ci` + one verify cycle) |
