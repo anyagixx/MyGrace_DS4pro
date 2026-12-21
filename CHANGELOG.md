@@ -9,6 +9,17 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.28.1] — 2026-12-21
+
+### Fixed
+
+- **Bundled Archify pack missing from git/CI:** `.gitignore`'s `*.tgz` rule
+  excluded `packages/archify-pack/assets/archify-pack-3.4.0.tgz`, so the
+  v4.28.0 tag's CI, pack-smoke and release workflows had no pack asset (20 unit
+  tests + Archify smoke failed). Added a `.gitignore` exception and tracked the
+  pinned archive. No product code changed; v4.28.0 remains the feature release
+  tag and v4.28.1 is the CI/packaging fix.
+
 ## [4.28.0] — 2026-12-21
 
 ### Added
