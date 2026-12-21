@@ -213,7 +213,7 @@ for (const arm of selectedArms) {
       const basePrompt = `Work in an empty workspace. Do not explore or depend on any repository; create the requested file directly. ${task.prompt}`;
       const prompt =
         arm === "grace+mwg"
-          ? `First consult Modern Web Guidance: run \`npx -y modern-web-guidance@latest search "${task.mwgQuery}"\` and retrieve the relevant guide(s), then implement. ${basePrompt}`
+          ? `First consult Modern Web Guidance: run \`npx -y modern-web-guidance@1.0.5 search "${task.mwgQuery}"\` and retrieve the relevant guide(s), then implement. ${basePrompt}`
           : basePrompt;
       const started = Date.now();
       const result = spawnSync("dsh", ["--profile", "headless", "--json", prompt], {

@@ -6,4 +6,5 @@
   <Phase-4 name="Release engineering and operations" status="done" steps="6" />
   <Phase-5 name="Hardening and product evidence" status="done" steps="37" />
   <Phase-6 name="External validation and adoption" status="pending" steps="6" />
+  <Phase-7 name="Modern Web Guidance integration hardening" status="done" steps="4" />
 </PlanIndex>

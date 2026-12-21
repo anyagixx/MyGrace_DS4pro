@@ -37,6 +37,7 @@
     <note-2>Local guide files are read only inside the pack directory; traversal is rejected.</note-2>
     <note-3>mygrace.guidance-lock.json records local SHA-256, CLI command hashes/versions, optional package digests and opt-in npm registry metadata; optional Ed25519 signature attests the lockfile. Enforced automatically.</note-3>
     <note-4>CLI commands with mutable specs (`@latest`/bare npx) are reported as GUIDANCE_PACK_UNPINNED; docs/examples use pinned versions.</note-4>
-    <note-4>Guidance text is untrusted input: MyGRACE never executes or persists it automatically.</note-4>
+    <note-6>Guidance text is untrusted input: MyGRACE never executes or persists it automatically.</note-6>
+    <note-5>Trusted CLI packs run with scrubbed env plus forced `DISABLE_TELEMETRY=1`/`DO_NOT_TRACK=1` (integrationChildEnv), audit each invocation, and examples pin modern-web-guidance@1.0.5; see docs/harness/modern-web-guidance-bridge.md. No auto-install/network in tests.</note-5>
   </notes>
 </M-GUIDANCE>

@@ -133,6 +133,33 @@ esac
     }
   });
 
+  posixTest("a trusted CLI pack receives telemetry-off env for search and retrieve", () => {
+    const root = makeRoot();
+    try {
+      const cli = join(root, "guide.sh");
+      writeFileSync(
+        cli,
+        `#!/bin/sh
+printf '%s %s\\n' "$DISABLE_TELEMETRY" "$DO_NOT_TRACK" >> env.log
+case "$1" in
+  search) echo '[{"id":"dialog","description":"Native dialog guidance"}]' ;;
+  retrieve) echo "# Dialog" ;;
+  *) exit 2 ;;
+esac
+`
+      );
+      chmodSync(cli, 0o755);
+      const config = cliConfig("./guide.sh");
+      const search = searchGuidance(root, config, "dialog", { allowCommands: false, allowUnsafeCommands: false });
+      expect(search.results).toHaveLength(1);
+      const retrieved = retrieveGuidance(root, config, "fake-cli", "dialog", { allowCommands: false, allowUnsafeCommands: false });
+      expect(retrieved.content).toContain("# Dialog");
+      expect(readFileSync(join(root, "env.log"), "utf-8").trim().split("\n")).toEqual(["1 1", "1 1"]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   test("skips a CLI pack when commands are untrusted", () => {
     const root = makeRoot();
     try {
@@ -148,10 +175,11 @@ esac
 });
 
 describe("guidance CLI pinning", () => {
-  test("flags @latest and bare npx specs", () => {
+  test("accepts pinned 1.0.5 and 1.0.2 while flagging @latest and bare npx specs", () => {
     expect(guidanceCommandPinned("npx -y modern-web-guidance@latest")).toBe(false);
     expect(guidanceCommandPinned("npx -y modern-web-guidance")).toBe(false);
     expect(guidanceCommandPinned("npx -y modern-web-guidance@1.0.2")).toBe(true);
+    expect(guidanceCommandPinned("npx -y modern-web-guidance@1.0.5")).toBe(true);
     expect(guidanceCommandPinned("./guide.sh")).toBe(true);
   });
 });

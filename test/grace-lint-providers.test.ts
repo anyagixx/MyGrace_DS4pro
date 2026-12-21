@@ -137,6 +137,37 @@ describe("runLintProviders", () => {
     }
   });
 
+  posixTest("runs a trusted legacy-scan provider with telemetry-off env", () => {
+    const root = makeRoot();
+    try {
+      const scanner = join(root, "env-scanner.sh");
+      writeFileSync(
+        scanner,
+        `#!/bin/sh
+printf '%s %s\\n' "$DISABLE_TELEMETRY" "$DO_NOT_TRACK" > env.log
+cat <<'JSON'
+${JSON.stringify(LEGACY_PAYLOAD)}
+JSON
+`
+      );
+      chmodSync(scanner, 0o755);
+      const report = runLintProviders(root, providerConfig("./env-scanner.sh {path}"), {
+        allowCommands: true,
+        allowUnsafeCommands: false,
+      });
+      expect(report.providers[0]?.ran).toBe(true);
+      expect(report.providers[0]?.exitCode).toBe(0);
+      expect(report.findings).toHaveLength(2);
+      expect(report.findings[0]?.code).toBe("LINT_PROVIDER_FINDING");
+      expect(readFileSync(join(root, "env.log"), "utf-8").trim()).toBe("1 1");
+      const audit = readFileSync(join(root, ".mygrace", "audit.log"), "utf-8");
+      expect(audit).toContain("\"action\":\"lint-provider\"");
+      expect(audit).toContain("\"provider\":\"fake-scanner\"");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   test("denies dangerous provider commands without --allow-unsafe-commands", () => {
     const root = makeRoot();
     try {
@@ -200,10 +231,11 @@ JSON
 });
 
 describe("provider command pinning", () => {
-  test("flags @latest and bare npx specs, accepts pinned/local commands", () => {
+  test("flags @latest and bare npx specs, accepts pinned 1.0.5/1.0.2 and local commands", () => {
     expect(providerCommandPinned("npx -y modern-web-guidance@latest legacy-scan . --json")).toBe(false);
     expect(providerCommandPinned("npx -y modern-web-guidance legacy-scan . --json")).toBe(false);
     expect(providerCommandPinned("npx -y modern-web-guidance@1.0.2 legacy-scan . --json")).toBe(true);
+    expect(providerCommandPinned("npx -y modern-web-guidance@1.0.5 legacy-scan . --json")).toBe(true);
     expect(providerCommandPinned("./scanner.sh {path}")).toBe(true);
     expect(providerCommandPinned("echo never-run")).toBe(true);
   });

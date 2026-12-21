@@ -12,11 +12,21 @@
     <scenario-1 kind="success">Two local packs are searched and a guide is retrieved with path-safe reads.</scenario-1>
     <scenario-2 kind="failure">A local pack outside the project or a traversal id is rejected.</scenario-2>
     <scenario-3 kind="success">A trusted CLI pack returns search JSON and retrieve text; untrusted packs are skipped.</scenario-3>
+    <scenario-4 kind="success">A trusted CLI guidance pack runs search/retrieve with DISABLE_TELEMETRY=1 and DO_NOT_TRACK=1 in its child env; pinned modern-web-guidance@1.0.5 is accepted while @latest/bare npx remain flagged.</scenario-4>
   </scenarios>
 
   <required-log-markers>
     <marker-1>No runtime markers; tests assert pack statuses, hits, retrieved content and audit behavior.</marker-1>
   </required-log-markers>
+
+
+  <counterexamples>
+    <counterexample scenario="scenario-4" baseline="fail" evidence="test/grace-guidance.test.ts: 'a trusted CLI pack receives telemetry-off env for search and retrieve' asserts env 1 1; pinning test accepts @1.0.5 and @1.0.2 and rejects @latest/bare npx" />
+  </counterexamples>
+
+  <evidence source="internal self-review; independent review NOT PERFORMED (docs/reviews/Phase-7.md)" generatedAt="2026-12-21">
+    <item>Direct run: bun test test/grace-guidance.test.ts passed 12 tests; fake CLI records telemetry-off env for search and retrieve, pinned versions checked; no network/live telemetry; no independent verification performed.</item>
+  </evidence>
 
   <notes>
     <note-1>Covered by test/grace-guidance.test.ts.</note-1>

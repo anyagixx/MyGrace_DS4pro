@@ -15,11 +15,21 @@
     <scenario-3 kind="success">`mygrace integrations status` always exits 0, prints the ADR-8 envelope in JSON mode and an honest table in text mode, including install hints for missing optional tools.</scenario-3>
     <scenario-4 kind="failure">Invalid integrations.* config is a CONFIG_INVALID ConfigError (exit 2) listing every problem; a broken probe (bad --version output) is reported as unavailable/unsupported, never as an exception in core commands.</scenario-4>
     <scenario-5 kind="success">Agent-Reach is detected as agentReach via config/env/PATH using its JSON `version` command; missing is optional/info, enabled:true is a warning, out-of-range is unsupported, and MYGRACE_AGENT_REACH=off or MYGRACE_INTEGRATIONS=off disables it.</scenario-5>
+    <scenario-6 kind="success">integrationChildEnv forces DISABLE_TELEMETRY=1 and DO_NOT_TRACK=1 even when extras try to override them, while PATH/HOME/TMPDIR/CI/NO_COLOR and extra values remain; optional MWG detection accepts 1.0.5 and keeps 1.0.2 supported.</scenario-6>
   </scenarios>
 
   <required-log-markers>
     <marker-1>CLI text/JSON output asserted by tests; library paths emit no runtime log markers.</marker-1>
   </required-log-markers>
+
+
+  <counterexamples>
+    <counterexample scenario="scenario-6" baseline="fail" evidence="test/grace-integrations.test.ts: 'integrationChildEnv > forces telemetry opt-out and preserves required vars and extras' and 'extras cannot override or clear the telemetry opt-out' assert forced env; 'accepts 1.0.5 within the >=1.0 <2 tested range' asserts version support" />
+  </counterexamples>
+
+  <evidence source="internal self-review; independent review NOT PERFORMED (docs/reviews/Phase-7.md)" generatedAt="2026-12-21">
+    <item>Direct runs: bun test test/grace-integrations.test.ts test/grace-config.test.ts passed 73 tests; env opt-out/override tests and 1.0.5 detection are fake/temp-dir only, no network; no independent verification performed.</item>
+  </evidence>
 
   <notes>
     <note-1>Covered by test/grace-integrations.test.ts (helpers, detection, kill switch, status command) and the integrations block of test/grace-config.test.ts.</note-1>

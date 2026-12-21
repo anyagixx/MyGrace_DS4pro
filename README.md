@@ -10,10 +10,11 @@ and a five-minute path. Upgrading from v1.x? See
 [`docs/migrations/v2.0.md`](docs/migrations/v2.0.md). Full reference is below.
 
 It is a CLI (`mygrace`, 20 commands) plus an agent methodology (17 skills) and
-an MCP server (23 tools). It does not generate code, call a model, or send telemetry — it
-enforces traceability and context discipline for the agent you already use.
+an MCP server (23 tools). It does not generate code, call a model, or send telemetry —
+and external tools it launches receive telemetry-off env defaults (`DISABLE_TELEMETRY=1`,
+`DO_NOT_TRACK=1`) — it enforces traceability and context discipline for the agent you already use.
 
-Current version: `4.26.1` (hardening: requirement/scenario integrity, critical V-M counterexamples, deterministic CycloneDX SBOM + SHA-pinned GitHub Actions, real Playwright/Oracles pilot follow-through, coverage uplift and Phase-5 freeze; optional Oracles 0.0.7/Playwright templates, manual pstack activation, LIVE `M-PANEL`; links: [Oracles bridge](docs/harness/oracles-verification-bridge.md), [pilot](docs/oracles-pilot.md), [Playwright pilot](docs/playwright-pilot.md), [decisions](docs/decisions/Phase-5.md), [scorecard](docs/scorecard.md))
+Current version: `4.27.0` (Modern Web Guidance integration hardening: child processes force telemetry-off env, docs/examples pin modern-web-guidance@1.0.5, opt-in bridge; deterministic SBOM + SHA-pinned Actions; Phase-5/Phase-7 freezes; optional Oracles/Playwright templates; links: [MWG bridge](docs/harness/modern-web-guidance-bridge.md), [Oracles bridge](docs/harness/oracles-verification-bridge.md), [pilot](docs/oracles-pilot.md), [Playwright pilot](docs/playwright-pilot.md), [decisions](docs/decisions/Phase-7.md), [scorecard](docs/scorecard.md))
 
 > Distribution is **GitHub Releases + source**: there is no npm publication
 > (decision 2026-11-25). `@osovv` is a third-party scope (the project's starting
@@ -76,10 +77,10 @@ agent skills are in [Skills](#skills-17-shared-from-skillsmygrace).
 | **Context and token control** | `context packet/focus/cost`, measured context model, 17 skills, 23 MCP tools, evidence/report digests | [Skills](#skills-17-shared-from-skillsmygrace), [Measured context](#measured-context-tokenizer--linebyte-model) |
 | **Optional external extensions** | Octocode code graph, Archify diagrams, Modern Web Guidance, **TrendRadar local trend intel + explicit CLI-only live/crawl** (external GPL-3.0 MCP, managed installer/update), **Agent-Reach live search/read** (external MIT CLI, read-only allowlist), **optional Oracles/Playwright verification templates**, trust-gated lint providers, guidance packs (lock/sign/registry), capsules, sharded indexes, monorepo projects, Node bundles, workspace-aware status panel, DSH skill bundle | [Optional integrations](#optional-integrations-adr-9), [TrendRadar](#optional-trendradar-integration-external-gpl-30), [Agent-Reach](#optional-agent-reach-integration-external-mit-live-reads), [Oracles/Playwright](#optional-oracles-and-browser-e2e-templates) |
 | **Distribution and release** | Bun/Node runtime, packed tarball, SHA-256 + build-provenance attestation, deterministic production SBOM, SHA-pinned GitHub Actions, GitHub Releases, MCP stdio server, DSH skills, plugin manifests, README/docs/scorecard/visuals/case studies | [Install](#install), [Release engineering](#release-engineering-and-distribution), [`docs/scorecard.md`](docs/scorecard.md) |
-| **Project truth and release gates** | 1012-test suite + demo tests + OS matrix CI, requirement/scenario integrity, SBOM + SHA-pinned workflows, `validate:docs`, `validate:skills`, `check:generated`, `diagram:check`, `capsule:validate`, `pack:smoke`, `node:check`, `audit:prod`, `release:check`, `publish:dry`, frozen self-check | [Development](#development), [Release engineering](#release-engineering-and-distribution) |
+| **Project truth and release gates** | 1017-test suite + demo tests + OS matrix CI, requirement/scenario integrity, SBOM + SHA-pinned workflows, `validate:docs`, `validate:skills`, `check:generated`, `diagram:check`, `capsule:validate`, `pack:smoke`, `node:check`, `audit:prod`, `release:check`, `publish:dry`, frozen self-check | [Development](#development), [Release engineering](#release-engineering-and-distribution) |
 
-**At a glance:** 20 CLI commands, 23 MCP tools, 17 skills, 39 modules / 6 phases /
-39 verifications in this repository, 1012 tests / 48 files (plus 18 demo tests / 3 files); the release tarball and
+**At a glance:** 20 CLI commands, 23 MCP tools, 17 skills, 39 modules / 7 phases /
+39 verifications in this repository, 1017 tests / 48 files (plus 18 demo tests / 3 files); the release tarball and
 packed CLI are checked by `pack:smoke`. Limits and honest evidence status are in
 [`docs/MATURITY.md`](docs/MATURITY.md) and [`docs/scorecard.md`](docs/scorecard.md).
 
@@ -373,11 +374,11 @@ separately licensed:
 |---|---|---|---|
 | [Octocode](https://github.com/Muvon/octocode) | real import edges + MODULE_MAP↔symbol checks (read-only MCP graph; no index, no LLM) | `impact --code-graph`, `trace --code`, `integrations status` | `>=0.29 <0.30` |
 | [Archify](https://github.com/tt-a1i/archify) | deterministic diagram rendering from the docs graph | `mygrace diagram`, `--check` | `>=3.2 <4` |
-| [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance) | up-to-date web-platform guidance for agents (optional CLI guidance pack) | `integrations status`, `context guidance` (when configured as a pack) | `>=1.0 <2` |
+| [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance) | up-to-date web-platform guidance for agents (opt-in CLI guidance pack; `legacy-scan` lint provider; see [bridge](docs/harness/modern-web-guidance-bridge.md)) | `integrations status`, `context guidance` (as a configured pack), `lintProviders` legacy-scan | `>=1.0 <2` (docs/examples pin `1.0.5`) |
 | [TrendRadar](https://github.com/sansan0/TrendRadar) (GPL-3.0) | local hot-news/RSS/trend analytics; explicit CLI-only live/crawl actions | `radar ...`, `mygrace_radar` | app `>=6.12 <6.13`, MCP `>=4.2 <4.3` |
 | [Agent-Reach](https://github.com/Panniantong/Agent-Reach) (MIT) | live platform search/read via CLI; read-only allowlist | `reach ...`, `mygrace_reach` | `>=1.6 <1.7` |
 
-MWG detection probes a `modern-web-guidance` executable on PATH (or `MYGRACE_MODERN_WEB_GUIDANCE_BIN`); npx-only users can still configure it as a `guidancePacks` CLI entry, which needs no global install.
+MWG detection probes a `modern-web-guidance` executable on PATH (or `MYGRACE_MODERN_WEB_GUIDANCE_BIN`); npx-only users can still configure it as a `guidancePacks` CLI entry, which needs no global install. MyGRACE never auto-installs it; child processes it launches get `DISABLE_TELEMETRY=1` and `DO_NOT_TRACK=1` by default. See [`docs/harness/modern-web-guidance-bridge.md`](docs/harness/modern-web-guidance-bridge.md).
 
 Unavailable, disabled or unsupported tools produce `INTEGRATION_UNAVAILABLE` /
 `INTEGRATION_UNSUPPORTED_VERSION` info/warning findings and the command keeps its
@@ -392,8 +393,9 @@ trust record or `--allow-commands`, pass the same dangerous-command deny list an
 are audited in `.mygrace/audit.log`; findings are ordinary MyGRACE findings with
 `failOn: warning|error|none`; unpinned scanner commands get
 `LINT_PROVIDER_UNPINNED`. See
-[`docs/guidance-packs.md`](docs/guidance-packs.md) and
-[ADR-11](docs/adr/ADR-11-guidance-and-lint-providers.md).
+[`docs/guidance-packs.md`](docs/guidance-packs.md),
+[ADR-11](docs/adr/ADR-11-guidance-and-lint-providers.md) and the
+[Modern Web Guidance bridge](docs/harness/modern-web-guidance-bridge.md).
 
 ### Guidance packs (ADR-12)
 
@@ -403,7 +405,8 @@ existing `mygrace_context` MCP mode `guidance`. Remote text is untrusted data,
 never executed; pin CLI package versions (unpinned specs get a
 `GUIDANCE_PACK_UNPINNED` warning) and commit the lockfile generated by
 `mygrace context guidance --lock`; `--check-lock` fails on drift and `--keygen`/`--lock --sign` add Ed25519 attestation. `--lock --registry` records npm registry integrity/signature metadata (opt-in network); `--check-lock --check-registry` re-fetches and reports drift. See
-[`docs/guidance-packs.md`](docs/guidance-packs.md).
+[`docs/guidance-packs.md`](docs/guidance-packs.md) and the
+[Modern Web Guidance bridge](docs/harness/modern-web-guidance-bridge.md).
 ### Octocode setup (graph mode)
 
 Octocode starts a **local FastEmbed/ONNX embedding model before it answers MCP
@@ -1124,7 +1127,7 @@ index entry.
 
 ```bash
 bun run typecheck               # tsc --noEmit (strict)
-bun test                        # unit/integration tests (1012 tests / 48 files); use test:scoped for test/ only
+bun test                        # unit/integration tests (1017 tests / 48 files); use test:scoped for test/ only
 bun run test:demo               # demo-store integration tests (18 tests / 3 files)
 bun run test:integrations:trendradar  # optional real TrendRadar smoke (needs MYGRACE_TRENDRADAR_ROOT)
 bun run lint:demo               # lint the checked-in demo (must be 0/0)
@@ -1144,7 +1147,7 @@ bun run release:check           # release:check == ci (what a tag must pass befo
 bun run ci                      # all of the above (release gate)
 
 # repo self-check (dogfooding): the project's own docs/ graph
-# (39 modules, 6 phases, 39 verifications, 1012 tests / 48 files + 18 demo; PASS)
+# (39 modules, 7 phases, 39 verifications, 1017 tests / 48 files + 18 demo; PASS)
 bun run src/grace.ts ci --path . --frozen
 ```
 

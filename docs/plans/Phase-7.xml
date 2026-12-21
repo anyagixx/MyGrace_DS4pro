@@ -1,0 +1,50 @@
+<!-- Phase-7 plan: Modern Web Guidance integration hardening. Target 50-200 lines; one step per module with enough context for an agent. -->
+<Phase-7 name="Modern Web Guidance integration hardening" status="done">
+  <description>
+    Harden MyGRACE's existing optional Modern Web Guidance integration: force
+    telemetry opt-out for child processes, refresh pinned examples to 1.0.5,
+    add a concise bridge document and verify the opt-in guidance-pack and
+    legacy-scan lint-provider paths without adding dependencies, auto-install
+    or vendored guide content. Requirements UC-018; existing ADR-9/11/12 stay
+    the architectural basis.
+  </description>
+
+  <step-1 module="M-INTEGRATIONS" description="Force DISABLE_TELEMETRY=1 and DO_NOT_TRACK=1 in integrationChildEnv after extras while preserving required environment; add direct and consumer tests; update M-INTEGRATIONS/V-M-INTEGRATIONS notes; keep detection/ranges unchanged." status="done" />
+  <step-2 module="M-GUIDANCE" description="Prove CLI guidance packs run with telemetry-off env and pinned@1.0.5 is accepted while @1.0.2 still works; refresh current examples/README/AGENTS/guidance docs pin to 1.0.5; add V-M-GUIDANCE scenario." status="done" />
+  <step-3 module="M-LINT-PROVIDERS" description="Prove legacy-scan providers run with telemetry-off env; add V-M-LINT-PROVIDERS scenario and module note; document legacy-scan setup in the MWG bridge; no adapter behavior change." status="done" />
+  <step-4 module="M-CI" description="Write docs/harness/modern-web-guidance-bridge.md; update README/MATURITY/architecture/scorecard/function-matrix/CHANGELOG counts; close/freeze Phase-7 with honest decisions/reviews; release v4.27.0 and install locally." status="done" />
+
+  <outcome>
+    <item-1>Child processes from MyGRACE integrations/guidance/lint providers receive telemetry-off env and pinned 1.0.5 examples are current.</item-1>
+    <item-2>Modern Web Guidance has a clear opt-in bridge covering guidancePacks, legacy-scan, lock/trust, licenses and limits.</item-2>
+    <item-3>No new runtime dependency, auto-install, vendoring, CLI/MCP command or trust semantics change.</item-3>
+    <item-4>Telemetry-off defaults and pinned docs are verified without network-dependent tests.</item-4>
+  </outcome>
+
+  <deliverables>
+    <item-1>integrationChildEnv telemetry defaults with regression tests in test/grace-integrations.test.ts.</item-1>
+    <item-2>Consumer env tests in test/grace-guidance.test.ts and test/grace-lint-providers.test.ts.</item-2>
+    <item-3>Updated pins/docs (1.0.5) and docs/harness/modern-web-guidance-bridge.md.</item-3>
+    <item-4>V-M-INTEGRATIONS/V-M-GUIDANCE/V-M-LINT-PROVIDERS scenarios and self-review evidence as truthful.</item-4>
+    <item-5>Phase-7 closure decisions/reviews, refrozen acceptance, v4.27.0 release asset and local install.</item-5>
+    <item-6>No vendored guide content; upstream license and opt-in boundary documented.</item-6>
+    <item-7>All three V-M files remain within their 60-line verification budgets.</item-7>
+  </deliverables>
+
+  <acceptance-gates>
+    <item-1>Fake guidance and lint-provider CLIs observe DISABLE_TELEMETRY=1 and DO_NOT_TRACK=1; extras cannot override; PATH/HOME/TMPDIR/CI remain.</item-1>
+    <item-2>Pinned @1.0.5 examples pass pin checks; @1.0.2 remains accepted; @latest/bare npx still flagged.</item-2>
+    <item-3>Bridge link checks pass; lint --strict / verify / ci --tests / diagram:check pass; freeze updated for Phase-7.</item-3>
+    <item-4>Release v4.27.0 attaches tarball, SBOM and SHA256SUMS; CI and release workflows succeed; local install reports 4.27.0.</item-4>
+    <item-5>No network/auto-install in tests; compatibility with existing 1.0.2 fixture remains; no trust-bypass changes.</item-5>
+    <item-6>Modern Web Guidance bridge is discoverable from README/AGENTS/MATURITY without auto-install or vendoring.</item-6>
+  </acceptance-gates>
+
+  <risks>
+    <item-1>Phase-5 freeze hashes requirements and V-M; this phase changes both, so Phase-7 closure must refreeze with --force after review or release gates fail.</item-1>
+    <item-2>Upstream 1.0.5 semantics may drift from 1.0.2; tests use fakes and the tested range stays &gt;=1.0 &lt;2; no live telemetry/network tests.</item-2>
+    <item-3>Telemetry opt-out through env is documented by upstream; MyGRACE does not audit upstream network behavior and docs must not overclaim.</item-3>
+    <item-4>Guide content is CC-BY-4.0 and code Apache-2.0; no vendoring avoids attribution/license complexity, remaining an opt-in external CLI.</item-4>
+    <item-5>Docs may overstate upstream telemetry guarantees; bridge must state MyGRACE's env opt-out and upstream's own policy separately.</item-5>
+  </risks>
+</Phase-7>

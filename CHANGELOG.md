@@ -9,6 +9,37 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.27.0] — 2026-12-21
+
+### Added
+
+- **Modern Web Guidance bridge:** `docs/harness/modern-web-guidance-bridge.md`
+  covering opt-in `guidancePacks` CLI and `lintProviders` `legacy-scan`
+  integration, trust/lock/audit, upstream licenses, telemetry and limits; linked
+  from README/AGENTS/MATURITY/guidance docs.
+- **Verification:** new scenarios, truthful counterexamples and self-review
+  evidence in `V-M-INTEGRATIONS`, `V-M-GUIDANCE`, `V-M-LINT-PROVIDERS`; tests
+  assert telemetry-off env for guidance-pack and lint-provider children and
+  pinned 1.0.5 acceptance while 1.0.2 remains supported.
+- **Governance:** Phase-7 decisions/reviews ledger and refrozen acceptance
+  (Phase-7 replaces the Phase-5 freeze record after review).
+
+### Fixed
+
+- **Telemetry opt-out:** `integrationChildEnv` now forces
+  `DISABLE_TELEMETRY=1` and `DO_NOT_TRACK=1` after caller extras, so guidance
+  packs and legacy-scan providers cannot leak upstream telemetry by default;
+  required env and update-check disables stay intact.
+- **Stale pins/examples:** docs, examples, install hint and benchmark prompts
+  now pin `modern-web-guidance@1.0.5` instead of `@1.0.2`/`@latest`; tested range
+  remains `>=1.0 <2`.
+
+### Changed
+
+- Root suite 1012 → 1017 tests / 48 files; coverage 87.55% lines / 91.4%
+  functions; demo suite unchanged 18 tests / 3 files. No runtime dependency,
+  auto-install, vendoring, new CLI/MCP command, skill or trust change.
+
 ## [4.26.1] — 2026-12-21
 
 ### Fixed

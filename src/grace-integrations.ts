@@ -40,6 +40,8 @@
 // START_CHANGE_SUMMARY
 //   v1.4.0 (Wave 5) — introduced: ADR-9 registry, Octocode/Archify detection, version
 //   ranges, scrubbed child env and `mygrace integrations status` (advisory, exit 0).
+//   v4.27.0 (Phase-7) — integrationChildEnv forces DISABLE_TELEMETRY=1 and DO_NOT_TRACK=1
+//   after extras; Modern Web Guidance install hint pins modern-web-guidance@1.0.5.
 // END_CHANGE_SUMMARY
 
 import { defineCommand } from "citty";
@@ -266,7 +268,8 @@ const CHILD_ENV_PASSTHROUGH = [
 /**
  * Scrubbed environment for integration child processes (ADR-9): only PATH,
  * HOME/TMPDIR, proxy/locale/TLS settings and explicitly requested variables;
- * no secrets, no `MYGRACE_*` knobs, no provider keys.
+ * no secrets, no `MYGRACE_*` knobs, no provider keys. Telemetry opt-out
+ * variables are forced after extras.
  */
 export function integrationChildEnv(
   extra: Record<string, string> = {},
@@ -285,6 +288,10 @@ export function integrationChildEnv(
   env.ARCHIFY_UPDATE_CHECK_DISABLED = "1";
   env.RUST_LOG = "error";
   Object.assign(env, extra);
+  // Modern Web Guidance honours these upstream telemetry opt-out variables.
+  // Force them after extras so callers cannot re-enable telemetry via `extra`.
+  env.DISABLE_TELEMETRY = "1";
+  env.DO_NOT_TRACK = "1";
   return env;
 }
 
@@ -403,7 +410,7 @@ function modernWebGuidanceHint(settings: IntegrationSettings, error: string | nu
   return (
     `Optional: install Modern Web Guidance ${settings.versionRange} ` +
     `(https://github.com/GoogleChrome/modern-web-guidance) with ` +
-    `\`npx modern-web-guidance@latest install\` or put its CLI on PATH; ` +
+    `\`npx modern-web-guidance@1.0.5 install\` or put its CLI on PATH; ` +
     `set ${INTEGRATION_ENV.modernWebGuidanceBin} for a custom entry point.`
   );
 }

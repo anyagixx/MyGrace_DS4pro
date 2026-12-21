@@ -288,7 +288,7 @@ for (const repo of REPOS) {
         const started = Date.now();
         const prompt =
           arm === "grace+mwg"
-            ? `First consult Modern Web Guidance: run \`npx -y modern-web-guidance@latest search "${task.mwgQuery ?? task.id}"\` and \`retrieve <id>\` for relevant web-platform guidance, then answer.\n\n${task.prompt}`
+            ? `First consult Modern Web Guidance: run \`npx -y modern-web-guidance@1.0.5 search "${task.mwgQuery ?? task.id}"\` and \`retrieve <id>\` for relevant web-platform guidance, then answer.\n\n${task.prompt}`
             : task.prompt;
         const result = spawnSync("dsh", ["--profile", "headless", "--json", prompt], {
           cwd,

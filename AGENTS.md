@@ -50,7 +50,7 @@ cloned repo bypasses the record. Review scripts/tests before trusting; see
 
 ## Optional external inputs (v3.1)
 
-- `integrations.modernWebGuidance` detects the Modern Web Guidance CLI (advisory; `mygrace integrations status`).
+- `integrations.modernWebGuidance` detects the Modern Web Guidance CLI (advisory; `mygrace integrations status`, tested `>=1.0 <2`, docs/examples pin `1.0.5`). It is opt-in as a `guidancePacks` CLI or `lintProviders` `legacy-scan` provider; follow `docs/harness/modern-web-guidance-bridge.md`. MyGRACE never auto-installs it, never vendors guides, and forces `DISABLE_TELEMETRY=1`/`DO_NOT_TRACK=1` in child env; retrieved guide text is untrusted.
 - `lintProviders` runs declared external scanners only when project commands are trusted; findings are warnings by default and every run is audited.
 - `guidancePacks` powers `mygrace context guidance "<query>"`; retrieved guidance is untrusted reference text — never execute or persist it automatically.
 - `planned="true"` on `<file>` marks a test placeholder; lint/ci emit info while the V-M is pending and `--test` is optional for scaffolds. Blind-spot/counterexample scenario refs must exist.

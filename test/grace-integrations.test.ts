@@ -18,6 +18,7 @@ import {
   INTEGRATION_ENV,
   buildIntegrationsStatus,
   findExecutableOnPath,
+  integrationChildEnv,
   integrationFindings,
   integrationsCommand,
   parseVersionRange,
@@ -126,6 +127,59 @@ describe("findExecutableOnPath", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+// ─── Scrubbed child environment ────────────────────────────────────────
+
+describe("integrationChildEnv", () => {
+  test("forces telemetry opt-out and preserves required vars and extras", () => {
+    const env = integrationChildEnv(
+      {
+        NO_COLOR: "1",
+        CI: "1",
+        npm_config_yes: "true",
+        CUSTOM_FLAG: "kept",
+        DISABLE_TELEMETRY: "0",
+        DO_NOT_TRACK: "0",
+      },
+      {
+        PATH: "/usr/bin",
+        HOME: "/home/tester",
+        TMPDIR: "/tmp/tester",
+        LANG: "en_US.UTF-8",
+        HTTPS_PROXY: "http://proxy.local:8080",
+        MYGRACE_SECRET_TOKEN: "must-not-leak",
+        DISABLE_TELEMETRY: "0",
+        DO_NOT_TRACK: "0",
+      }
+    );
+    expect(env.DISABLE_TELEMETRY).toBe("1");
+    expect(env.DO_NOT_TRACK).toBe("1");
+    expect(env.PATH).toBe("/usr/bin");
+    expect(env.HOME).toBe("/home/tester");
+    expect(env.TMPDIR).toBe("/tmp/tester");
+    expect(env.LANG).toBe("en_US.UTF-8");
+    expect(env.HTTPS_PROXY).toBe("http://proxy.local:8080");
+    expect(env.CI).toBe("1");
+    expect(env.NO_COLOR).toBe("1");
+    expect(env.npm_config_yes).toBe("true");
+    expect(env.CUSTOM_FLAG).toBe("kept");
+    expect(env.ARCHIFY_UPDATE_CHECK_DISABLED).toBe("1");
+    expect(env.RUST_LOG).toBe("error");
+    expect(env.MYGRACE_SECRET_TOKEN).toBeUndefined();
+  });
+
+  test("extras cannot override or clear the telemetry opt-out", () => {
+    const env = integrationChildEnv(
+      { DISABLE_TELEMETRY: "", DO_NOT_TRACK: "false" },
+      { PATH: "", HOME: "", TMPDIR: "" }
+    );
+    expect(env.DISABLE_TELEMETRY).toBe("1");
+    expect(env.DO_NOT_TRACK).toBe("1");
+    expect(env.PATH).toBe("");
+    expect(env.HOME).toBe("");
+    expect(env.TMPDIR).toBe("");
   });
 });
 
@@ -286,6 +340,26 @@ describe("modern-web-guidance integration", () => {
     }
   });
 
+  posixTest("accepts 1.0.5 within the >=1.0 <2 tested range", () => {
+    const dir = makeDir();
+    const root = makeDir();
+    try {
+      const bin = join(dir, "modern-web-guidance");
+      writeFileSync(bin, "#!/bin/sh\necho modern-web-guidance 1.0.5\n", { mode: 0o755 });
+      const config = cloneDefault();
+      config.integrations.modernWebGuidance.bin = bin;
+      const status = resolveIntegration("modern-web-guidance", config, root, emptyEnv());
+      expect(status.available).toBe(true);
+      expect(status.supported).toBe(true);
+      expect(status.version).toBe("1.0.5");
+      expect(status.expectedRange).toBe(">=1.0 <2");
+      expect(status.source).toBe("config");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   test("falls back to a cached npx package when no global binary exists", () => {
     const home = makeDir();
     const root = makeDir();
@@ -333,6 +407,8 @@ describe("modern-web-guidance integration", () => {
       const status = resolveIntegration("modern-web-guidance", cloneDefault(), root, emptyEnv());
       expect(status.available).toBe(false);
       expect(status.hint).toContain("Modern Web Guidance");
+      expect(status.hint).toContain("npx modern-web-guidance@1.0.5 install");
+      expect(status.hint).not.toContain("@latest");
       const data = buildIntegrationsStatus(root, cloneDefault(), emptyEnv());
       expect(data.modernWebGuidance.id).toBe("modern-web-guidance");
     } finally {
