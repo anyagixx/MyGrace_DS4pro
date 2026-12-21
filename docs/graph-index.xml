@@ -13,7 +13,7 @@
   <M-MODULE NAME="Index navigation commands" TYPE="CORE_LOGIC" STATUS="done" PATH="src/grace-module.ts" DEPENDS="M-COMMON,M-PATHS,M-ERRORS,M-XML,M-SHARD" VERIFICATION_REF="V-M-MODULE" />
   <M-FILE NAME="File-local markup view" TYPE="CORE_LOGIC" STATUS="done" PATH="src/grace-file.ts" DEPENDS="M-LINT,M-COMMON,M-ERRORS" VERIFICATION_REF="V-M-FILE" />
   <M-INIT NAME="Project bootstrap" TYPE="UTILITY" STATUS="done" PATH="src/grace-init.ts" DEPENDS="M-CONFIG,M-COMMON,M-ERRORS" VERIFICATION_REF="V-M-INIT" />
-  <M-INSTALL NAME="DeepSeek Harness installer" TYPE="INTEGRATION" STATUS="done" PATH="src/grace-install.ts" DEPENDS="M-ERRORS" VERIFICATION_REF="V-M-INSTALL" />
+  <M-INSTALL NAME="DeepSeek Harness installer" TYPE="INTEGRATION" STATUS="done" PATH="src/grace-install.ts" DEPENDS="M-ERRORS,M-ARCHIFY-PACK" VERIFICATION_REF="V-M-INSTALL" />
   <M-PANEL NAME="LIVE status panel" TYPE="INTEGRATION" STATUS="done" PATH="packages/mygrace-status-panel/lib/client.js" DEPENDS="" VERIFICATION_REF="V-M-PANEL" />
   <M-STATUS NAME="Project health status" TYPE="UTILITY" STATUS="done" PATH="src/grace-status.ts" DEPENDS="M-COMMON,M-LINT,M-ERRORS" VERIFICATION_REF="V-M-STATUS" />
   <M-DOCTOR NAME="Environment doctor" TYPE="UTILITY" STATUS="done" PATH="src/grace-doctor.ts" DEPENDS="M-COMMON,M-LINT,M-CONFIG,M-INSTALL,M-ERRORS,M-INTEGRATIONS" VERIFICATION_REF="V-M-DOCTOR" />
@@ -42,4 +42,5 @@
   <M-AGENT-REACH NAME="Agent-Reach live external tool" TYPE="INTEGRATION" STATUS="done" PATH="src/grace-agent-reach.ts" DEPENDS="M-CONFIG,M-INTEGRATIONS,M-ERRORS,M-COMMON,M-TEST" VERIFICATION_REF="V-M-AGENT-REACH" />
   <M-ORACLES NAME="Optional Oracles and browser E2E verification templates" TYPE="UTILITY" STATUS="done" PATH="templates/verify-kit/verify.mjs.template" DEPENDS="" VERIFICATION_REF="V-M-ORACLES" />
   <M-SUPPLY NAME="Release supply chain and SBOM" TYPE="UTILITY" STATUS="done" PATH="scripts/gen-sbom.ts" DEPENDS="" VERIFICATION_REF="V-M-SUPPLY" />
+  <M-ARCHIFY-PACK NAME="Archify companion pack" TYPE="INTEGRATION" STATUS="done" PATH="src/grace-archify-pack.ts" DEPENDS="M-ERRORS" VERIFICATION_REF="V-M-ARCHIFY-PACK" />
 </GraphIndex>

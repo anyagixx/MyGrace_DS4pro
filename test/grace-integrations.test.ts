@@ -27,6 +27,7 @@ import {
   resolveTrendRadarIntegration,
   versionSatisfies,
 } from "../src/grace-integrations";
+import { makeFakeArchify } from "./fixtures/archify/fake-archify";
 import { makeFakeOctocode } from "./fixtures/octocode/fake-octocode";
 
 const POSIX_ONLY = process.platform !== "win32";
@@ -42,7 +43,14 @@ function makeDir(): string {
 }
 
 function emptyEnv(overrides: Record<string, string> = {}): NodeJS.ProcessEnv {
-  return { PATH: "", HOME: tmpdir(), TMPDIR: tmpdir(), ...overrides };
+  return {
+    PATH: "",
+    HOME: tmpdir(),
+    TMPDIR: tmpdir(),
+    // Keep detection deterministic: tests that want the pack fallback set this.
+    DSH_HOME: join(tmpdir(), "mygrace-integrations-no-dsh"),
+    ...overrides,
+  };
 }
 
 function configWith(octocodeBin: string | null, versionRange = ">=0.29 <0.30"): MyGraceConfig {
@@ -88,7 +96,7 @@ async function capture(fn: () => Promise<unknown>): Promise<{ stdout: string; ex
 describe("version helpers", () => {
   test("parseVersionText reads the first semver in a banner", () => {
     expect(parseVersionText("octocode 0.29.2")).toEqual([0, 29, 2]);
-    expect(parseVersionText("v3.3.0\n")).toEqual([3, 3, 0]);
+    expect(parseVersionText("v3.4.0\n")).toEqual([3, 4, 0]);
     expect(parseVersionText("no version here")).toBeNull();
   });
 
@@ -97,8 +105,8 @@ describe("version helpers", () => {
       { op: ">=", version: [0, 29, 0] },
       { op: "<", version: [0, 30, 0] },
     ]);
-    expect(parseVersionRange(">=3.3 <4")).toEqual([
-      { op: ">=", version: [3, 3, 0] },
+    expect(parseVersionRange(">=3.4 <4")).toEqual([
+      { op: ">=", version: [3, 4, 0] },
       { op: "<", version: [4, 0, 0] },
     ]);
     expect(parseVersionRange(">=4")).toEqual([{ op: ">=", version: [4, 0, 0] }]);
@@ -110,7 +118,9 @@ describe("version helpers", () => {
     expect(versionSatisfies([0, 30, 0], ">=0.29 <0.30")).toBe(false);
     expect(versionSatisfies([0, 28, 9], ">=0.29 <0.30")).toBe(false);
     expect(versionSatisfies(null, ">=0.29 <0.30")).toBe(false);
-    expect(versionSatisfies([3, 3, 0], ">=3.3 <4")).toBe(true);
+    expect(versionSatisfies([3, 4, 0], ">=3.4 <4")).toBe(true);
+    expect(versionSatisfies([3, 3, 5], ">=3.4 <4")).toBe(false);
+    expect(versionSatisfies([4, 0, 0], ">=3.4 <4")).toBe(false);
   });
 });
 
@@ -170,13 +180,14 @@ describe("integrationChildEnv", () => {
     expect(env.MYGRACE_SECRET_TOKEN).toBeUndefined();
   });
 
-  test("extras cannot override or clear the telemetry opt-out", () => {
+  test("extras cannot override or clear the telemetry/update-check opt-outs", () => {
     const env = integrationChildEnv(
-      { DISABLE_TELEMETRY: "", DO_NOT_TRACK: "false" },
+      { DISABLE_TELEMETRY: "", DO_NOT_TRACK: "false", ARCHIFY_UPDATE_CHECK_DISABLED: "0" },
       { PATH: "", HOME: "", TMPDIR: "" }
     );
     expect(env.DISABLE_TELEMETRY).toBe("1");
     expect(env.DO_NOT_TRACK).toBe("1");
+    expect(env.ARCHIFY_UPDATE_CHECK_DISABLED).toBe("1");
     expect(env.PATH).toBe("");
     expect(env.HOME).toBe("");
     expect(env.TMPDIR).toBe("");
@@ -313,6 +324,210 @@ describe("resolveIntegration", () => {
       expect(status.enabled).toBe(false);
       expect(status.hint).toContain("enabled=false");
     } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+// ─── Archify pack detection (Phase-8, Archify 3.4) ─────────────────────
+
+function writeArchifyPack(
+  dshHome: string,
+  version: string | null
+): { bin: string; packageJson: string | null } {
+  const binDir = join(dshHome, "skills", "archify", "bin");
+  mkdirSync(binDir, { recursive: true });
+  const bin = join(binDir, "archify.mjs");
+  // Deliberately not executable: detection reads package.json and must not spawn it.
+  writeFileSync(bin, "throw new Error('detection must not execute archify.mjs');\n", "utf-8");
+  if (version === null) return { bin, packageJson: null };
+  const packageJson = join(dshHome, "skills", "archify", "package.json");
+  writeFileSync(packageJson, `${JSON.stringify({ name: "archify", version })}\n`, "utf-8");
+  return { bin, packageJson };
+}
+
+describe("archify integration", () => {
+  test("missing Archify is optional and hints at setup install --archify + bridge docs", () => {
+    const root = makeDir();
+    try {
+      const status = resolveIntegration("archify", cloneDefault(), root, emptyEnv());
+      expect(status.available).toBe(false);
+      expect(status.supported).toBe(false);
+      expect(status.expectedRange).toBe(">=3.4 <4");
+      expect(status.hint).toContain("mygrace setup install --archify");
+      expect(status.hint).toContain("docs/harness/archify-bridge.md");
+      expect(status.hint).toContain(">=3.4 <4");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("detects the pack-installed Archify 3.4.0 under $DSH_HOME and reads package.json", () => {
+    const dshHome = makeDir();
+    const root = makeDir();
+    try {
+      const pack = writeArchifyPack(dshHome, "3.4.0");
+      const status = resolveIntegration("archify", cloneDefault(), root, emptyEnv({ DSH_HOME: dshHome }));
+      expect(status.id).toBe("archify");
+      expect(status.available).toBe(true);
+      expect(status.supported).toBe(true);
+      expect(status.checked).toBe("version");
+      expect(status.version).toBe("3.4.0");
+      expect(status.expectedRange).toBe(">=3.4 <4");
+      expect(status.bin).toBe(pack.bin);
+      expect(status.source).toBe("path");
+      expect(status.hint).toBeNull();
+    } finally {
+      rmSync(dshHome, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("falls back to HOME/.dsh (or USERPROFILE/.dsh) when DSH_HOME is unset", () => {
+    const home = makeDir();
+    const root = makeDir();
+    try {
+      writeArchifyPack(join(home, ".dsh"), "3.4.0");
+      const fromHome = resolveIntegration("archify", cloneDefault(), root, emptyEnv({ DSH_HOME: "", HOME: home }));
+      expect(fromHome.available).toBe(true);
+      expect(fromHome.version).toBe("3.4.0");
+      expect(fromHome.source).toBe("path");
+      const fromProfile = resolveIntegration(
+        "archify",
+        cloneDefault(),
+        root,
+        emptyEnv({ DSH_HOME: "", HOME: "", USERPROFILE: home })
+      );
+      expect(fromProfile.available).toBe(true);
+      expect(fromProfile.bin).toBe(fromHome.bin);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("DSH_HOME takes precedence over HOME/.dsh", () => {
+    const dshHome = makeDir();
+    const home = makeDir();
+    const root = makeDir();
+    try {
+      const pack = writeArchifyPack(dshHome, "3.4.0");
+      writeArchifyPack(join(home, ".dsh"), "3.3.5");
+      const status = resolveIntegration("archify", cloneDefault(), root, emptyEnv({ DSH_HOME: dshHome, HOME: home }));
+      expect(status.bin).toBe(pack.bin);
+      expect(status.version).toBe("3.4.0");
+      expect(status.supported).toBe(true);
+    } finally {
+      rmSync(dshHome, { recursive: true, force: true });
+      rmSync(home, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("rejects out-of-range package versions 3.3.5 and 4.0.0 with warnings", () => {
+    for (const version of ["3.3.5", "4.0.0"]) {
+      const dshHome = makeDir();
+      const root = makeDir();
+      try {
+        writeArchifyPack(dshHome, version);
+        const env = emptyEnv({ DSH_HOME: dshHome });
+        const status = resolveIntegration("archify", cloneDefault(), root, env);
+        expect(status.available).toBe(true);
+        expect(status.supported).toBe(false);
+        expect(status.checked).toBe("version");
+        expect(status.version).toBe(version);
+        expect(status.hint ?? "").toContain(">=3.4 <4");
+        expect(status.hint ?? "").toContain("mygrace setup install --archify");
+        expect(status.hint ?? "").toContain("docs/harness/archify-bridge.md");
+        const data = buildIntegrationsStatus(root, cloneDefault(), env);
+        const finding = integrationFindings(data).find(
+          (item) => item.code === "INTEGRATION_UNSUPPORTED_VERSION" && item.message.includes("archify")
+        );
+        expect(finding?.severity).toBe("warning");
+      } finally {
+        rmSync(dshHome, { recursive: true, force: true });
+        rmSync(root, { recursive: true, force: true });
+      }
+    }
+  });
+
+  test("config bin keeps precedence over the pack fallback", () => {
+    const dshHome = makeDir();
+    const root = makeDir();
+    const fake = makeFakeArchify({ version: "3.4.0" });
+    try {
+      writeArchifyPack(dshHome, "3.3.5");
+      const config = cloneDefault();
+      config.integrations.archify.bin = fake.bin;
+      const status = resolveIntegration("archify", config, root, emptyEnv({ DSH_HOME: dshHome }));
+      expect(status.source).toBe("config");
+      expect(status.bin).toBe(fake.bin);
+      expect(status.version).toBe("3.4.0");
+      expect(status.supported).toBe(true);
+    } finally {
+      rmSync(dshHome, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true });
+      fake.cleanup();
+    }
+  });
+
+  test("a fake Archify 3.4.0 fixture is accepted via env with checked=version", () => {
+    const fake = makeFakeArchify({ version: "3.4.0" });
+    const root = makeDir();
+    try {
+      const status = resolveIntegration(
+        "archify",
+        cloneDefault(),
+        root,
+        emptyEnv({ [INTEGRATION_ENV.archifyBin]: fake.bin })
+      );
+      expect(status.available).toBe(true);
+      expect(status.supported).toBe(true);
+      expect(status.checked).toBe("version");
+      expect(status.version).toBe("3.4.0");
+      expect(status.source).toBe("env");
+      expect(status.bin).toBe(fake.bin);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      fake.cleanup();
+    }
+  });
+
+  test("an Archify script without package.json keeps the legacy checked=exists contract", () => {
+    const fake = makeFakeArchify({ version: null });
+    const root = makeDir();
+    try {
+      const config = cloneDefault();
+      config.integrations.archify.bin = fake.bin;
+      const status = resolveIntegration("archify", config, root, emptyEnv());
+      expect(fake.packageJson).toBeNull();
+      expect(status.available).toBe(true);
+      expect(status.supported).toBe(true);
+      expect(status.checked).toBe("exists");
+      expect(status.version).toBeNull();
+      expect(status.hint).toBeNull();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      fake.cleanup();
+    }
+  });
+
+  test("a generic .mjs next to package.json is version-checked too", () => {
+    const dir = makeDir();
+    const root = makeDir();
+    try {
+      const bin = join(dir, "custom-archify.mjs");
+      writeFileSync(bin, "throw new Error('must not execute');\n");
+      writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "archify", version: "3.4.0" }));
+      const config = cloneDefault();
+      config.integrations.archify.bin = bin;
+      const status = resolveIntegration("archify", config, root, emptyEnv());
+      expect(status.available).toBe(true);
+      expect(status.checked).toBe("version");
+      expect(status.version).toBe("3.4.0");
+      expect(status.supported).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
       rmSync(root, { recursive: true, force: true });
     }
   });

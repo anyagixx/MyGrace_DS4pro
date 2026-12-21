@@ -1,0 +1,52 @@
+<!-- Phase-8 plan: Archify 3.4.0 full optional integration. Target 50-200 lines; one step per module. -->
+<Phase-8 name="Archify 3.4.0 full optional integration" status="done">
+  <description>
+    Make Archify 3.4.0 a first-class optional companion to MyGRACE: bundle a
+    pinned offline pack with the upstream archify and archify-pr skills, install
+    it only by explicit `setup install --archify`, detect the installed pack,
+    verify MyGRACE graph diagrams against the real pinned binary, and document
+    all upstream capabilities (10 diagram types, explainers, Code Analysis /
+    Architecture Diagnosis, Story, PR walkthroughs, exports, CI drift) with
+    honest trust/network/license limits. No runtime dependency, no auto-install,
+    no reimplementation of Archify renderers. UC-019.
+  </description>
+
+  <step-1 module="M-ARCHIFY-PACK" description="Add src/grace-archify-pack.ts for the offline pinned Archify 3.4.0 pack (archify + archify-pr, archive SHA-256, licenses/notices): install to $DSH_HOME/skills/{archify,archify-pr} plus $DSH_HOME/archify-pack metadata and an update-check-disabled wrapper, dry-run, idempotent reinstall, refuse unmanaged/wrong-version dirs, safe tar listing, managed-only uninstall; tests test/grace-archify-pack.test.ts and V-M-ARCHIFY-PACK." status="done" />
+  <step-2 module="M-INSTALL" description="Wire `setup install --archify` and `--uninstall --archify` to the pack module; keep --pstack behavior and core skills/MCP/trust untouched; update help/dry-run/actions and tests in test/grace-install.test.ts; V-M-INSTALL scenarios 16-17." status="done" />
+  <step-3 module="M-INTEGRATIONS" description="Narrow Archify tested range to the verified 3.4 line, detect the pack-installed bin/archify.mjs under $DSH_HOME/skills/archify, read package.json version for checked=version, update hint/bridge pointer and tests in test/grace-integrations.test.ts / test/grace-config.test.ts." status="done" />
+  <step-4 module="M-DIAGRAM" description="Verify real Archify 3.4.0 validate/deliver for architecture/tree/workflow (smoke script + CI); add optional --check-artifacts for local HTML/receipt freshness against committed IR; update fake-CLI tests, notes and V-M-DIAGRAM; clean stale ignored artifacts locally." status="done" />
+  <step-5 module="M-SUPPLY" description="Ship packages/archify-pack in the release tarball and verify its SHA-256/contents/licenses in tests and pack-smoke; add pinned CI job archify-smoke extracting the bundled pack and running test:integrations:archify; release workflow smoke; update V-M-SUPPLY and supply-chain tests." status="done" />
+  <step-6 module="M-CI" description="Write docs/harness/archify-bridge.md (full capability map, install/opt-in, DSH plugin incompatibility, update-check network opt-out, trust/output boundaries, licenses, limits); update README/AGENTS/MATURITY/architecture/adoption/scorecard/function-matrix/CHANGELOG and counts; close/freeze Phase-8 with decisions/reviews; release v4.28.0; install locally with --archify --pstack." status="done" />
+
+  <outcome>
+    <item-1>All Archify 3.4.0 capabilities are available to DSH agents via the real pinned upstream skills, installed only on explicit opt-in.</item-1>
+    <item-2>MyGRACE graph diagrams are validated/delivered by real Archify 3.4.0 and verified by a pinned CI job; stale local HTML/receipts are detectable.</item-2>
+    <item-3>No core dependency, auto-install, renderer reimplementation or trust weakening; licenses/notices preserved.</item-3>
+  </outcome>
+
+  <deliverables>
+    <item-1>New module M-ARCHIFY-PACK + V-M-ARCHIFY-PACK and test/grace-archify-pack.test.ts.</item-1>
+    <item-2>setup install/uninstall --archify with dry-run/idempotency/refusal tests.</item-2>
+    <item-3>Pack detection/version range 3.4.x and diagram --check-artifacts + real-binary smoke CI.</item-3>
+    <item-4>Bundled pinned archive in packages/archify-pack/assets with ARCHIFY_PIN.json and licenses.</item-4>
+    <item-5>docs/harness/archify-bridge.md and README/AGENTS/MATURITY/architecture/scorecard/function-matrix/CHANGELOG updates.</item-5>
+    <item-6>Phase-8 decisions/reviews, refrozen acceptance, v4.28.0 release and local opt-in install.</item-6>
+  </deliverables>
+
+  <acceptance-gates>
+    <item-1>Archive SHA-256 matches 18d05a3418427c50fd0e49cfb98e8dbd26f3118a24feb8674ebdda2ea15de002; tests cover tar-slip, hash mismatch, unmanaged/wrong version, dry-run and managed uninstall.</item-1>
+    <item-2>Integrations detect the installed pack as 3.4.0 and reject out-of-range versions; --format html uses the real pinned Archify in smoke.</item-2>
+    <item-3>CI archify-smoke job is SHA-pinned and passes with the bundled archive; core tests stay offline.</item-3>
+    <item-4>Bridge documents DSH plugin incompatibility, update-check network opt-out, trust/output boundaries, licenses and Chrome/browser limits.</item-4>
+    <item-5>lint --strict --frozen / verify / ci --tests / release:check pass; release assets include the pack and SBOM/checksums; local install reports 4.28.0.</item-5>
+  </acceptance-gates>
+
+  <risks>
+    <item-1>Archify 3.4.0 archive is ~5.3 MB compressed (623 files); release tarball grows. Bundle was chosen for offline install; licenses/notices must ship and no auto-update follows.</item-1>
+    <item-2>The official @tt-a1i/archify-dsh@1.2.0 plugin supports only DSH 0.2.2-rc.5 and bundles Archify 3.3.0; it is not used. Direct skill loading in current DSH must be piloted.</item-2>
+    <item-3>Direct Archify skill invocations run under DSH shell permissions, not mygrace trust; upstream update-check GET can occur unless ARCHIFY_UPDATE_CHECK_DISABLED=1; docs/bridge and wrapper guidance must be explicit.</item-3>
+    <item-4>Chrome/browser-check/Story-video/visual review are not verified by validate/deliver smoke; V-M must not claim them.</item-4>
+    <item-5>Phase-5/7 freeze hashes change with UC-019/V-M edits; Phase-8 must close and freeze after review; trust needs human refresh for new commands.</item-5>
+    <item-6>Pack installation uses system tar and can conflict with unmanaged user skills; refusal+preservation and tests are mandatory.</item-6>
+  </risks>
+</Phase-8>

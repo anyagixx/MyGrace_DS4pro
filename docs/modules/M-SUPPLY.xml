@@ -1,6 +1,6 @@
 <!-- Module contract for M-SUPPLY. Target 30-80 lines (sizeBudgets.module); keep it a contract, not an implementation log. -->
 <M-SUPPLY NAME="Release supply chain and SBOM" TYPE="UTILITY" STATUS="done">
-  <purpose>Generate a deterministic CycloneDX SBOM for the production dependency closure and enforce immutable GitHub Actions pinning plus SBOM release assets, without adding runtime dependencies or changing trust semantics.</purpose>
+  <purpose>Generate a deterministic CycloneDX SBOM for the production dependency closure, enforce immutable GitHub Actions pinning plus SBOM release assets, and ship/verify the pinned Archify 3.4.0 companion pack with a real-binary CI smoke, without adding runtime dependencies or changing trust semantics.</purpose>
   <path>scripts/gen-sbom.ts</path>
   <depends></depends>
   <verification-ref>V-M-SUPPLY</verification-ref>
@@ -9,10 +9,12 @@
     <fn-generateSbom PURPOSE="Build a deterministic CycloneDX 1.5 JSON document (components sorted by name, no volatile timestamps) for production dependencies resolved from bun.lock/package.json, including name, version, purl and license when available; dev dependencies excluded." />
     <fn-checkSbom PURPOSE="Generate the expected SBOM in memory and compare with the target file (default dist/release SBOM path) without writing; nonzero when missing or drifted." />
     <fn-workflowPinCheck PURPOSE="Reject floating workflow actions refs: every .github/workflows uses: must be owner/repo@40-hex-SHA with an optional version comment; local ./ actions allowed." />
+    <fn-archifyPackAssetCheck PURPOSE="Verify the release tarball ships packages/archify-pack (pinned archive SHA-256, safe tar listing, pin/licenses) and that CI/release run the pinned real-binary Archify smoke." />
   </annotations>
 
   <CrossLink to="M-CI" relation="Release/CI workflows call the SBOM gate and pin Actions; ci remains trust-free by default and carries no new project risks." />
   <CrossLink to="M-INSTALL" relation="Local installation and release tarball are unchanged; SBOM is attached to GitHub Releases, not added to runtime dependencies." />
+  <CrossLink to="M-ARCHIFY-PACK" relation="Bundled optional Archify 3.4.0 archive/pin/licenses and real-binary smoke gate." />
 
   <contract>
     <purpose>Make shipped release artifacts inspectable and reduce supply-chain drift while keeping the CLI offline and dependency-light.</purpose>
@@ -37,5 +39,6 @@
     <note-2>Production closure includes direct and transitive production packages from bun.lock, excludes devDependencies; SBOM is attached to the GitHub Release with SHA256SUMS and provenance; packed CLI contents stay unchanged.</note-2>
     <note-3>Workflow pin policy covers all .github/workflows/*.yml uses: entries; SHA resolution is verified against upstream tags at implementation time and recorded in tests/comments.</note-3>
     <note-4>Tests assert installed node_modules license metadata (present in CI/install); SBOM generation still succeeds without node_modules, omitting license fields. The SBOM is generated after packing so the packed tarball is unchanged.</note-4>
+    <note-5>v4.28.0/Phase-8: packages/archify-pack (5.3 MB pinned archive + pin/licenses) ships in the tarball; 21 supply-chain tests cover asset/hash/pin/legal/workflow wiring; CI job `archify-smoke` and a release step run real Archify 3.4.0 validate/deliver; archive is an optional asset, not an npm dependency/SBOM component.</note-5>
   </notes>
 </M-SUPPLY>

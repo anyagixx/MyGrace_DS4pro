@@ -3,7 +3,7 @@
   "diagram_type": "tree",
   "meta": {
     "title": "MyGRACE — MyGRACE module tree",
-    "subtitle": "39 modules · 6 capability groups",
+    "subtitle": "40 modules · 6 capability groups",
     "output": "tree.html"
   },
   "layout": {
@@ -16,7 +16,7 @@
     {
       "id": "root",
       "label": "MyGRACE",
-      "sublabel": "39 modules"
+      "sublabel": "40 modules"
     },
     {
       "id": "group-core-logic",
@@ -40,7 +40,7 @@
       "id": "group-integration",
       "label": "Integrations",
       "parent": "root",
-      "sublabel": "12 modules"
+      "sublabel": "13 modules"
     },
     {
       "id": "group-orchestrator",
@@ -59,6 +59,12 @@
       "label": "Agent-Reach live external tool",
       "parent": "group-integration",
       "sublabel": "M-AGENT-REACH · src/grace-agent-reach.ts"
+    },
+    {
+      "id": "M-ARCHIFY-PACK",
+      "label": "Archify companion pack",
+      "parent": "group-integration",
+      "sublabel": "M-ARCHIFY-PACK · src/grace-archify-pack.ts"
     },
     {
       "id": "M-CAPSULE",
@@ -295,15 +301,15 @@
       "title": "Tree",
       "items": [
         "6 capability groups",
-        "39 modules"
+        "40 modules"
       ]
     },
     {
       "dot": "emerald",
       "title": "Verification",
       "items": [
-        "39/39 modules verified",
-        "52 declared test files"
+        "40/40 modules verified",
+        "53 declared test files"
       ]
     }
   ]

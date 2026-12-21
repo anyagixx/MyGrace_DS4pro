@@ -9,6 +9,51 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.28.0] — 2026-12-21
+
+### Added
+
+- **Archify 3.4.0 full optional integration:** offline pinned companion pack
+  (`archify` + `archify-pr`, archive SHA-256 `18d05a34…`, Apache-2.0/historical
+  MIT notices preserved) installed only by explicit
+  `mygrace setup install --archify`; dry-run, idempotent reinstall, unmanaged/
+  wrong-version refusal, managed-only `--uninstall --archify`, legal metadata
+  and an update-check-disabled `mygrace-archify` wrapper.
+- **Pack detection and range:** `integrations status` finds
+  `$DSH_HOME/skills/archify/bin/archify.mjs`, reads package.json version and
+  enforces `>=3.4 <4`.
+- **Diagram artifact checks:** `mygrace diagram --check-artifacts` and MCP
+  `mygrace_diagram` `checkArtifacts` verify local gitignored HTML/receipts
+  against committed IR; workflow IR uses `schema_version: 2` for Archify 3.4.0
+  readable layout; real-binary smoke passes all three kinds.
+- **CI/release evidence:** SHA-pinned `archify-smoke` CI job (9 jobs total) and
+  release step extract the bundled pack, verify its SHA-256 and run real
+  Archify 3.4.0 validate/deliver; `pack-smoke` and supply-chain tests verify the
+  shipped archive/pin/licenses.
+- **Bridge:** `docs/harness/archify-bridge.md` documents full upstream
+  capabilities (10 diagram types, explainers, Code Analysis/Architecture
+  Diagnosis, Story/video, PR walkthroughs, exports, `archify-action`), trust and
+  update-check boundaries, licensing and limits.
+- **Verification/governance:** V-M-ARCHIFY-PACK; updated V-M-DIAGRAM/
+  INTEGRATIONS/INSTALL/SUPPLY/MCP-COMMANDS scenarios, counterexamples and
+  self-review evidence; Phase-8 decisions/reviews and refrozen acceptance.
+
+### Fixed
+
+- **Archify 3.4.0 compatibility:** workflow schema_version 2 fixes real 3.4.0
+  rejection of fixed-v1 lane bounds; tested range narrowed from `>=3.2 <4` to
+  the verified `>=3.4 <4`.
+- **Privacy:** `integrationChildEnv` forces `ARCHIFY_UPDATE_CHECK_DISABLED=1`
+  after extras; local artifact staleness is now detectable instead of silent.
+
+### Changed
+
+- Root suite 1017 → 1061 tests / 49 files; coverage 91.51% functions / 87.36%
+  lines; demo suite unchanged 18 tests / 3 files. No new runtime dependency,
+  auto-install, auto-update, CLI/MCP count or core-skill change; installed
+  Archify pack adds two external DSH skills. Release tarball includes the
+  ~5.3 MB optional pack asset.
+
 ## [4.27.0] — 2026-12-21
 
 ### Added

@@ -27,13 +27,17 @@
 //   renderMermaid()         — dependency-free flowchart fallback
 //   runArchifyValidate()    — optional `archify validate architecture … --json`
 //   runArchifyDeliver()     — optional `archify deliver architecture … --json`
-//   diagramCommand          — `mygrace diagram [--kind architecture] [--format text|json|html|mermaid] [--out] [--quality] [--check]`
+//   diagramCommand          — `mygrace diagram [--kind architecture] [--format text|json|html|mermaid] [--out] [--quality] [--check] [--check-artifacts]`
 // END_MODULE_MAP
 
 // START_CHANGE_SUMMARY
 //   v1.5.0 — introduced: deterministic architecture IR from the docs graph,
 //   Mermaid fallback, optional Archify validate/deliver with a machine receipt,
 //   `--check` staleness gate and the `mygrace diagram` command.
+//   v4.28.0 (Phase-8) — workflow IR emits schema_version 2 (required by Archify
+//   3.4.0 readable layout); `--check-artifacts` verifies gitignored local HTML
+//   and receipts against the current graph/receipt hashes; Archify version range
+//   is enforced before validate/deliver.
 // END_CHANGE_SUMMARY
 
 import { defineCommand } from "citty";
@@ -169,7 +173,7 @@ export interface WorkflowEdge {
 }
 
 export interface WorkflowIr {
-  schema_version: 1;
+  schema_version: 2;
   diagram_type: "workflow";
   meta: DiagramMetaLite;
   lanes: WorkflowLane[];
@@ -212,6 +216,23 @@ export interface ArchifyRun {
 }
 
 export type DiagramOutputFormat = "text" | "json" | "html" | "mermaid";
+
+type ArtifactCheckStatus = "fresh" | "stale" | "skipped";
+
+interface ArtifactCheckResult {
+  kind: DiagramKind;
+  /** Project-relative path of the expected local HTML artifact. */
+  html: string;
+  /** Project-relative path of the expected local receipt. */
+  receipt: string;
+  status: ArtifactCheckStatus;
+  stale: boolean;
+  reason: string | null;
+  expectedGraphSha256: string;
+  receiptGraphSha256: string | null;
+  receiptArtifactSha256: string | null;
+  actualHtmlSha256: string | null;
+}
 // END_BLOCK_TYPES
 
 // START_BLOCK_MAPPING
@@ -713,7 +734,10 @@ export function buildWorkflowDiagram(
   };
   const totalSteps = phases.reduce((total, phase) => total + phase.steps.length, 0);
   const ir: WorkflowIr = {
-    schema_version: 1,
+    // Archify 3.4.0 readable-v2 layout: fixed-v1 rejects the 300px nodes in
+    // columns 5 on a 640px lane; schema v2 keeps the same lanes/nodes/edges
+    // while measuring the lane geometry from the document.
+    schema_version: 2,
     diagram_type: "workflow",
     meta: {
       title: `MyGRACE — ${projectNameOf(root)} delivery plan`,
@@ -857,6 +881,14 @@ function archifyExecutable(
   if (!status.available || status.bin === null) {
     return { error: "Archify is required for --format html but was not found.", hint: status.hint ?? undefined };
   }
+  if (!status.supported) {
+    return {
+      error: `Archify ${status.version ?? "(unknown version)"} is outside the tested range ${status.expectedRange}.`,
+      hint:
+        status.hint ??
+        `Install a supported Archify (${status.expectedRange}) with \`mygrace setup install --archify\`; see docs/harness/archify-bridge.md.`,
+    };
+  }
   if (isNodeScript(status.bin)) {
     const node = findExecutableOnPath("node");
     if (node === null) {
@@ -947,6 +979,150 @@ interface DiagramData {
   artifacts?: { ir: string; html: string; receipt: string };
   archify?: { bin: string; source: string | null; quality: string; validation: string };
   check?: Array<{ kind: DiagramKind; ir: string; stale: boolean; expectedSha256: string; actualSha256: string | null }>;
+  artifactCheck?: ArtifactCheckResult[];
+}
+
+function isJsonObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function sha256OfText(text: string): string {
+  return createHash("sha256").update(text).digest("hex");
+}
+
+function sha256OfFile(path: string): string | null {
+  try {
+    return createHash("sha256").update(readFileSync(path)).digest("hex");
+  } catch {
+    return null;
+  }
+}
+
+function artifactPathsFor(root: string, config: MyGraceConfig, kind: DiagramKind): { html: string; receipt: string } {
+  const base = join(root, config.integrations.archify.outputDir);
+  return {
+    html: join(base, `${kind}.html`),
+    receipt: join(base, `${kind}.receipt.json`),
+  };
+}
+
+/** Read one local HTML/receipt pair; absent pairs are skipped, any mismatch is stale. */
+function inspectDiagramArtifact(
+  root: string,
+  config: MyGraceConfig,
+  kind: DiagramKind,
+  expectedGraphSha256: string
+): ArtifactCheckResult {
+  const paths = artifactPathsFor(root, config, kind);
+  const result: ArtifactCheckResult = {
+    kind,
+    html: relativeToRoot(root, paths.html),
+    receipt: relativeToRoot(root, paths.receipt),
+    status: "skipped",
+    stale: false,
+    reason: null,
+    expectedGraphSha256,
+    receiptGraphSha256: null,
+    receiptArtifactSha256: null,
+    actualHtmlSha256: null,
+  };
+  const htmlExists = existsSync(paths.html);
+  const receiptExists = existsSync(paths.receipt);
+  if (!htmlExists && !receiptExists) return result;
+  if (!receiptExists) {
+    return { ...result, status: "stale", stale: true, reason: "local HTML exists without a receipt" };
+  }
+
+  let receipt: unknown;
+  try {
+    receipt = JSON.parse(readFileSync(paths.receipt, "utf-8"));
+  } catch {
+    return { ...result, status: "stale", stale: true, reason: "receipt is not valid JSON" };
+  }
+  if (!isJsonObject(receipt)) {
+    return { ...result, status: "stale", stale: true, reason: "receipt is not a JSON object" };
+  }
+  const graph = isJsonObject(receipt.graph) ? receipt.graph : null;
+  const receiptGraphSha256 = typeof graph?.sha256 === "string" ? graph.sha256 : null;
+  const archify = isJsonObject(receipt.archify) ? receipt.archify : null;
+  const validation = typeof archify?.validation === "string" ? archify.validation : null;
+  const delivery = isJsonObject(archify?.delivery) ? archify.delivery : null;
+  const artifact = isJsonObject(delivery?.artifact) ? delivery.artifact : null;
+  const receiptArtifactSha256 = typeof artifact?.sha256 === "string" ? artifact.sha256 : null;
+  const actualHtmlSha256 = htmlExists ? sha256OfFile(paths.html) : null;
+  const base: ArtifactCheckResult = {
+    ...result,
+    receiptGraphSha256,
+    receiptArtifactSha256,
+    actualHtmlSha256,
+  };
+  const stale = (reason: string): ArtifactCheckResult => ({ ...base, status: "stale", stale: true, reason });
+
+  if (!htmlExists || actualHtmlSha256 === null) return stale("HTML artifact is missing");
+  if (validation !== "passed") {
+    return stale(`receipt archify.validation is ${validation === null ? "missing" : `"${validation}"`}, expected "passed"`);
+  }
+  if (receiptGraphSha256 !== expectedGraphSha256) {
+    return stale("receipt graph sha256 does not match the current graph");
+  }
+  if (receiptArtifactSha256 === null) {
+    return stale("receipt has no archify.delivery.artifact.sha256");
+  }
+  if (receiptArtifactSha256 !== actualHtmlSha256) {
+    return stale("local HTML sha256 does not match the receipt delivery artifact");
+  }
+  return { ...base, status: "fresh", stale: false, reason: null };
+}
+
+function checkDiagramArtifacts(
+  root: string,
+  config: MyGraceConfig,
+  kinds: readonly DiagramKind[],
+  quality: "standard" | "showcase"
+): { results: ArtifactCheckResult[]; findings: Finding[] } {
+  const results = kinds.map((kind) => {
+    const built = buildDiagram(root, config, kind, {
+      outputHtml: join(root, config.integrations.archify.outputDir, `${kind}.html`),
+      quality,
+    });
+    return inspectDiagramArtifact(root, config, kind, built.graphSha256);
+  });
+  const findings = results
+    .filter((result) => result.stale)
+    .map((result) =>
+      finding(
+        "error",
+        DIAGRAM_FINDING_CODES.stale,
+        `Diagram artifacts are stale for ${result.kind}: ${result.reason ?? "unknown reason"}.`,
+        { hint: `Run \`mygrace diagram --kind ${result.kind} --format html\` to refresh ${result.html} and its receipt.` }
+      )
+    );
+  return { results, findings };
+}
+
+function artifactReportLines(results: readonly ArtifactCheckResult[]): string[] {
+  const fresh = results.filter((result) => result.status === "fresh").length;
+  const stale = results.filter((result) => result.status === "stale").length;
+  const skipped = results.filter((result) => result.status === "skipped").length;
+  const lines = [
+    `Diagram artifacts: ${stale > 0 ? "STALE" : "up to date"} (${fresh} fresh, ${stale} stale, ${skipped} skipped)`,
+    ...results.map((result) =>
+      result.status === "skipped"
+        ? `  - ${result.kind}: skipped (no local HTML/receipt at ${result.html})`
+        : result.status === "fresh"
+          ? `  ✓ ${result.kind}: ${result.html}`
+          : `  ✗ ${result.kind}: ${result.reason ?? "stale"} [${DIAGRAM_FINDING_CODES.stale}]`
+    ),
+  ];
+  for (const result of results) {
+    if (!result.stale) continue;
+    lines.push(
+      `      expected graph sha256: ${result.expectedGraphSha256}`,
+      `      receipt graph sha256:  ${result.receiptGraphSha256 ?? "(missing)"}`,
+      `      html sha256:           ${result.actualHtmlSha256 ?? "(missing)"}`
+    );
+  }
+  return lines;
 }
 
 function textSummaryLines(kind: DiagramKind, built: AnyDiagramBuildResult): string[] {
@@ -987,47 +1163,73 @@ function computeDiagram(rootInput: string, args: Record<string, unknown>): Comma
   const format = parseDiagramFormat(typeof args.format === "string" ? args.format : "text");
   const quality = args.quality === "showcase" ? "showcase" : "standard";
 
-  if (args.check === true) {
-    const kindsToCheck: DiagramKind[] = explicitKind
-      ? [kind]
-      : DIAGRAM_KINDS.filter((candidate) => existsSync(irPathFor(root, config, candidate)));
-    if (kindsToCheck.length === 0) kindsToCheck.push("architecture");
-    const architecture = buildArchitectureDiagram(root, config, { outputHtml: join(root, config.integrations.archify.outputDir, "architecture.html"), quality });
-    const results = kindsToCheck.map((candidateKind) => {
-      const irPath = irPathFor(root, config, candidateKind);
-      const expected = buildDiagram(root, config, candidateKind, {
-        outputHtml: join(root, config.integrations.archify.outputDir, `${candidateKind}.html`),
-        quality,
-      });
-      const expectedSha256 = createHash("sha256").update(expected.irText).digest("hex");
-      const actualText = existsSync(irPath) ? readFileSync(irPath, "utf-8") : null;
-      const actualSha256 = actualText === null ? null : createHash("sha256").update(actualText).digest("hex");
-      return { kind: candidateKind, ir: relativeToRoot(root, irPath), stale: actualSha256 !== expectedSha256, expectedSha256, actualSha256 };
+  const wantsCheck = args.check === true;
+  const wantsArtifactCheck = args.checkArtifacts === true;
+  if (wantsCheck || wantsArtifactCheck) {
+    const architecture = buildArchitectureDiagram(root, config, {
+      outputHtml: join(root, config.integrations.archify.outputDir, "architecture.html"),
+      quality,
     });
-    const findings: Finding[] = results
-      .filter((result) => result.stale)
-      .map((result) =>
-        finding(
-          "error",
-          DIAGRAM_FINDING_CODES.stale,
-          result.actualSha256 === null ? `Diagram IR is missing at ${result.ir}.` : `Diagram IR is stale at ${result.ir}.`,
-          { hint: `Run \`mygrace diagram --kind ${result.kind} --format html\` (or \`--format json --out\`) and commit the refreshed IR.` }
+    const data: DiagramData = { kind, format, summary: architecture.summary, graphSha256: architecture.graphSha256 };
+    const findings: Finding[] = [];
+    const lines: string[] = [];
+
+    if (wantsCheck) {
+      const kindsToCheck: DiagramKind[] = explicitKind
+        ? [kind]
+        : DIAGRAM_KINDS.filter((candidate) => existsSync(irPathFor(root, config, candidate)));
+      if (kindsToCheck.length === 0) kindsToCheck.push("architecture");
+      const results = kindsToCheck.map((candidateKind) => {
+        const irPath = irPathFor(root, config, candidateKind);
+        const expected = buildDiagram(root, config, candidateKind, {
+          outputHtml: join(root, config.integrations.archify.outputDir, `${candidateKind}.html`),
+          quality,
+        });
+        const expectedSha256 = sha256OfText(expected.irText);
+        const actualText = existsSync(irPath) ? readFileSync(irPath, "utf-8") : null;
+        const actualSha256 = actualText === null ? null : sha256OfText(actualText);
+        return {
+          kind: candidateKind,
+          ir: relativeToRoot(root, irPath),
+          stale: actualSha256 !== expectedSha256,
+          expectedSha256,
+          actualSha256,
+        };
+      });
+      data.check = results;
+      findings.push(
+        ...results
+          .filter((result) => result.stale)
+          .map((result) =>
+            finding(
+              "error",
+              DIAGRAM_FINDING_CODES.stale,
+              result.actualSha256 === null ? `Diagram IR is missing at ${result.ir}.` : `Diagram IR is stale at ${result.ir}.`,
+              { hint: `Run \`mygrace diagram --kind ${result.kind} --format html\` (or \`--format json --out\`) and commit the refreshed IR.` }
+            )
+          )
+      );
+      lines.push(
+        `Diagram check: ${results.some((result) => result.stale) ? "STALE" : "up to date"} (${results.length} kind(s))`,
+        ...results.map((result) => `  ${result.stale ? "✗" : "✓"} ${result.kind}: ${result.ir}`),
+        ...results.flatMap((result) =>
+          result.stale
+            ? [`      expected sha256: ${result.expectedSha256}`, `      actual sha256:   ${result.actualSha256 ?? "(missing)"}`]
+            : []
         )
       );
-    const envelope = createEnvelope({
-      data: { kind, format, summary: architecture.summary, graphSha256: architecture.graphSha256, check: results },
-      findings,
-      meta: { command: "diagram", root },
-    });
-    const lines = [
-      `Diagram check: ${results.some((result) => result.stale) ? "STALE" : "up to date"} (${results.length} kind(s))`,
-      ...results.map((result) => `  ${result.stale ? "✗" : "✓"} ${result.kind}: ${result.ir}`),
-      ...results.flatMap((result) =>
-        result.stale
-          ? [`      expected sha256: ${result.expectedSha256}`, `      actual sha256:   ${result.actualSha256 ?? "(missing)"}`]
-          : []
-      ),
-    ];
+    }
+
+    if (wantsArtifactCheck) {
+      const artifactKinds: DiagramKind[] = explicitKind ? [kind] : [...DIAGRAM_KINDS];
+      const artifact = checkDiagramArtifacts(root, config, artifactKinds, quality);
+      data.artifactCheck = artifact.results;
+      findings.push(...artifact.findings);
+      if (lines.length > 0) lines.push("");
+      lines.push(...artifactReportLines(artifact.results));
+    }
+
+    const envelope = createEnvelope({ data, findings, meta: { command: "diagram", root } });
     return { envelope, print: () => lines.forEach((line) => console.log(line)) };
   }
 
@@ -1225,7 +1427,7 @@ export const diagramCommand = defineCommand({
   meta: {
     name: "diagram",
     description:
-      "Export the docs graph as deterministic Archify IR (architecture | workflow | tree): text summary, JSON IR, Mermaid (architecture), or standalone HTML rendered by the optional Archify CLI (ADR-9); --check guards the committed IRs",
+      "Export the docs graph as deterministic Archify IR (architecture | workflow | tree): text summary, JSON IR, Mermaid (architecture), or standalone HTML rendered by the optional Archify CLI (ADR-9); --check guards the committed IRs and --check-artifacts guards local HTML/receipts",
   },
   args: {
     path: { type: "string", default: ".", description: "Project root" },
@@ -1234,6 +1436,12 @@ export const diagramCommand = defineCommand({
     out: { type: "string", description: "HTML output path (project-relative; defaults to integrations.archify.outputDir/architecture.html)" },
     quality: { type: "string", default: "standard", description: "Archify quality profile: standard or showcase" },
     check: { type: "boolean", default: false, description: "Only verify that committed IRs match the current docs graph (all existing kinds, or just --kind)" },
+    checkArtifacts: {
+      type: "boolean",
+      default: false,
+      description:
+        "Verify local HTML/receipt artifacts against the current graph and receipt hashes (skips kinds with no local artifacts; combines with --check)",
+    },
   },
   run: async ({ args }) => {
     const format = parseDiagramFormat(typeof args.format === "string" ? args.format : "text");

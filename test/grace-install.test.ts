@@ -772,6 +772,185 @@ describe.skipIf(process.platform === "win32")("optional pstack companion pack (-
   });
 });
 
+// The Archify pack is extracted with `tar`, like pstack (POSIX-tested here).
+describe.skipIf(process.platform === "win32")("optional Archify companion pack (--archify)", () => {
+  test("installs the pinned Archify 3.4.0 pack, keeps core skills/MCP, and is idempotent", () => {
+    const home = tempHome();
+    const base = runInstall({ home, profile: "web" });
+    expect(base.exitCode).toBe(EXIT.OK);
+    const patchBefore = readFileSync(profilePatchPath(home, "web"), "utf-8");
+    const mcpRowBefore = extractRow(patchBefore, MCP_ENTRY_ID);
+
+    const install = runInstall({ home, profile: "web", archify: true });
+    expect(install.exitCode).toBe(EXIT.OK);
+    expect(install.problems).toEqual([]);
+
+    const skillsRoot = join(home, "skills");
+    expect(existsSync(join(skillsRoot, "archify", "SKILL.md"))).toBe(true);
+    const archifyPkg = JSON.parse(readFileSync(join(skillsRoot, "archify", "package.json"), "utf-8"));
+    expect(archifyPkg.name).toBe("archify");
+    expect(archifyPkg.version).toBe("3.4.0");
+    expect(existsSync(join(skillsRoot, "archify-pr", "SKILL.md"))).toBe(true);
+
+    const metaDir = join(home, "archify-pack");
+    expect(existsSync(join(metaDir, "ARCHIFY_PIN.json"))).toBe(true);
+    const pin = JSON.parse(readFileSync(join(metaDir, "ARCHIFY_PIN.json"), "utf-8"));
+    expect(pin.version).toBe("3.4.0");
+    expect(pin.upstreamCommit).toBe("50e924bcff4a9c89feb831b3ba94539e9cd84f72");
+    expect(existsSync(join(metaDir, "LICENSE"))).toBe(true);
+    expect(existsSync(join(metaDir, "LICENSE-MIT"))).toBe(true);
+    expect(existsSync(join(metaDir, "NOTICE"))).toBe(true);
+    expect(existsSync(join(metaDir, "THIRD_PARTY_NOTICES.md"))).toBe(true);
+    const wrapperPath = join(metaDir, "bin", "mygrace-archify.mjs");
+    expect(existsSync(wrapperPath)).toBe(true);
+    const wrapper = readFileSync(wrapperPath, "utf-8");
+    expect(wrapper).toContain("ARCHIFY_UPDATE_CHECK_DISABLED");
+    expect(wrapper).toContain("archify.mjs");
+
+    // Core 17 MyGRACE skills remain installed alongside the optional pack.
+    const graceSkills = readdirSync(skillsRoot).filter((name) => name.startsWith("mygrace-"));
+    expect(graceSkills.length).toBe(17);
+    expect(existsSync(join(skillsRoot, "mygrace-ask", "SKILL.md"))).toBe(true);
+
+    // The MCP row is byte-identical and no extra MCP row is added.
+    const patchAfter = readFileSync(profilePatchPath(home, "web"), "utf-8");
+    expect(patchAfter).toBe(patchBefore);
+    expect(extractRow(patchAfter, MCP_ENTRY_ID)).toEqual(mcpRowBefore);
+    expect(parsePatchContent(patchAfter).length).toBe(parsePatchContent(patchBefore).length);
+
+    const skillMarker = readFileSync(join(skillsRoot, "archify", ".mygrace-archify-pack.json"), "utf-8");
+    const second = runInstall({ home, profile: "web", archify: true });
+    expect(second.exitCode).toBe(EXIT.OK);
+    expect(second.problems).toEqual([]);
+    expect(second.actions.some((action) => action.status === "info" && /archify/i.test(action.message) && /already/i.test(action.message))).toBe(true);
+    expect(readFileSync(join(skillsRoot, "archify", ".mygrace-archify-pack.json"), "utf-8")).toBe(skillMarker);
+    expect(readFileSync(profilePatchPath(home, "web"), "utf-8")).toBe(patchBefore);
+  });
+
+  test("--dry-run plans Archify without writing skills or archify-pack, and default install omits it", () => {
+    const dryHome = tempHome();
+    const planned = runInstall({ home: dryHome, profile: "web", archify: true, dryRun: true });
+    expect(planned.exitCode).toBe(EXIT.OK);
+    expect(planned.problems).toEqual([]);
+    expect(planned.actions.some((action) => action.status === "planned" && /archify/i.test(action.message))).toBe(true);
+    expect(existsSync(join(dryHome, "skills"))).toBe(false);
+    expect(existsSync(join(dryHome, "archify-pack"))).toBe(false);
+
+    const plainHome = tempHome();
+    const plain = runInstall({ home: plainHome, profile: "web" });
+    expect(plain.exitCode).toBe(EXIT.OK);
+    expect(existsSync(join(plainHome, "skills", "archify"))).toBe(false);
+    expect(existsSync(join(plainHome, "skills", "archify-pr"))).toBe(false);
+    expect(existsSync(join(plainHome, "archify-pack"))).toBe(false);
+    expect(existsSync(join(plainHome, "pstack-pack"))).toBe(false);
+  });
+
+  test("refuses an unmanaged existing skills/archify and leaves user files untouched", () => {
+    const home = tempHome();
+    const userSkill = join(home, "skills", "archify");
+    mkdirSync(userSkill, { recursive: true });
+    writeFileSync(join(userSkill, "SKILL.md"), "user archify skill\n");
+    writeFileSync(join(userSkill, "keep.txt"), "keep\n");
+
+    const result = runInstall({ home, profile: "web", archify: true });
+    expect(result.exitCode).toBe(EXIT.FINDINGS);
+    expect(result.problems.some((entry) => entry.code === "ARCHIFY_PACK_UNMANAGED")).toBe(true);
+    expect(readFileSync(join(userSkill, "SKILL.md"), "utf-8")).toBe("user archify skill\n");
+    expect(readFileSync(join(userSkill, "keep.txt"), "utf-8")).toBe("keep\n");
+    expect(existsSync(join(home, "skills", "archify-pr"))).toBe(false);
+    expect(existsSync(join(home, "archify-pack"))).toBe(false);
+  });
+
+  test("refuses unmanaged metadata and differently versioned managed Archify skill markers", () => {
+    const metadataHome = tempHome();
+    const unmanagedMeta = join(metadataHome, "archify-pack");
+    mkdirSync(unmanagedMeta, { recursive: true });
+    writeFileSync(join(unmanagedMeta, "keep.txt"), "keep\n");
+    const metadataResult = runInstall({ home: metadataHome, profile: "web", archify: true });
+    expect(metadataResult.exitCode).toBe(EXIT.FINDINGS);
+    expect(metadataResult.problems.some((entry) => entry.code === "ARCHIFY_PACK_UNMANAGED")).toBe(true);
+    expect(readFileSync(join(unmanagedMeta, "keep.txt"), "utf-8")).toBe("keep\n");
+    expect(existsSync(join(metadataHome, "skills", "archify"))).toBe(false);
+    expect(existsSync(join(metadataHome, "skills", "archify-pr"))).toBe(false);
+
+    const versionHome = tempHome();
+    const oldSkill = join(versionHome, "skills", "archify");
+    mkdirSync(oldSkill, { recursive: true });
+    writeFileSync(join(oldSkill, "SKILL.md"), "old archify skill\n");
+    writeFileSync(
+      join(oldSkill, ".mygrace-archify-pack.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        pack: "archify",
+        version: "3.3.0",
+        upstreamCommit: "50e924bcff4a9c89feb831b3ba94539e9cd84f72",
+        archiveSha256: "18d05a3418427c50fd0e49cfb98e8dbd26f3118a24feb8674ebdda2ea15de002",
+        managedBy: "mygrace",
+      })
+    );
+    const versionResult = runInstall({ home: versionHome, profile: "web", archify: true });
+    expect(versionResult.exitCode).toBe(EXIT.FINDINGS);
+    expect(versionResult.problems.some((entry) => entry.code === "ARCHIFY_PACK_VERSION")).toBe(true);
+    expect(readFileSync(join(oldSkill, "SKILL.md"), "utf-8")).toBe("old archify skill\n");
+    expect(existsSync(join(versionHome, "skills", "archify-pr"))).toBe(false);
+    expect(existsSync(join(versionHome, "archify-pack"))).toBe(false);
+  });
+
+  test("--uninstall --archify removes managed paths and preserves unmanaged directories", () => {
+    const home = tempHome();
+    expect(runInstall({ home, profile: "web", archify: true }).exitCode).toBe(EXIT.OK);
+    expect(existsSync(join(home, "skills", "archify", "SKILL.md"))).toBe(true);
+
+    const unmanaged = join(home, "skills", "user-archify-extra");
+    mkdirSync(unmanaged, { recursive: true });
+    writeFileSync(join(unmanaged, "keep.txt"), "keep\n");
+
+    const removed = runInstall({ home, profile: "web", uninstall: true, archify: true });
+    expect(removed.exitCode).toBe(EXIT.OK);
+    expect(removed.problems).toEqual([]);
+    expect(existsSync(join(home, "skills", "archify"))).toBe(false);
+    expect(existsSync(join(home, "skills", "archify-pr"))).toBe(false);
+    expect(existsSync(join(home, "archify-pack"))).toBe(false);
+    expect(readFileSync(join(unmanaged, "keep.txt"), "utf-8")).toBe("keep\n");
+
+    // Unmanaged existing Archify dirs/metadata are left in place on uninstall.
+    const userHome = tempHome();
+    const userSkill = join(userHome, "skills", "archify");
+    mkdirSync(userSkill, { recursive: true });
+    writeFileSync(join(userSkill, "SKILL.md"), "user archify skill\n");
+    const userMeta = join(userHome, "archify-pack");
+    mkdirSync(userMeta, { recursive: true });
+    writeFileSync(join(userMeta, "keep.txt"), "keep\n");
+    const preserved = runInstall({ home: userHome, profile: "web", uninstall: true, archify: true });
+    expect(preserved.exitCode).toBe(EXIT.OK);
+    expect(preserved.problems).toEqual([]);
+    expect(readFileSync(join(userSkill, "SKILL.md"), "utf-8")).toBe("user archify skill\n");
+    expect(readFileSync(join(userMeta, "keep.txt"), "utf-8")).toBe("keep\n");
+  });
+
+  test("--archify and --pstack are independent and keep pstack behavior unchanged", () => {
+    const home = tempHome();
+    const both = runInstall({ home, profile: "web", archify: true, pstack: true });
+    expect(both.exitCode).toBe(EXIT.OK);
+    expect(both.problems).toEqual([]);
+    expect(existsSync(join(home, "skills", "archify", "SKILL.md"))).toBe(true);
+    expect(existsSync(join(home, "pstack-pack", "PSTACK_PIN.json"))).toBe(true);
+    expect(existsSync(join(home, "skills", "pstack", "SKILL.md"))).toBe(true);
+
+    const archifyOnlyUninstall = runInstall({ home, profile: "web", uninstall: true, archify: true });
+    expect(archifyOnlyUninstall.exitCode).toBe(EXIT.OK);
+    expect(existsSync(join(home, "skills", "archify"))).toBe(false);
+    expect(existsSync(join(home, "archify-pack"))).toBe(false);
+    expect(existsSync(join(home, "pstack-pack", "PSTACK_PIN.json"))).toBe(true);
+    expect(existsSync(join(home, "skills", "pstack", "SKILL.md"))).toBe(true);
+
+    const pstackOnlyUninstall = runInstall({ home, profile: "web", uninstall: true, pstack: true });
+    expect(pstackOnlyUninstall.exitCode).toBe(EXIT.OK);
+    expect(existsSync(join(home, "pstack-pack"))).toBe(false);
+    expect(existsSync(join(home, "skills", "pstack"))).toBe(false);
+  });
+});
+
 // ─── Existing status snapshot coverage (kept from v1 test file) ─────────
 
 import { buildStatusSnapshot, statusCommand, statusFindings } from "../src/grace-status";
@@ -1410,6 +1589,7 @@ describe("setup subcommands (in-process)", () => {
       uninstall: false,
       panel: false,
       pstack: false,
+      archify: false,
       node: false,
       bundle: false,
     };
@@ -1459,5 +1639,47 @@ describe("setup subcommands (in-process)", () => {
     expect(uninstall.thrown).toBeUndefined();
     expect(uninstall.exit).toBe(0);
     expect(uninstall.stdout).toContain("Uninstall complete");
+  });
+
+  test("setup install --archify routes through the CLI, is dry-run safe and uninstalls", async () => {
+    const home = tempHome("[]\n");
+    const dryHome = tempHome("[]\n");
+    const args = {
+      profile: "web",
+      dryRun: false,
+      uninstall: false,
+      panel: false,
+      pstack: false,
+      archify: true,
+      node: false,
+      bundle: false,
+      dshHome: home,
+    };
+    const dry = await runInstallCommand(() =>
+      installDshCommand.run!({ args: { ...args, dryRun: true, dshHome: dryHome } } as never)
+    );
+    expect(dry.thrown).toBeUndefined();
+    expect(dry.exit).toBe(0);
+    expect(dry.stdout).toContain("DRY RUN");
+    expect(dry.stdout.toLowerCase()).toContain("archify");
+    expect(existsSync(join(dryHome, "skills"))).toBe(false);
+    expect(existsSync(join(dryHome, "archify-pack"))).toBe(false);
+
+    const install = await runInstallCommand(() =>
+      installDshCommand.run!({ args } as never)
+    );
+    expect(install.thrown).toBeUndefined();
+    expect(install.exit).toBe(0);
+    expect(install.stdout.toLowerCase()).toContain("archify");
+    expect(existsSync(join(home, "skills", "archify", "SKILL.md"))).toBe(true);
+    expect(existsSync(join(home, "archify-pack", "ARCHIFY_PIN.json"))).toBe(true);
+
+    const uninstall = await runInstallCommand(() =>
+      installDshCommand.run!({ args: { ...args, uninstall: true } } as never)
+    );
+    expect(uninstall.thrown).toBeUndefined();
+    expect(uninstall.exit).toBe(0);
+    expect(existsSync(join(home, "skills", "archify"))).toBe(false);
+    expect(existsSync(join(home, "archify-pack"))).toBe(false);
   });
 });

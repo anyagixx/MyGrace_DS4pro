@@ -16,6 +16,7 @@
     <scenario-4 kind="failure">Invalid integrations.* config is a CONFIG_INVALID ConfigError (exit 2) listing every problem; a broken probe (bad --version output) is reported as unavailable/unsupported, never as an exception in core commands.</scenario-4>
     <scenario-5 kind="success">Agent-Reach is detected as agentReach via config/env/PATH using its JSON `version` command; missing is optional/info, enabled:true is a warning, out-of-range is unsupported, and MYGRACE_AGENT_REACH=off or MYGRACE_INTEGRATIONS=off disables it.</scenario-5>
     <scenario-6 kind="success">integrationChildEnv forces DISABLE_TELEMETRY=1 and DO_NOT_TRACK=1 even when extras try to override them, while PATH/HOME/TMPDIR/CI/NO_COLOR and extra values remain; optional MWG detection accepts 1.0.5 and keeps 1.0.2 supported.</scenario-6>
+    <scenario-7 kind="success">Archify detection also finds the pack-installed $DSH_HOME/skills/archify/bin/archify.mjs, reads its package.json version, accepts 3.4.x under &gt;=3.4 &lt;4, rejects out-of-range versions, and gives the install/bridge hint when missing.</scenario-7>
   </scenarios>
 
   <required-log-markers>
@@ -25,15 +26,16 @@
 
   <counterexamples>
     <counterexample scenario="scenario-6" baseline="fail" evidence="test/grace-integrations.test.ts: 'integrationChildEnv > forces telemetry opt-out and preserves required vars and extras' and 'extras cannot override or clear the telemetry opt-out' assert forced env; 'accepts 1.0.5 within the >=1.0 <2 tested range' asserts version support" />
+    <counterexample scenario="scenario-7" baseline="fail" evidence="test/grace-integrations.test.ts: pack fallback tests (DSH_HOME precedence, 3.4.0 accepted via env, 3.3.5/4.0.0 rejected, config precedence, legacy exists, generic .mjs) assert detection/range; V-M command passed 82 tests" />
   </counterexamples>
 
-  <evidence source="internal self-review; independent review NOT PERFORMED (docs/reviews/Phase-7.md)" generatedAt="2026-12-21">
-    <item>Direct runs: bun test test/grace-integrations.test.ts test/grace-config.test.ts passed 73 tests; env opt-out/override tests and 1.0.5 detection are fake/temp-dir only, no network; no independent verification performed.</item>
+  <evidence source="internal self-review; independent review NOT PERFORMED (docs/reviews/Phase-8.md)" generatedAt="2026-12-21">
+    <item>Direct runs: bun test test/grace-integrations.test.ts test/grace-config.test.ts passed 82 tests; env opt-out/override, MWG 1.0.5/1.0.2 and Archify pack fallback/version tests are fake/temp-dir only, no network; no independent verification performed.</item>
   </evidence>
 
   <notes>
     <note-1>Covered by test/grace-integrations.test.ts (helpers, detection, kill switch, status command) and the integrations block of test/grace-config.test.ts.</note-1>
-    <note-2>ADR-9 invariants checked here: no network in detection, argv-only probes, scrubbed child env, pinned tested range, advisory exit 0.</note-2>
-    <note-3>CLI surface: mygrace integrations status [--path .] [--format text|json]; env: MYGRACE_INTEGRATIONS, MYGRACE_OCTOCODE_BIN, MYGRACE_ARCHIFY_BIN, MYGRACE_AGENT_REACH, MYGRACE_AGENT_REACH_BIN. Agent-Reach tests live in test/grace-integrations.test.ts (v4.22.0).</note-3>
+    <note-2>ADR-9 invariants checked here: no network in detection, argv-only probes, scrubbed child env forcing DISABLE_TELEMETRY=1/DO_NOT_TRACK=1/ARCHIFY_UPDATE_CHECK_DISABLED=1, pinned tested range (Archify &gt;=3.4 &lt;4, MWG &gt;=1.0 &lt;2), advisory exit 0.</note-2>
+    <note-3>CLI surface: mygrace integrations status [--path .] [--format text|json]; env: MYGRACE_INTEGRATIONS, MYGRACE_OCTOCODE_BIN, MYGRACE_ARCHIFY_BIN, MYGRACE_AGENT_REACH, MYGRACE_AGENT_REACH_BIN. Archify pack fallback $DSH_HOME/skills/archify/bin/archify.mjs; bridge docs/harness/archify-bridge.md. Agent-Reach tests live in test/grace-integrations.test.ts (v4.22.0).</note-3>
   </notes>
 </V-M-INTEGRATIONS>

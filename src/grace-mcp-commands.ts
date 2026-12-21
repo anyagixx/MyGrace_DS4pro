@@ -635,7 +635,7 @@ export const TOOLS: readonly ToolDefinition[] = [
     description:
       "Export the docs graph as deterministic Archify IR (architecture/workflow/tree): JSON IR, Mermaid flowchart (architecture), " +
       "or standalone HTML rendered by the optional Archify CLI (writes IR/HTML/receipt only when format=html). " +
-      "`check:true` verifies the committed IR is current without writing. " +
+      "`check:true` verifies the committed IR is current without writing; `checkArtifacts:true` verifies local gitignored HTML/receipts against it. " +
       ROOT_NOTE,
     inputSchema: {
       type: "object",
@@ -646,6 +646,7 @@ export const TOOLS: readonly ToolDefinition[] = [
         out: { type: "string", description: "Project-relative HTML output path (format=html; default integrations.archify.outputDir/architecture.html).", minLength: 1 },
         quality: { type: "string", enum: ["standard", "showcase"], default: "standard", description: "Archify quality profile." },
         check: { type: "boolean", default: false, description: "Only verify that the committed IR matches the current docs graph." },
+        checkArtifacts: { type: "boolean", default: false, description: "Verify local HTML/receipt artifacts match the current committed IR (skips absent artifacts)." },
       },
     },
     rootArg: "path",
@@ -658,6 +659,7 @@ export const TOOLS: readonly ToolDefinition[] = [
       const quality = stringArg(args, "quality");
       if (quality !== undefined && quality !== "standard") cmd.push("--quality", quality);
       if (booleanFlag(args, "check")) cmd.push("--check");
+      if (booleanFlag(args, "checkArtifacts")) cmd.push("--check-artifacts");
       return cmd;
     },
   },

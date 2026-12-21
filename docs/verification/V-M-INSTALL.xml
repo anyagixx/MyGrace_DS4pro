@@ -24,6 +24,8 @@
     <scenario-15 kind="failure">When no active session/path exists the panel falls back to the existing resolution; a non-MyGRACE or invalid ?path= returns a clear error, not stale data.</scenario-15>
     <scenario-12 kind="success">setup install --pstack extracts the pinned pstack 0.15.51 archive to $DSH_HOME/pstack-pack, installs one bridge skill with the pack path rewritten for the chosen DSH home, leaves core skills/MCP unchanged, is idempotent, and --uninstall --pstack removes the managed pack and bridge.</scenario-12>
     <scenario-13 kind="failure">setup install --pstack refuses an existing unmanaged or differently pinned pstack-pack without overwriting it, and dry-run writes no pack or bridge.</scenario-13>
+    <scenario-16 kind="success">setup install --archify installs the pinned Archify 3.4.0 pack (archify + archify-pr + legal metadata) under $DSH_HOME, is dry-run safe and idempotent, leaves core 17 skills/MCP/trust unchanged, and --uninstall --archify removes only managed paths.</scenario-16>
+    <scenario-17 kind="failure">setup install --archify refuses unmanaged or differently versioned Archify skill/metadata directories without overwriting them; no archive pack is installed unless --archify is passed.</scenario-17>
   </scenarios>
 
   <required-log-markers>
@@ -33,13 +35,16 @@
   <counterexamples>
     <counterexample scenario="scenario-2" baseline="fail" evidence="test/grace-install.test.ts: 'malformed YAML throws a ConfigError with exit code 2 and a refusal hint' and 'unparseable user YAML exits 2 and writes nothing (fatal preflight)' assert refusal before edits; 'ENOEXEC package manager fails the requested component with an actionable error' asserts a non-zero failed component" />
     <counterexample scenario="scenario-13" baseline="fail" evidence="test/grace-install.test.ts: 'refuses an unmanaged existing pstack-pack and leaves it untouched' asserts PSTACK_PACK_UNMANAGED and preserved files; '--dry-run plans pstack without writing the pack or bridge' asserts no pack/bridge written" />
+    <counterexample scenario="scenario-16" baseline="fail" evidence="test/grace-install.test.ts: 'installs the pinned Archify 3.4.0 pack, keeps core skills/MCP, and is idempotent', '--dry-run plans Archify...', '--uninstall --archify...' and CLI routing test assert install/uninstall/dry-run behavior" />
+    <counterexample scenario="scenario-17" baseline="fail" evidence="test/grace-install.test.ts: 'refuses an unmanaged existing skills/archify...' and 'refuses unmanaged metadata and differently versioned managed Archify skill markers' assert ARCHIFY_PACK_UNMANAGED/ARCHIFY_PACK_VERSION and preserved files" />
   </counterexamples>
 
-  <evidence source="internal self-review; independent review NOT PERFORMED (docs/reviews/Phase-5.md)" generatedAt="2026-12-21">
-    <item>Source-level self-review of test/grace-install.test.ts, test/grace-install-e2e.test.ts and test/grace-panel.test.ts: malformed/read-only profile, byte-identical uninstall, panel failure matrix and pstack refusal paths are asserted; no independent verification performed.</item>
+  <evidence source="internal self-review; independent review NOT PERFORMED (docs/reviews/Phase-8.md)" generatedAt="2026-12-21">
+    <item>Direct runs: bun test test/grace-install.test.ts passed 86 tests and test/grace-install-e2e.test.ts passed 12 tests; malformed/read-only profile, byte-identical uninstall, panel failure matrix, pstack and Archify pack install/dry-run/unmanaged-refusal/uninstall paths asserted; no independent verification performed.</item>
   </evidence>
 
   <notes>
+    <note-5>Archify installer coverage: --archify installs the pinned 3.4.0 pack (archify + archify-pr, metadata, wrapper) from the offline bundled archive; dry-run/idempotent; unmanaged/wrong-version targets refused; --uninstall --archify removes managed paths only; core 17 skills/MCP/trust unchanged; pstack behavior unchanged.</note-5>
     <note-4>pstack installer coverage lives in test/grace-install.test.ts: pinned archive/pin/adapter/license extraction, bridge path rewriting, core-skill coexistence, idempotent reinstall, uninstall, dry-run and unmanaged-pack refusal. Archive extraction uses system `tar`, like the managed TrendRadar installer; tests are POSIX-only (skip on win32).</note-4>
     <note-1>Covered by test/grace-install.test.ts, test/grace-install-e2e.test.ts, test/grace-panel.test.ts (installer tests include the pstack assertions; the panel suite uses a React hooks harness for workspace/worktree switching and stale-response abort).</note-1>
     <note-3>v4.5.0: --node row shape is unit-tested; installed smoke uses dist/grace-mcp.mjs + node.</note-3>

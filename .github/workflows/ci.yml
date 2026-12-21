@@ -1,8 +1,9 @@
 # MyGRACE CI — release gates from ROADMAP.md §6.
 #
 # Jobs: typecheck (bun + node 26 matrix), tests, Linux/Windows/macOS OS matrix, multi-language, demo lint, documentation and
-# marketplace truth checks, pack-smoke, generated-asset drift. The packaged
-# tarball is exercised by pack-smoke; nothing here publishes anything.
+# marketplace truth checks, pack-smoke, generated-asset drift and the real
+# Archify binary smoke from the bundled pinned pack. The packaged tarball is
+# exercised by pack-smoke; nothing here publishes anything.
 # Every `uses:` reference is pinned to a full 40-hex commit SHA (checked by
 # test/supply-chain.test.ts); the SBOM is generated and drift-checked in truth-checks.
 name: ci
@@ -159,3 +160,30 @@ jobs:
         run: bun run scripts/gen-example.ts --check
       - name: generated DSH skill package is in sync
         run: bun run scripts/gen-dsh-skill-mygrace.ts --check
+
+  archify-smoke:
+    name: Archify real-binary smoke (bundled pack)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "26"
+      - run: bun install --frozen-lockfile
+      - name: Verify bundled Archify pack archive SHA-256
+        shell: bash
+        run: |
+          printf '%s  %s\n' "18d05a3418427c50fd0e49cfb98e8dbd26f3118a24feb8674ebdda2ea15de002" "packages/archify-pack/assets/archify-pack-3.4.0.tgz" | sha256sum --check --strict -
+      - name: Extract bundled Archify pack into RUNNER_TEMP
+        shell: bash
+        run: |
+          rm -rf "${RUNNER_TEMP}/archify-pack"
+          mkdir -p "${RUNNER_TEMP}/archify-pack"
+          tar -xzf packages/archify-pack/assets/archify-pack-3.4.0.tgz -C "${RUNNER_TEMP}/archify-pack"
+          test -f "${RUNNER_TEMP}/archify-pack/archify/bin/archify.mjs"
+      - name: Real Archify smoke (validate/deliver architecture, tree, workflow; committed IRs current)
+        shell: bash
+        run: MYGRACE_ARCHIFY_BIN="$RUNNER_TEMP/archify-pack/archify/bin/archify.mjs" bun run test:integrations:archify

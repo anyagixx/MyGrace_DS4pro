@@ -1,8 +1,8 @@
 <!-- Module contract for M-INSTALL. Target 30-80 lines (sizeBudgets.module); keep it a contract, not an implementation log. -->
 <M-INSTALL NAME="DeepSeek Harness installer" TYPE="INTEGRATION" STATUS="done">
-  <purpose>Install/uninstall MyGRACE into DeepSeek Harness with validated, atomic config edits and honest exit codes (ADR-7); since v1.3 the `--panel` component is a LIVE status card, not a placeholder (W4.1); since v4.22.0 the panel follows the active DSH workspace/worktree session cwd instead of only a globally remembered project; since Phase 2 the opt-in `--pstack` flag installs the pinned pstack companion pack and its single bridge skill without changing core skills. Since v4.10.0 also installs/removes managed git hooks (`setup hooks`).</purpose>
+  <purpose>Install/uninstall MyGRACE into DeepSeek Harness with validated, atomic config edits and honest exit codes (ADR-7); since v1.3 the `--panel` component is a LIVE status card, not a placeholder (W4.1); since v4.22.0 the panel follows the active DSH workspace/worktree session cwd instead of only a globally remembered project; since Phase 2 the opt-in `--pstack` flag installs the pinned pstack companion pack and its single bridge skill without changing core skills; since Phase-8 the opt-in `--archify` flag installs the pinned Archify 3.4.0 skill pack (archify + archify-pr) without changing core skills. Since v4.10.0 also installs/removes managed git hooks (`setup hooks`).</purpose>
   <path>src/grace-install.ts</path>
-  <depends>M-ERRORS</depends>
+  <depends>M-ERRORS,M-ARCHIFY-PACK</depends>
   <verification-ref>V-M-INSTALL</verification-ref>
 
   <annotations>
@@ -10,6 +10,8 @@
     <export-PANEL_ENTRY_ID PURPOSE="Loader row id for the status panel." />
     <fn-installPstack PURPOSE="Extract the pinned pstack 0.15.51 archive to $DSH_HOME/pstack-pack and install the rewritten bridge skill; refuse unmanaged existing directories." />
     <fn-uninstallPstack PURPOSE="Remove only the managed pstack pack and bridge; leave unmanaged folders alone." />
+    <fn-installArchify PURPOSE="Install the opt-in pinned Archify 3.4.0 pack (archify + archify-pr skills, legal metadata, wrapper); map pack problems to InstallProblem." />
+    <fn-uninstallArchify PURPOSE="Remove only managed Archify skills/metadata; leave unmanaged directories untouched." />
     <fn-dshHome PURPOSE="Resolve $DSH_HOME or ~/.dsh." />
     <fn-skillSourceDirs PURPOSE="Canonical grace-* skill directories shipped with this package." />
     <fn-mcpPatchRow PURPOSE="MCP loader row in the exact shape DSH expects (Bun/TS by default; --node uses node + dist/grace-mcp.mjs)." />
@@ -24,6 +26,7 @@
   </annotations>
 
   <CrossLink to="M-ERRORS" relation="typed failures and exit codes" />
+  <CrossLink to="M-ARCHIFY-PACK" relation="pinned Archify 3.4.0 install/uninstall and unmanaged-target refusal" />
 
   <contract>
     <purpose>Install/uninstall MyGRACE into DeepSeek Harness with validated, atomic config edits and honest exit codes (ADR-7, W1.4).</purpose>
@@ -41,6 +44,7 @@
   </contract>
 
   <notes>
+    <note-7>v4.28.0/Phase-8: `setup install --archify` / `--uninstall --archify` install/remove the offline pinned Archify 3.4.0 pack; off by default; dry-run/idempotent; unmanaged/wrong-version targets refused; core 17 skills, MCP and trust unchanged.</note-7>
     <note-6>v4.23/Phase 2: `setup install --pstack` is opt-in; it extracts packages/pstack-pack/assets/pstack-0.15.51.tgz into $DSH_HOME/pstack-pack (3.2 MB archive; full upstream pack + DSH_ADAPTER.md + PSTACK_PIN.json) and copies skills/pstack/SKILL.md to $DSH_HOME/skills/pstack with the pack path rewritten for the chosen DSH home. It refuses unmanaged or differently pinned existing packs; dry-run plans only; reinstall is idempotent; `--uninstall --pstack` removes both. Core skills, counts, MCP and trust are unchanged; no network access.</note-6>
     <note-3>v4.10.3: setup guard stats reads local .mygrace/audit.log for edit coverage (M1), bypasses (M3) and gate clears; guard plugin 0.2.0 logs guard_edit/warn/deny/bypass/gate_cleared; pilot protocol in docs/guard-pilot.md.</note-3>
     <note-2>v4.10.2: setup ci writes marker-managed .github/workflows/mygrace.yml that downloads the pinned release tarball and runs `dist/grace.mjs ci` (Node 26, trust-free); refuses unmanaged workflow without --force (backup kept); remove only touches managed workflow.</note-2>

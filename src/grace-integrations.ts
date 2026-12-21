@@ -11,11 +11,13 @@
  *
  * Detection order (ADR-9): integrations.<id>.enabled=false / MYGRACE_INTEGRATIONS=off →
  * kill switch; then bin: config → MYGRACE_OCTOCODE_BIN / MYGRACE_ARCHIFY_BIN → PATH.
+ * Archify then falls back to the pack installed by `mygrace setup install --archify`
+ * at `$DSH_HOME/skills/archify/bin/archify.mjs` (version read from package.json).
  */
 
 // START_MODULE_CONTRACT
 //   PURPOSE: Detect, version-check and describe optional external tools (Octocode, Archify, Modern Web Guidance, TrendRadar, Agent-Reach) for the CLI, MCP and doctor surfaces.
-//   SCOPE: read-only probes — PATH scan, `<bin> --version`; no project writes, no network, no execution of integration features.
+//   SCOPE: read-only probes — PATH scan, `<bin> --version`/`agent-reach version`, and Archify package.json reads; no project writes, no network, no execution of integration features.
 //   DEPENDS: grace-config, grace-common, grace-errors, grace-test (output format/run outcome), node:child_process, node:fs, node:path
 //   LINKS: ROADMAP.md (ADR-9), INTEGRATION-PLAN.md (Wave 5/6)
 // END_MODULE_CONTRACT
@@ -42,12 +44,16 @@
 //   ranges, scrubbed child env and `mygrace integrations status` (advisory, exit 0).
 //   v4.27.0 (Phase-7) — integrationChildEnv forces DISABLE_TELEMETRY=1 and DO_NOT_TRACK=1
 //   after extras; Modern Web Guidance install hint pins modern-web-guidance@1.0.5.
+//   v4.28.0 (Phase-8) — Archify tested range narrowed to >=3.4 <4; detects the
+//   pack-installed $DSH_HOME/skills/archify/bin/archify.mjs, reads its package.json
+//   version without spawning --version, and points hints at setup install --archify
+//   plus docs/harness/archify-bridge.md.
 // END_CHANGE_SUMMARY
 
 import { defineCommand } from "citty";
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { delimiter, isAbsolute, join, resolve } from "node:path";
+import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { tryFindProjectRoot } from "./grace-common";
 import { tryLoadConfig } from "./grace-config";
 import type { IntegrationSettings, MyGraceConfig, TrendRadarIntegrationSettings } from "./grace-config";
@@ -285,9 +291,10 @@ export function integrationChildEnv(
   env.HOME = sourceEnv.HOME ?? env.HOME ?? "";
   env.TMPDIR = sourceEnv.TMPDIR ?? env.TMPDIR ?? "";
   // Never phone home from a renderer/analyzer started by MyGRACE.
-  env.ARCHIFY_UPDATE_CHECK_DISABLED = "1";
   env.RUST_LOG = "error";
   Object.assign(env, extra);
+  // Archify's update check must stay disabled even if a caller passes an extra.
+  env.ARCHIFY_UPDATE_CHECK_DISABLED = "1";
   // Modern Web Guidance honours these upstream telemetry opt-out variables.
   // Force them after extras so callers cannot re-enable telemetry via `extra`.
   env.DISABLE_TELEMETRY = "1";
@@ -361,10 +368,66 @@ function octocodeHint(settings: IntegrationSettings, error: string | null): stri
 
 function archifyHint(settings: IntegrationSettings): string {
   return (
-    `Install the Archify skill (https://github.com/tt-a1i/archify) and point ` +
-    `${INTEGRATION_ENV.archifyBin} at its bin/archify.mjs; MyGRACE expects ${settings.versionRange}. ` +
-    `Diagrams are optional — JSON/Mermaid output works without it.`
+    `Optional: install Archify ${settings.versionRange} with \`mygrace setup install --archify\` ` +
+    `(offline pinned pack; see docs/harness/archify-bridge.md), put its bin/archify.mjs on PATH, ` +
+    `or set ${INTEGRATION_ENV.archifyBin}. Diagrams are optional — JSON/Mermaid output works without it.`
   );
+}
+
+function archifyUnsupportedHint(settings: IntegrationSettings, version: string): string {
+  return (
+    `Detected Archify ${version} but the tested range is ${settings.versionRange}; ` +
+    `run \`mygrace setup install --archify\` or install a supported 3.4.x release ` +
+    `(see docs/harness/archify-bridge.md).`
+  );
+}
+
+/** Resolve `$DSH_HOME` (default `$HOME/.dsh`); null when neither is available. */
+function dshHomeDir(env: NodeJS.ProcessEnv): string | null {
+  const explicit = env.DSH_HOME?.trim();
+  if (explicit !== undefined && explicit !== "") return explicit;
+  const home = env.HOME?.trim() || env.USERPROFILE?.trim() || "";
+  return home === "" ? null : join(home, ".dsh");
+}
+
+/**
+ * Archify pack fallback: `$DSH_HOME/skills/archify/bin/archify.mjs`, installed
+ * only by an explicit `mygrace setup install --archify`. Checked after config/env/PATH.
+ */
+function archifyPackBin(env: NodeJS.ProcessEnv): string | null {
+  const dshHome = dshHomeDir(env);
+  if (dshHome === null) return null;
+  const candidate = resolve(dshHome, "skills", "archify", "bin", "archify.mjs");
+  return existsSync(candidate) ? candidate : null;
+}
+
+/**
+ * Read the Archify version from the skill package.json instead of spawning an
+ * unsupported `--version` probe. Checks one level above `bin/archify.mjs` (skill
+ * layout) and the script's own directory (generic `.mjs` near package.json).
+ */
+function readArchifyPackageVersion(bin: string): VersionTuple | null {
+  const candidates = [
+    resolve(dirname(bin), "..", "package.json"),
+    resolve(dirname(bin), "package.json"),
+  ];
+  const seen = new Set<string>();
+  for (const file of candidates) {
+    if (seen.has(file)) continue;
+    seen.add(file);
+    if (!existsSync(file)) continue;
+    try {
+      const parsed = JSON.parse(readFileSync(file, "utf-8")) as { name?: unknown; version?: unknown };
+      if (parsed === null || typeof parsed !== "object" || parsed.name !== "archify" || typeof parsed.version !== "string") {
+        continue;
+      }
+      const version = parseVersionText(parsed.version);
+      if (version !== null) return version;
+    } catch {
+      // Invalid/unreadable package.json: keep the legacy existence-only behavior.
+    }
+  }
+  return null;
 }
 
 /**
@@ -570,6 +633,13 @@ export function resolveIntegration(
     bin = findExecutableOnPath(executableNameFor(id), env);
     source = bin === null ? null : "path";
   }
+  if (bin === null && id === "archify") {
+    const packBin = archifyPackBin(env);
+    if (packBin !== null) {
+      bin = packBin;
+      source = "path";
+    }
+  }
   if (bin === null && id === "modern-web-guidance") {
     const cached = findNpxCachedPackage("modern-web-guidance", env);
     if (cached !== null) {
@@ -616,15 +686,32 @@ export function resolveIntegration(
     };
   }
 
-  // Archify: the entry point is a Node script; existence is the detection signal
-  // (version probing arrives with the diagram adapter in v1.5).
+  // Archify: read the version from the skill package.json when present (never
+  // spawn `--version`, which upstream Archify does not support). Wrappers or
+  // scripts without a readable package.json keep the legacy existence-only
+  // contract (`checked: "exists"`, treated as available/supported).
+  const packageVersion = readArchifyPackageVersion(bin);
+  if (packageVersion === null) {
+    return {
+      ...base,
+      checked: "exists",
+      available: true,
+      supported: true,
+      bin,
+      source,
+    };
+  }
+  const version = packageVersion.join(".");
+  const supported = versionSatisfies(packageVersion, settings.versionRange);
   return {
     ...base,
-    checked: "exists",
+    checked: "version",
     available: true,
-    supported: true,
+    supported,
     bin,
     source,
+    version,
+    hint: supported ? null : archifyUnsupportedHint(settings, version),
   };
 }
 // END_BLOCK_DETECTION

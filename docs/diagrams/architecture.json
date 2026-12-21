@@ -3,7 +3,7 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "MyGRACE — MyGRACE",
-    "subtitle": "39 modules · 156 dependencies · 39 verifications",
+    "subtitle": "40 modules · 158 dependencies · 40 verifications",
     "output": "architecture.html",
     "quality_profile": "standard"
   },
@@ -16,6 +16,21 @@
       "tag": "V-M-AGENT-REACH",
       "pos": [
         3025,
+        180
+      ],
+      "size": [
+        453,
+        72
+      ]
+    },
+    {
+      "id": "M-ARCHIFY-PACK",
+      "type": "external",
+      "label": "Archify companion pack",
+      "sublabel": "INTEGRATION · done",
+      "tag": "V-M-ARCHIFY-PACK",
+      "pos": [
+        733,
         180
       ],
       "size": [
@@ -106,7 +121,7 @@
       "tag": "V-M-CONFIG",
       "pos": [
         733,
-        180
+        332
       ],
       "size": [
         453,
@@ -240,7 +255,7 @@
       "sublabel": "INTEGRATION · done",
       "tag": "V-M-INSTALL",
       "pos": [
-        733,
+        1306,
         332
       ],
       "size": [
@@ -301,7 +316,7 @@
       "tag": "V-M-LINT-GIT",
       "pos": [
         1306,
-        332
+        484
       ],
       "size": [
         453,
@@ -496,7 +511,7 @@
       "tag": "V-M-SHARD",
       "pos": [
         1306,
-        484
+        636
       ],
       "size": [
         453,
@@ -632,6 +647,7 @@
       "label": "Integrations",
       "wraps": [
         "M-AGENT-REACH",
+        "M-ARCHIFY-PACK",
         "M-CODE-GRAPH",
         "M-DIAGRAM",
         "M-GUIDANCE",
@@ -676,6 +692,11 @@
       "id": "M-AGENT-REACH-to-M-INTEGRATIONS",
       "from": "M-AGENT-REACH",
       "to": "M-INTEGRATIONS"
+    },
+    {
+      "id": "M-ARCHIFY-PACK-to-M-ERRORS",
+      "from": "M-ARCHIFY-PACK",
+      "to": "M-ERRORS"
     },
     {
       "id": "M-CAPSULE-to-M-TEST",
@@ -743,9 +764,9 @@
       "to": "M-COMMON"
     },
     {
-      "id": "M-INSTALL-to-M-ERRORS",
+      "id": "M-INSTALL-to-M-ARCHIFY-PACK",
       "from": "M-INSTALL",
-      "to": "M-ERRORS"
+      "to": "M-ARCHIFY-PACK"
     },
     {
       "id": "M-INSTALL-FS-to-M-ERRORS",
@@ -853,16 +874,16 @@
       "dot": "cyan",
       "title": "Graph",
       "items": [
-        "39 modules · 156 declared dependencies",
-        "35 primary edges drawn · 7 phases · 39 verifications"
+        "40 modules · 158 declared dependencies",
+        "36 primary edges drawn · 8 phases · 40 verifications"
       ]
     },
     {
       "dot": "emerald",
       "title": "Verification",
       "items": [
-        "39/39 modules reference a verification file",
-        "52 declared test files"
+        "40/40 modules reference a verification file",
+        "53 declared test files"
       ]
     },
     {

@@ -1,0 +1,37 @@
+<!-- Canonical verification entry. <module-checks> is read by mygrace verify; commands are trust-gated (run `mygrace trust` after review). -->
+<V-M-ARCHIFY-PACK MODULE="M-ARCHIFY-PACK" PRIORITY="high" STATUS="done">
+  <test-files>
+    <file>test/grace-archify-pack.test.ts</file>
+  </test-files>
+
+  <module-checks>
+    <check-1>bun test test/grace-archify-pack.test.ts</check-1>
+  </module-checks>
+
+  <scenarios>
+    <scenario-1 kind="success">`setup install --archify` semantics: from the bundled pinned archive, install archify + archify-pr skills to $DSH_HOME/skills, legal metadata to $DSH_HOME/archify-pack and a mygrace-archify wrapper that disables Archify update checks; archive SHA-256 and pin match; both SKILL.md and package versions exist; reinstall is idempotent; dry-run writes nothing.</scenario-1>
+    <scenario-2 kind="failure">Unmanaged existing archify/archify-pr or metadata directories, a different managed version, an archive for another commit/hash, and unsafe tar entries are refused with coded problems; no existing files are overwritten or deleted.</scenario-2>
+    <scenario-3 kind="success">Uninstall removes only the managed pinned skills and metadata, leaves unmanaged directories in place, reports nothing-to-remove when absent, and dry-run plans only.</scenario-3>
+    <scenario-4 kind="failure">Missing archive and extraction failure produce actionable ARCHIFY_PACK_* problems; tests use temp directories and local fixtures, never the network.</scenario-4>
+  </scenarios>
+
+  <required-log-markers>
+    <marker-1>No runtime log markers; behavior is asserted through actions/problems, installed files, markers and exit codes.</marker-1>
+  </required-log-markers>
+
+
+  <counterexamples>
+    <counterexample scenario="scenario-2" baseline="fail" evidence="test/grace-archify-pack.test.ts: 'refuses unmanaged skill and metadata targets...', 'refuses managed targets with a different pinned version...', 'rejects an archive whose bytes do not match...', 'rejects an archive with unexpected root entries...' assert coded problems and preserved files/no writes" />
+    <counterexample scenario="scenario-3" baseline="fail" evidence="test/grace-archify-pack.test.ts: 'uninstalls managed skills and metadata only, plans on dry-run, and is idempotent' asserts managed-only removal and dry-run plans" />
+    <counterexample scenario="scenario-4" baseline="fail" evidence="test/grace-archify-pack.test.ts: 'reports ARCHIFY_PACK_ARCHIVE_MISSING...' and 'reports ARCHIFY_PACK_EXTRACT_FAILED...' assert coded failure/cleanup" />
+  </counterexamples>
+
+  <evidence source="internal self-review; independent review NOT PERFORMED (docs/reviews/Phase-8.md)" generatedAt="2026-12-21">
+    <item>Direct run: bun test test/grace-archify-pack.test.ts passed 13 tests (127 expects); real bundled archive 18d05a34... installs both skills, markers, metadata, licenses and wrapper; unmanaged/wrong-version/hash/slip/dry-run/uninstall cases use temp dirs; no network; no independent verification performed.</item>
+  </evidence>
+
+  <notes>
+    <note-1>Covered by test/grace-archify-pack.test.ts (13 tests, 127 expects); uses the actual bundled asset plus temp directories and generated fixture archives; no network.</note-1>
+    <note-2>No network; access is no broader than $DSH_HOME plus the bundled asset; upstream licenses/notices are copied unchanged.</note-2>
+  </notes>
+</V-M-ARCHIFY-PACK>

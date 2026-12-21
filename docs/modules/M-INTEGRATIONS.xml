@@ -13,7 +13,7 @@
     <export-parseVersionRange PURPOSE="Space-separated comparator list (>=0.29 <0.30, >=3.2 <4) into typed comparators." />
     <export-versionSatisfies PURPOSE="Range membership; unknown versions never satisfy a range." />
     <export-findExecutableOnPath PURPOSE="PATH scan with POSIX exec-bit and Windows extension rules; no shell." />
-    <export-integrationChildEnv PURPOSE="Scrubbed child environment (PATH/HOME/TMPDIR + explicit vars); no secrets, no update checks; forces DISABLE_TELEMETRY=1 and DO_NOT_TRACK=1 after extras so external tools cannot phone home by default." />
+    <export-integrationChildEnv PURPOSE="Scrubbed child environment (PATH/HOME/TMPDIR + explicit vars); no secrets; forces DISABLE_TELEMETRY=1, DO_NOT_TRACK=1 and ARCHIFY_UPDATE_CHECK_DISABLED=1 after extras so external tools cannot phone home/update-check by default." />
     <export-resolveIntegration PURPOSE="config.bin → env bin → PATH, then version probe (--version or Agent-Reach version) and tested-range check; never throws for missing/broken tools." />
     <export-buildIntegrationsStatus PURPOSE="Status payload for CLI, MCP and doctor; includes the kill-switch and both tool entries." />
     <export-integrationFindings PURPOSE="ADR-3 findings: info when optional, warning when enabled:true; info-only entries never change exit codes." />
@@ -43,9 +43,9 @@
   <notes>
     <note-1>ADR-9: allowlist only, argv-only, shell:false, timeouts, scrubbed env; external output is untrusted data and is never executed.</note-1>
     <note-2>Pinned tested ranges: octocode >=0.29 &lt;0.30, archify >=3.2 &lt;4, modern-web-guidance >=1.0 &lt;2, trendradar >=6.12 &lt;6.13 / mcp >=4.2 &lt;4.3, agentReach >=1.6 &lt;1.7. Out-of-range tools are reported, never used. v4.20.0: when trendradar root is unset, an existing managed installDir is auto-detected (managed=true).</note-2>
-    <note-3>Modern Web Guidance is detected as a global binary, a config/env entry, or an npx-cache package (`npx --no-install`; no download).</note-3>
+    <note-3>Modern Web Guidance is detected as a global binary, a config/env entry, or an npx-cache package (`npx --no-install`; no download). Archify is detected via config → env → PATH, then $DSH_HOME/skills/archify/bin/archify.mjs; its version is read from package.json without spawning `--version` (3.4.x accepted, out-of-range reported).</note-3>
     <note-4>MYGRACE_INTEGRATIONS=off disables every adapter for reproducible CI (release gate G13); the status command itself always exits 0.</note-4>
     <note-5>No network in detection: only a local version probe (`--version`; Agent-Reach uses `version`, which reads no account/network state); the adapter session uses the same scrubbed env. Agent-Reach detection is advisory and its management/login commands are never exposed.</note-5>
-    <note-6>Child env forces `DISABLE_TELEMETRY=1` and `DO_NOT_TRACK=1` after caller extras so guidance packs and lint providers cannot leak upstream telemetry; MWG hint/examples pin 1.0.5 while range remains &gt;=1.0 &lt;2; bridge: docs/harness/modern-web-guidance-bridge.md.</note-6>
+    <note-6>Child env forces `DISABLE_TELEMETRY=1`, `DO_NOT_TRACK=1` and `ARCHIFY_UPDATE_CHECK_DISABLED=1` after caller extras; MWG hint/examples pin 1.0.5 (range &gt;=1.0 &lt;2; bridge docs/harness/modern-web-guidance-bridge.md); Archify pack/bridge in docs/harness/archify-bridge.md.</note-6>
   </notes>
 </M-INTEGRATIONS>

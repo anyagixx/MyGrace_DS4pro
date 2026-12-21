@@ -1,6 +1,6 @@
 <!-- Module contract for M-DIAGRAM. Target 30-80 lines (sizeBudgets.module); keep it a contract, not an implementation log. -->
 <M-DIAGRAM NAME="Diagram exporter" TYPE="INTEGRATION" STATUS="done">
-  <purpose>Export the docs graph as deterministic Archify architecture IR, a dependency-free Mermaid flowchart, or standalone HTML rendered by the optional Archify CLI (ADR-9), with a machine receipt and an IR staleness gate.</purpose>
+  <purpose>Export the docs graph as deterministic Archify architecture IR (workflow schema_version 2 for Archify 3.4 readable layout), a dependency-free Mermaid flowchart, or standalone HTML rendered by the optional Archify CLI (ADR-9), with a machine receipt, IR staleness gate and local-artifact freshness check.</purpose>
   <path>src/grace-diagram.ts</path>
   <depends>M-COMMON,M-CONFIG,M-ERRORS,M-INTEGRATIONS,M-LINT,M-SHARD,M-TEST,M-XML</depends>
   <verification-ref>V-M-DIAGRAM</verification-ref>
@@ -9,13 +9,13 @@
     <export-DIAGRAM_FINDING_CODES PURPOSE="Stable codes: DIAGRAM_STALE, DIAGRAM_VALIDATION_FAILED, DIAGRAM_DELIVERY_FAILED (+ INTEGRATION_* reuse for a missing tool)." />
     <export-buildArchitectureDiagram PURPOSE="docs graph → schema_version 1 architecture IR: components (modules), boundaries (module TYPE groups), primary-dependency backbone connections, cards, deterministic pos/size and graph sha256." />
     <export-buildTreeDiagram PURPOSE="project → capability groups (module TYPE) → modules hierarchy IR (parent-linked nodes, deterministic layout)." />
-    <export-buildWorkflowDiagram PURPOSE="plan phases → workflow IR: one lane per phase, nodes in columns 1–5, sequential bottom→top edges, explicit aggregation beyond five phases." />
+    <export-buildWorkflowDiagram PURPOSE="plan phases → workflow schema_version 2 IR: one lane per phase, nodes in columns 1–5, sequential bottom→top edges, explicit aggregation beyond five phases (schema 2 needed for Archify 3.4 readable layout)." />
     <export-buildDiagram PURPOSE="Dispatch architecture/workflow/tree builders for the CLI and MCP surfaces." />
     <export-renderMermaid PURPOSE="Dependency-free flowchart over the FULL declared dependency graph (not only the backbone)." />
-    <export-diagramCommand PURPOSE="mygrace diagram [--kind architecture|workflow|tree] [--format text|json|html|mermaid] [--out <html>] [--quality standard|showcase] [--check]; JSON/Mermaid (architecture) need no Archify, HTML requires validated/delivered Archify." />
+    <export-diagramCommand PURPOSE="mygrace diagram [--kind architecture|workflow|tree] [--format text|json|html|mermaid] [--out <html>] [--quality standard|showcase] [--check] [--check-artifacts]; JSON/Mermaid (architecture) need no Archify, HTML requires validated/delivered Archify, --check-artifacts validates local HTML/receipts against committed IR." />
   </annotations>
 
-  <CrossLink to="M-INTEGRATIONS" relation="Archify detection, pinned tested range (>=3.2 <4) and scrubbed child env come from ADR-9 registry" />
+  <CrossLink to="M-INTEGRATIONS" relation="Archify detection, pinned tested range (>=3.4 <4), pack fallback and scrubbed child env come from ADR-9 registry" />
   <CrossLink to="M-SHARD" relation="shard-transparent graph reads" />
   <CrossLink to="M-LINT" relation="lint counts feed the diagram cards; diagram never runs in the lint/ci gate" />
 
@@ -26,15 +26,17 @@
       <param name="config" type="MyGraceConfig" description="Provides integrations.archify outputDir/timeout." />
       <param name="kind" type="architecture|workflow|tree" description="Diagram kind; workflow maps plan phases, tree maps the capability hierarchy." />
       <param name="format" type="text|json|html|mermaid" description="Output mode; html additionally requires a detected Archify CLI." />
-      <param name="out" type="string?" description="Project-relative .html path; default <integrations.archify.outputDir>/architecture.html." />
+      <param name="out" type="string?" description="Project-relative .html path; default <integrations.archify.outputDir>/architecture.html. With --format json it refreshes the matching .json IR without Archify." />
+      <param name="checkArtifacts" type="boolean?" description="Verify local HTML/receipt artifacts against committed IR; skip absent artifacts; report DIAGRAM_STALE on mismatch." />
     </inputs>
     <outputs>
       <param name="ir" type="DiagramIr" description="Archify architecture IR in JSON mode; the committed artifact for --check." />
       <param name="dependencies" type="DiagramConnection[]" description="Full declared module dependency list (JSON mode)." />
       <param name="artifacts" type="object" description="IR, HTML and receipt paths for format=html." />
+      <param name="artifactCheck" type="object" description="--check-artifacts result: per-kind fresh/stale/skipped plus paths and hashes." />
     </outputs>
     <errors>
-      <error code="DIAGRAM_STALE" description="--check: committed IR missing or differs from the current docs graph (exit 1)." />
+      <error code="DIAGRAM_STALE" description="--check: committed IR missing/different; --check-artifacts: local HTML/receipt missing, tampered, invalid or stale against current IR (exit 1)." />
       <error code="DIAGRAM_VALIDATION_FAILED" description="Archify rejected the generated IR — no IR/HTML written (exit 1)." />
       <error code="DIAGRAM_DELIVERY_FAILED" description="Archify accepted the IR but could not deliver HTML; the refreshed IR is kept (exit 1)." />
       <error code="INTEGRATION_UNAVAILABLE" description="format=html without a usable Archify CLI (exit 1, JSON/Mermaid still work)." />
@@ -46,7 +48,7 @@
     <note-1>Archify validates "clean flow": a dense module graph cannot be auto-routed without edges crossing nodes, so HTML shows a legible primary-dependency backbone (one edge per module, dependency-depth layers). JSON and Mermaid always carry the full declared graph; the receipt records declared vs depicted counts.</note-1>
     <note-2>Determinism: components/connections/boundaries/cards are sorted, layout is computed from labels and dependency depth, and the graph sha256 covers only graph inputs — repeated runs produce byte-identical IR.</note-2>
     <note-3>ADR-9: allowlisted `archify validate/deliver` only, argv-only with scrubbed env, timeout from config, output parsed as untrusted JSON; nothing runs during lint/ci.</note-3>
-    <note-4>Tested against Archify CLI 3.2.0 (bundled in @tt-a1i/archify-dsh@1.1.0) and 3.3.x (1.2.0) for all three kinds; full-binary smoke is manual (`bun run test:integrations:archify`), fake-CLI contract is in `bun test`.</note-4>
-    <note-5>v1.7.0 ships all three kinds; mapping rules are validated against real Archify 3.2.0 and 3.3.x.</note-5>
+    <note-4>Tested against Archify CLI 3.4.0 (pinned pack) for all three kinds; real-binary smoke runs in the SHA-pinned CI `archify-smoke` job and release workflow using the bundled archive, while fake-CLI contract is in `bun test`.</note-4>
+    <note-5>v4.28.0/Phase-8: workflow emits schema_version 2 (Archify 3.4 fixed-v1 lane bounds rejected 300px col-5 nodes); architecture/tree stay schema_version 1. `--check-artifacts` verifies gitignored local HTML/receipts against committed IR; `--check` remains IR-only.</note-5>
   </notes>
 </M-DIAGRAM>

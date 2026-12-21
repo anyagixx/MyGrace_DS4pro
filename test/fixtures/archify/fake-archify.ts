@@ -9,11 +9,16 @@
  *   deliver-fail — validate ok, deliver answers `{ok:false}` (delivery failure path)
  *   crash        — prints a non-JSON error and exits 2 (invalid-output path)
  *
+ * The fixture mirrors the real skill layout (`<skill>/bin/archify.mjs`,
+ * `<skill>/bin/archify` wrapper and `<skill>/package.json` with `name:
+ * "archify"` + `version`, default 3.4.0) so Archify's package.json version
+ * detection is exercised without spawning `--version`.
+ *
  * The wrapper is a `#!/bin/sh` script: tests that execute it are POSIX-only.
  * `mjs` is exposed so a separate test can exercise the Node-script runner when
  * `node` is available on PATH.
  */
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -25,10 +30,15 @@ export interface FakeArchify {
   /** Absolute path to the ESM script (for Node-runner tests). */
   mjs: string;
   mode: FakeArchifyMode;
+  /** package.json version (null when the fixture has no package.json). */
+  version: string | null;
+  /** Absolute path to the fixture package.json, or null. */
+  packageJson: string | null;
   cleanup(): void;
 }
 
-const SERVER = String.raw`import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+const SERVER = String.raw`import { createHash } from "node:crypto";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
 const argv = process.argv.slice(2);
@@ -65,10 +75,15 @@ if (mode === "deliver-fail") {
   emit({ schemaVersion: 1, ok: false, command, error: "fake delivery failure" }, 1);
 }
 mkdirSync(dirname(output), { recursive: true });
-writeFileSync(output, "<!doctype html><title>fake archify</title>\n");
+const html = "<!doctype html><title>fake archify</title>\n";
+writeFileSync(output, html);
+const artifact = {
+  sha256: createHash("sha256").update(html).digest("hex"),
+  bytes: Buffer.byteLength(html),
+};
 writeFileSync(
   output.replace(/[.]html$/i, ".delivery.json"),
-  JSON.stringify({ receiptId: "fake-receipt", output, htmlSha256: "deadbeef", bytes: 42 })
+  JSON.stringify({ receiptId: "fake-receipt", output, artifact, bytes: artifact.bytes })
 );
 emit({
   schemaVersion: 1,
@@ -85,12 +100,18 @@ function shellQuote(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`;
 }
 
-export function makeFakeArchify(options: { mode?: FakeArchifyMode } = {}): FakeArchify {
+export function makeFakeArchify(
+  options: { mode?: FakeArchifyMode; version?: string | null } = {}
+): FakeArchify {
   const mode = options.mode ?? "ok";
+  const version = options.version === undefined ? "3.4.0" : options.version;
   const dir = mkdtempSync(join(tmpdir(), "mygrace-fake-archify-"));
-  const mjs = join(dir, "fake-archify.mjs");
+  const skillDir = join(dir, "archify");
+  const binDir = join(skillDir, "bin");
+  mkdirSync(binDir, { recursive: true });
+  const mjs = join(binDir, "archify.mjs");
   writeFileSync(mjs, SERVER.replace("__MODE__", JSON.stringify(mode)), "utf-8");
-  const bin = join(dir, "archify");
+  const bin = join(binDir, "archify");
   writeFileSync(
     bin,
     [
@@ -102,10 +123,16 @@ export function makeFakeArchify(options: { mode?: FakeArchifyMode } = {}): FakeA
     { encoding: "utf-8", mode: 0o755 }
   );
   chmodSync(bin, 0o755);
+  const packageJson = version === null ? null : join(skillDir, "package.json");
+  if (packageJson !== null) {
+    writeFileSync(packageJson, `${JSON.stringify({ name: "archify", version }, null, 2)}\n`);
+  }
   return {
     bin,
     mjs,
     mode,
+    version,
+    packageJson,
     cleanup: () => rmSync(dir, { recursive: true, force: true }),
   };
 }

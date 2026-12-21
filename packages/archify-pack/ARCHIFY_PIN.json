@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "pack": "archify",
+  "version": "3.4.0",
+  "upstreamTag": "v3.4.0",
+  "upstreamCommit": "50e924bcff4a9c89feb831b3ba94539e9cd84f72",
+  "upstreamZipSha256": "559015d0ad1e863ad381d6fe42c0b7362a966a5d3ac41b161681603213dfa799",
+  "skills": [
+    "archify",
+    "archify-pr"
+  ],
+  "upstreamSource": "https://github.com/tt-a1i/archify/releases/tag/v3.4.0"
+}

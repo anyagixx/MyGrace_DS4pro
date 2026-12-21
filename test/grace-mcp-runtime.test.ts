@@ -526,6 +526,27 @@ describe("MCP argument validation", () => {
       "showcase",
       "--check",
     ]);
+    expect(map("mygrace_diagram", { path: P, checkArtifacts: true })).toEqual([
+      "diagram",
+      "--path",
+      P,
+      "--kind",
+      "architecture",
+      "--format",
+      "json",
+      "--check-artifacts",
+    ]);
+    expect(map("mygrace_diagram", { path: P, kind: "workflow", check: true, checkArtifacts: true })).toEqual([
+      "diagram",
+      "--path",
+      P,
+      "--kind",
+      "workflow",
+      "--format",
+      "json",
+      "--check",
+      "--check-artifacts",
+    ]);
     expect(map("mygrace_impact", { path: P, files: "src/a.ts,src/b.ts" })).toEqual([
       "impact",
       "--path",

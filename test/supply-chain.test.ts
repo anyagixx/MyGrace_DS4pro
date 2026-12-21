@@ -5,7 +5,8 @@
  */
 import { afterEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import {
@@ -24,6 +25,13 @@ const REPO_ROOT = resolve(import.meta.dirname, "..");
 const SCRIPT_PATH = join(REPO_ROOT, "scripts", "gen-sbom.ts");
 const CI_WORKFLOW = join(REPO_ROOT, ".github", "workflows", "ci.yml");
 const RELEASE_WORKFLOW = join(REPO_ROOT, ".github", "workflows", "release.yml");
+const ARCHIFY_PACK_DIR = join(REPO_ROOT, "packages", "archify-pack");
+const ARCHIFY_ARCHIVE_RELATIVE = "packages/archify-pack/assets/archify-pack-3.4.0.tgz";
+const ARCHIFY_ARCHIVE = join(REPO_ROOT, ...ARCHIFY_ARCHIVE_RELATIVE.split("/"));
+const ARCHIFY_ARCHIVE_SHA256 = "18d05a3418427c50fd0e49cfb98e8dbd26f3118a24feb8674ebdda2ea15de002";
+const ARCHIFY_PIN_PATH = join(ARCHIFY_PACK_DIR, "ARCHIFY_PIN.json");
+const ARCHIFY_PACK_VERSION = "3.4.0";
+const ARCHIFY_PACK_COMMIT = "50e924bcff4a9c89feb831b3ba94539e9cd84f72";
 
 interface PackageManifest {
   name: string;
@@ -55,6 +63,46 @@ function writeJson(path: string, value: unknown): void {
 
 function readJson<T>(path: string): T {
   return JSON.parse(readFileSync(path, "utf-8")) as T;
+}
+
+function sha256File(path: string): string {
+  return createHash("sha256").update(readFileSync(path)).digest("hex");
+}
+
+/** Run tar without a shell and return stdout, failing loudly on errors. */
+function runTar(args: string[]): string {
+  const result = spawnSync("tar", args, { encoding: "utf-8", timeout: 120_000, maxBuffer: 16 * 1024 * 1024 });
+  if (result.error !== undefined) throw new Error(`tar failed: ${result.error.message}`);
+  if (result.status !== 0) throw new Error(`tar exited ${String(result.status)}: ${(result.stderr ?? "").trim()}`);
+  return result.stdout ?? "";
+}
+
+function listArchiveEntries(archive: string): string[] {
+  return runTar(["-tzf", archive])
+    .split(/\r?\n/u)
+    .map((entry) => entry.trim().replace(/^\.\//u, ""))
+    .filter((entry) => entry !== "");
+}
+
+function archiveFileText(archive: string, entry: string): string {
+  return runTar(["-xOzf", archive, entry]);
+}
+
+function workflowJobBlock(workflow: string, jobId: string): string {
+  const lines = workflow.split("\n");
+  const start = lines.findIndex((line) => line === `  ${jobId}:`);
+  if (start === -1) return "";
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((line) => /^ {2}[A-Za-z0-9_-]+:\s*$/u.test(line));
+  return [lines[start], ...(end === -1 ? rest : rest.slice(0, end))].join("\n");
+}
+
+function workflowStepBlock(workflow: string, stepName: string): string {
+  const marker = `      - name: ${stepName}`;
+  const start = workflow.indexOf(marker);
+  if (start === -1) return "";
+  const next = workflow.indexOf("\n      - ", start + marker.length);
+  return workflow.slice(start, next === -1 ? undefined : next);
 }
 
 function writeInstalledManifest(
@@ -695,5 +743,171 @@ describe("release supply-chain wiring", () => {
     expect(ci).toContain("bun run sbom");
     expect(ci).toContain("bun run sbom:check");
     expect(ci).toContain("SBOM generation and drift check");
+  });
+});
+
+// ─── bundled Archify companion pack ─────────────────────────────────────
+
+describe("bundled Archify companion pack", () => {
+  test("archive exists, exceeds 5 MB and matches the pinned SHA-256", () => {
+    expect(existsSync(ARCHIFY_ARCHIVE)).toBe(true);
+    expect(statSync(ARCHIFY_ARCHIVE).size).toBeGreaterThan(5 * 1024 * 1024);
+    expect(sha256File(ARCHIFY_ARCHIVE)).toBe(ARCHIFY_ARCHIVE_SHA256);
+  });
+
+  test("pin metadata and legal files match upstream Archify 3.4.0", () => {
+    const pin = readJson<Record<string, unknown>>(ARCHIFY_PIN_PATH);
+    expect(pin).toMatchObject({
+      schemaVersion: 1,
+      pack: "archify",
+      version: ARCHIFY_PACK_VERSION,
+      upstreamTag: "v3.4.0",
+      upstreamCommit: ARCHIFY_PACK_COMMIT,
+      upstreamZipSha256: "559015d0ad1e863ad381d6fe42c0b7362a966a5d3ac41b161681603213dfa799",
+      skills: ["archify", "archify-pr"],
+    });
+    // The pin inside the archive must match the colocated copy byte-for-byte
+    // after JSON parsing (the archive is the installation source of truth).
+    expect(JSON.parse(archiveFileText(ARCHIFY_ARCHIVE, "ARCHIFY_PIN.json"))).toEqual(pin);
+
+    for (const legal of ["LICENSE", "LICENSE-MIT", "NOTICE", "THIRD_PARTY_NOTICES.md"]) {
+      const path = join(ARCHIFY_PACK_DIR, legal);
+      expect(existsSync(path)).toBe(true);
+      expect(statSync(path).size).toBeGreaterThan(0);
+    }
+    expect(readFileSync(join(ARCHIFY_PACK_DIR, "LICENSE"), "utf-8")).toContain("Apache License");
+    expect(readFileSync(join(ARCHIFY_PACK_DIR, "LICENSE-MIT"), "utf-8")).toContain("MIT License");
+  });
+
+  test("tar listing is safe and ships both skills, package metadata and legal notices", () => {
+    const entries = listArchiveEntries(ARCHIFY_ARCHIVE);
+    const present = new Set(entries);
+    for (const required of [
+      "archify/SKILL.md",
+      "archify-pr/SKILL.md",
+      "archify/package.json",
+      "archify/bin/archify.mjs",
+      "ARCHIFY_PIN.json",
+      "LICENSE",
+      "LICENSE-MIT",
+      "NOTICE",
+      "THIRD_PARTY_NOTICES.md",
+    ]) {
+      expect(present.has(required)).toBe(true);
+    }
+
+    // No absolute paths, drive letters, backslashes, traversal segments or
+    // unexpected top-level entries.
+    expect(
+      entries.filter(
+        (entry) =>
+          entry.startsWith("/") ||
+          /^[A-Za-z]:/u.test(entry) ||
+          entry.includes("\\") ||
+          entry.split("/").includes("..")
+      )
+    ).toEqual([]);
+    const allowedTopLevel = new Set([
+      "archify",
+      "archify-pr",
+      "ARCHIFY_PIN.json",
+      "LICENSE",
+      "LICENSE-MIT",
+      "NOTICE",
+      "THIRD_PARTY_NOTICES.md",
+    ]);
+    expect(entries.filter((entry) => !allowedTopLevel.has(entry.split("/")[0] as string))).toEqual([]);
+
+    // Only regular files and directories: no symlinks, hardlinks or devices.
+    const types = runTar(["-tvzf", ARCHIFY_ARCHIVE])
+      .split(/\r?\n/u)
+      .filter((line) => line.trim() !== "")
+      .map((line) => line.trimStart()[0]);
+    expect(types.every((type) => type === "-" || type === "d")).toBe(true);
+    expect(types.filter((type) => type === "-")).toHaveLength(623);
+
+    const archifyManifest = JSON.parse(archiveFileText(ARCHIFY_ARCHIVE, "archify/package.json")) as {
+      name?: string;
+      version?: string;
+    };
+    expect(archifyManifest.name).toBe("archify");
+    expect(archifyManifest.version).toBe(ARCHIFY_PACK_VERSION);
+  });
+});
+
+// ─── Archify workflow wiring ────────────────────────────────────────────
+
+describe("Archify pack supply-chain wiring", () => {
+  const checkoutSha = "11d5960a326750d5838078e36cf38b85af677262";
+  const setupBunSha = "0c5077e51419868618aeaa5fe8019c62421857d6";
+  const setupNodeSha = "49933ea5288caeca8642d1e84afbd3f7d6820020";
+  const smokeStepName = "Archify real-binary smoke (bundled pack)";
+
+  test("CI archify-smoke job is pinned, verifies and extracts the bundled pack, then runs the real smoke", () => {
+    expect(checkWorkflowPins(REPO_ROOT)).toEqual([]);
+    const ci = readFileSync(CI_WORKFLOW, "utf-8");
+    for (const jobId of [
+      "typecheck",
+      "test",
+      "os-matrix",
+      "language-matrix",
+      "lint-demo",
+      "truth-checks",
+      "node-bundle",
+      "release",
+      "archify-smoke",
+    ]) {
+      expect(ci).toContain(`\n  ${jobId}:\n`);
+    }
+
+    const job = workflowJobBlock(ci, "archify-smoke");
+    expect(job).not.toBe("");
+    expect(job).toContain(`actions/checkout@${checkoutSha} # v4.4.0`);
+    expect(job).toContain(`oven-sh/setup-bun@${setupBunSha} # v2.2.0`);
+    expect(job).toContain(`actions/setup-node@${setupNodeSha} # v4.4.0`);
+    expect(job).toContain("bun install --frozen-lockfile");
+    expect(job).toContain(ARCHIFY_ARCHIVE_RELATIVE);
+    expect(job).toContain(ARCHIFY_ARCHIVE_SHA256);
+    expect(job).toContain("sha256sum --check");
+    expect(job).toContain("tar -xzf");
+    expect(job).toContain("${RUNNER_TEMP}/archify-pack");
+    expect(job).toContain('MYGRACE_ARCHIFY_BIN="$RUNNER_TEMP/archify-pack/archify/bin/archify.mjs"');
+    expect(job).toContain("bun run test:integrations:archify");
+    expect(job).not.toContain("npm install");
+    expect(job).not.toContain("bun add");
+    expect(checkWorkflowText(ci, "ci.yml")).toEqual([]);
+  });
+
+  test("release workflow runs the real Archify smoke before packing, SBOM, attestation and upload", () => {
+    const release = readFileSync(RELEASE_WORKFLOW, "utf-8");
+    const step = workflowStepBlock(release, smokeStepName);
+    expect(step).not.toBe("");
+    expect(step).toContain(ARCHIFY_ARCHIVE_RELATIVE);
+    expect(step).toContain(ARCHIFY_ARCHIVE_SHA256);
+    expect(step).toContain("sha256sum --check");
+    expect(step).toContain("tar -xzf");
+    expect(step).toContain("${RUNNER_TEMP}/archify-pack");
+    expect(step).toContain('MYGRACE_ARCHIFY_BIN="${RUNNER_TEMP}/archify-pack/archify/bin/archify.mjs"');
+    expect(step).toContain("bun run test:integrations:archify");
+    // No tag-push condition: manual workflow_dispatch dry-runs run the smoke too.
+    expect(step).not.toContain("if: github.event_name == 'push'");
+    expect(step).not.toContain("npm install");
+    expect(step).not.toContain("bun add");
+
+    const smokeIndex = release.indexOf(smokeStepName);
+    const packIndex = release.indexOf("bun pm pack --destination dist");
+    const sbomIndex = release.indexOf("bun run scripts/gen-sbom.ts --out dist/mygrace-sbom.cdx.json");
+    const attestIndex = release.indexOf("uses: actions/attest-build-provenance@");
+    const uploadIndex = release.indexOf("uses: actions/upload-artifact@");
+    expect(smokeIndex).toBeGreaterThan(-1);
+    expect(packIndex).toBeGreaterThan(smokeIndex);
+    expect(sbomIndex).toBeGreaterThan(packIndex);
+    expect(attestIndex).toBeGreaterThan(sbomIndex);
+    expect(uploadIndex).toBeGreaterThan(attestIndex);
+
+    expect(release).toContain(`actions/checkout@${checkoutSha} # v4.4.0`);
+    expect(release).toContain(`oven-sh/setup-bun@${setupBunSha} # v2.2.0`);
+    expect(release).toContain(`actions/setup-node@${setupNodeSha} # v4.4.0`);
+    expect(checkWorkflowText(release, "release.yml")).toEqual([]);
   });
 });

@@ -184,6 +184,16 @@
       <RelatedModules>M-INTEGRATIONS,M-GUIDANCE,M-LINT-PROVIDERS</RelatedModules>
     </UC-018>
 
+    <UC-019>
+      <Actor>Operator or agent using Archify diagrams in a MyGRACE-governed DeepSeek Harness session</Actor>
+      <Action>Opts in to the pinned Archify 3.4.0 companion pack and/or renders MyGRACE graph diagrams through real Archify.</Action>
+      <Goal>Make all Archify 3.4.0 capabilities (10 diagram types, explainers, Code Analysis/Architecture Diagnosis, Story, PR walkthroughs, exports, CI drift) available through the real upstream skills in DSH, and verify MyGRACE graph diagrams with a real pinned Archify, without adding runtime dependencies, auto-installing, vendoring unrecognized content, or weakening trust.</Goal>
+      <Preconditions>Node &gt;= 18 available (DSH ships 22.19+ or 24+); operator explicitly runs `mygrace setup install --archify`; $DSH_HOME is writable; browser/Chrome only where Archify features require it; project remains trusted-gated for its own commands.</Preconditions>
+      <AcceptanceCriteria>The offline bundled Archify 3.4.0 pack (archify + archify-pr, pinned tag/commit/SHA-256, licenses and notices) installs to DSH skills only with --archify; dry-run writes nothing; reinstall is idempotent; unmanaged or differently versioned directories are refused and preserved; --uninstall --archify removes only managed directories; integrations status detects the pack and enforces the tested range; `mygrace diagram` validates/delivers the three graph kinds against real Archify 3.4.0 and can detect stale local artifacts; a pinned CI job runs the real-binary smoke; docs/harness/archify-bridge.md covers all capabilities, install/uninstall, trust boundaries, update-check/network opt-outs, licenses and limits; core 17 skills, MCP, CLI command count and trust semantics are unchanged; outputs remain untrusted and MyGRACE never auto-installs or updates Archify.</AcceptanceCriteria>
+      <Priority>high</Priority>
+      <RelatedModules>M-ARCHIFY-PACK,M-DIAGRAM,M-INSTALL,M-INTEGRATIONS,M-SUPPLY,M-CI</RelatedModules>
+    </UC-019>
+
   </UseCases>
 
   <NonGoals>

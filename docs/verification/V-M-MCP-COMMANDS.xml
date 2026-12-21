@@ -10,7 +10,7 @@
   </module-checks>
 
   <scenarios>
-    <scenario-1 kind="success">All 23 tools validate args and map to the documented CLI argv, including mygrace_reach (live read-only, management excluded) and local-only mygrace_radar.</scenario-1>
+    <scenario-1 kind="success">All 23 tools validate args and map to the documented CLI argv, including mygrace_reach (live read-only, management excluded), local-only mygrace_radar and mygrace_diagram check/checkArtifacts.</scenario-1>
     <scenario-2 kind="failure">Unknown tools and invalid/missing arguments produce structured USAGE errors.</scenario-2>
   </scenarios>
 
@@ -22,12 +22,12 @@
     <counterexample scenario="scenario-2" baseline="fail" evidence="test/grace-mcp-runtime.test.ts: 'unknown tool names return a structured UNKNOWN_TOOL error' and 'wrong argument types are rejected before the CLI runs' assert structured errors; test/grace-index.test.ts: 'unknown tool names throw' asserts buildToolCommand rejects unknown tools" />
   </counterexamples>
 
-  <evidence source="internal self-review; independent review NOT PERFORMED (docs/reviews/Phase-5.md)" generatedAt="2026-12-21">
-    <item>Source-level self-review of test/grace-mcp-runtime.test.ts and test/grace-index.test.ts: 23-tool catalog/schema assertions and CLI argv mappings are covered; no independent verification performed.</item>
+  <evidence source="internal self-review; independent review NOT PERFORMED (docs/reviews/Phase-8.md)" generatedAt="2026-12-21">
+    <item>Direct run: test/grace-mcp-runtime.test.ts passed 53 tests; 23-tool catalog/schema assertions and CLI argv mappings (including mygrace_diagram check/checkArtifacts) covered; no independent verification performed.</item>
   </evidence>
 
   <notes>
     <note-1>Covered by test/grace-mcp-runtime.test.ts, test/grace-index.test.ts.</note-1>
-    <note-2>v4.0: regressions assert mygrace_trust is read-only and mygrace_verify has no allowUnsafeCommands override. v4.22.0 adds mygrace_reach (23rd tool); its schema/mapping is asserted in test/grace-mcp-runtime.test.ts.</note-2>
+    <note-2>v4.0: regressions assert mygrace_trust is read-only and mygrace_verify has no allowUnsafeCommands override. v4.22.0 adds mygrace_reach (23rd tool); v4.28.0 adds mygrace_diagram checkArtifacts mapping; asserted in test/grace-mcp-runtime.test.ts.</note-2>
   </notes>
 </V-M-MCP-COMMANDS>

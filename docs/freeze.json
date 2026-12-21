@@ -1,10 +1,10 @@
 {
   "version": 1,
-  "phase": "Phase-7",
-  "frozenAt": "2026-12-21T05:55:17.537Z",
-  "requirementsSha256": "ceaf40a3f5635b8dc60372f3c8e0e75ba17589ebce62ce7263d5313bccfbd77a",
-  "verificationSha256": "998a8bb372485d179a2333804653d3e499a688a6b35275e7765b4680238e6986",
-  "verificationFiles": 39,
-  "decisionsSha256": "c74eb26956045b8b2444a6e0b8077a6386d3904e8800e82f9cfc0bed4015c691",
-  "reviewsSha256": "9222bbfff4e8126c972b968a6510248128bed6c705a1e6c69c3a956ce6793a42"
+  "phase": "Phase-8",
+  "frozenAt": "2026-12-21T12:33:59.566Z",
+  "requirementsSha256": "c5ac71d588c4510ab8c68a219de01243e2423743c9c19661ac930871493d9711",
+  "verificationSha256": "aa2375dbcf6ed6c660fb788b6a910f5205f7e8c4bf3a33be83b63e05b4e3476a",
+  "verificationFiles": 40,
+  "decisionsSha256": "e685365aaeeead9dec90925cb0e24b5087a2d201d074aba6374aa9e80c58972a",
+  "reviewsSha256": "a045d04b0ea38f9d5f0e138e1186202e3e00724f445842fd3e4cd5d606dc5697"
 }

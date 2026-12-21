@@ -1,0 +1,50 @@
+<!-- Module contract for M-ARCHIFY-PACK. Target 30-80 lines (sizeBudgets.module); keep it a contract, not an implementation log. -->
+<M-ARCHIFY-PACK NAME="Archify companion pack" TYPE="INTEGRATION" STATUS="done">
+  <purpose>Manage the offline, pinned Archify 3.4.0 companion pack (upstream archify + archify-pr skills) as an explicit opt-in for DSH, with safe extraction, license preservation, refusal of unmanaged installs and managed-only removal.</purpose>
+  <path>src/grace-archify-pack.ts</path>
+  <depends>M-ERRORS</depends>
+  <verification-ref>V-M-ARCHIFY-PACK</verification-ref>
+
+  <annotations>
+    <export-ARCHIFY_PACK_VERSION PURPOSE="Pinned upstream Archify release version (3.4.0)." />
+    <export-ARCHIFY_PACK_COMMIT PURPOSE="Pinned upstream v3.4.0 commit (50e924bcff4a9c89feb831b3ba94539e9cd84f72)." />
+    <export-ARCHIFY_PACK_ARCHIVE_SHA256 PURPOSE="SHA-256 of the bundled archify-pack-3.4.0.tgz asset." />
+    <export-archifyPackArchivePath PURPOSE="Resolve the bundled pack archive path relative to the installed package." />
+    <export-installArchifyPack PURPOSE="Validate/archive-hash/extract the pinned pack, install archify + archify-pr skills, legal metadata and update-check-disabled mygrace-archify wrapper, dry-run and idempotent reinstall; refuse unmanaged or wrong-version targets." />
+    <export-uninstallArchifyPack PURPOSE="Remove only MyGRACE-managed Archify skills and metadata; leave unmanaged directories untouched." />
+    <export-archifyPackStatus PURPOSE="Report whether the managed pinned pack is present (used by detection/tests)." />
+  </annotations>
+
+  <CrossLink to="M-INSTALL" relation="setup install/uninstall --archify calls this module" />
+  <CrossLink to="M-INTEGRATIONS" relation="pack-installed bin/archify.mjs is detected and version-checked" />
+  <CrossLink to="M-DIAGRAM" relation="real Archify validate/deliver consumes the detected binary" />
+
+  <contract>
+    <purpose>Install, inspect and remove the pinned Archify 3.4.0 skill pack safely and offline.</purpose>
+    <inputs>
+      <param name="home" type="string" description="$DSH_HOME (default ~/.dsh)." />
+      <param name="dryRun" type="boolean" description="Plan actions without writing." />
+      <param name="archivePath" type="string?" description="Optional override for tests; default bundled asset." />
+    </inputs>
+    <outputs>
+      <param name="actions" type="ArchifyPackAction[]" description="Human-readable done/planned/info actions." />
+      <param name="problems" type="ArchifyPackProblem[]" description="Coded failures that make setup install exit non-zero." />
+    </outputs>
+    <errors>
+      <error code="ARCHIFY_PACK_ARCHIVE_MISSING" description="Bundled archive not found in the installed package." />
+      <error code="ARCHIFY_PACK_HASH_MISMATCH" description="Archive bytes do not match the pinned SHA-256." />
+      <error code="ARCHIFY_PACK_INVALID_ARCHIVE" description="Unsafe or unexpected archive entries." />
+      <error code="ARCHIFY_PACK_UNMANAGED" description="Existing skill/metadata directory is not MyGRACE-managed; left untouched." />
+      <error code="ARCHIFY_PACK_VERSION" description="Existing managed pack is a different version; left untouched." />
+      <error code="ARCHIFY_PACK_EXTRACT_FAILED" description="tar extraction or staging copy failed." />
+      <error code="ARCHIFY_PACK_INSTALL_FAILED" description="Atomic install/staging copy failed." />
+      <error code="ARCHIFY_PACK_REMOVE_FAILED" description="Removal of a managed target failed." />
+    </errors>
+  </contract>
+
+  <notes>
+    <note-1>Archive: packages/archify-pack/assets/archify-pack-3.4.0.tgz; contains archify/ and archify-pr/ from pinned upstream v3.4.0 plus ARCHIFY_PIN.json and LICENSE/NOTICE/THIRD_PARTY_NOTICES files. No network, no auto-update, no core skill count change.</note-1>
+    <note-2>Installed layout: $DSH_HOME/skills/archify and $DSH_HOME/skills/archify-pr (managed marker .mygrace-archify-pack.json) plus $DSH_HOME/archify-pack/{ARCHIFY_PIN.json,LICENSE,LICENSE-MIT,NOTICE,THIRD_PARTY_NOTICES.md,bin/mygrace-archify.mjs}. The wrapper sets ARCHIFY_UPDATE_CHECK_DISABLED=1 and ARCHIFY_UPDATE_NOTICE_DISABLED=1 before running the skill CLI. Uninstall removes only matching managed paths; tests 13.</note-2>
+    <note-3>All upstream skills are copied unmodified except the MyGRACE marker file; license/notice files are preserved. Direct skill shell invocation is outside mygrace trust; docs/harness/archify-bridge.md states this and update-check opt-outs.</note-3>
+  </notes>
+</M-ARCHIFY-PACK>

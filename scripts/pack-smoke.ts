@@ -9,7 +9,9 @@
  *   1. verifies every relative import of `src/grace.ts` exists in the tarball,
  *   2. runs the packaged CLI (`--version`, `--help`),
  *   3. runs `setup init` on an empty project and lints the generated scaffold,
- *   4. runs `setup install --dry-run` against a throwaway DSH_HOME.
+ *   4. runs `setup install --dry-run` against a throwaway DSH_HOME,
+ *   5. verifies the optional Archify companion pack asset ships intact
+ *      (SHA-256, safe tar listing, pin and legal metadata).
  *
  * Exits 1 with an actionable message on the first failed assertion.
  *
@@ -17,6 +19,7 @@
  */
 
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
@@ -24,6 +27,8 @@ import { findElements, parseXml } from "../src/grace-xml";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const KEEP = process.argv.includes("--keep");
+const ARCHIFY_ARCHIVE_RELATIVE = join("packages", "archify-pack", "assets", "archify-pack-3.4.0.tgz");
+const ARCHIFY_ARCHIVE_SHA256 = "18d05a3418427c50fd0e49cfb98e8dbd26f3118a24feb8674ebdda2ea15de002";
 
 interface SmokeContext {
   workDir: string;
@@ -150,6 +155,59 @@ function checkInstallDryRun(ctx: SmokeContext): void {
   log("setup install --dry-run plans actions without writing");
 }
 
+/** 5. The optional Archify companion pack asset must ship intact in the tarball. */
+function checkArchifyPackShipped(ctx: SmokeContext): void {
+  const packDir = join(ctx.packageDir, "packages", "archify-pack");
+  const archivePath = join(ctx.packageDir, ARCHIFY_ARCHIVE_RELATIVE);
+  if (!existsSync(archivePath)) {
+    fail(
+      "Archify pack archive is missing from the tarball",
+      "add packages/archify-pack to package.json files",
+    );
+  }
+
+  const digest = createHash("sha256").update(readFileSync(archivePath)).digest("hex");
+  if (digest !== ARCHIFY_ARCHIVE_SHA256) {
+    fail(`packaged Archify pack archive SHA-256 is ${digest}, expected ${ARCHIFY_ARCHIVE_SHA256}`);
+  }
+
+  const listing = run("tar", ["-tzf", archivePath], ctx.workDir);
+  const entries = new Set(
+    listing
+      .split(/\r?\n/u)
+      .map((entry) => entry.trim().replace(/^\.\//u, ""))
+      .filter((entry) => entry !== ""),
+  );
+  for (const required of [
+    "ARCHIFY_PIN.json",
+    "LICENSE",
+    "LICENSE-MIT",
+    "NOTICE",
+    "THIRD_PARTY_NOTICES.md",
+    "archify/SKILL.md",
+    "archify-pr/SKILL.md",
+    "archify/bin/archify.mjs",
+    "archify/package.json",
+  ]) {
+    if (!entries.has(required)) fail(`packaged Archify pack archive is missing "${required}"`);
+  }
+  for (const entry of entries) {
+    if (entry.startsWith("/") || entry.includes("\\") || entry.split("/").includes("..")) {
+      fail(`packaged Archify pack archive has unsafe entry "${entry}"`);
+    }
+  }
+
+  for (const metadata of ["ARCHIFY_PIN.json", "LICENSE", "LICENSE-MIT", "NOTICE", "THIRD_PARTY_NOTICES.md"]) {
+    if (!existsSync(join(packDir, metadata))) {
+      fail(
+        `packaged Archify pack metadata file "${metadata}" is missing`,
+        "add packages/archify-pack to package.json files",
+      );
+    }
+  }
+  log("Archify pack asset shipped intact (SHA-256 + safe tar listing + pin/licenses)");
+}
+
 function main(): void {
   const started = Date.now();
   const ctx = prepare();
@@ -158,6 +216,7 @@ function main(): void {
     checkCliStarts(ctx);
     checkInitDsh(ctx);
     checkInstallDryRun(ctx);
+    checkArchifyPackShipped(ctx);
     log(`OK (${Date.now() - started} ms) — tarball ${relative(ROOT, ctx.tarball) || ctx.tarball}`);
   } finally {
     if (KEEP) {

@@ -1,9 +1,9 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "diagram_type": "workflow",
   "meta": {
     "title": "MyGRACE — MyGRACE delivery plan",
-    "subtitle": "7 phases · 85 steps",
+    "subtitle": "8 phases · 91 steps",
     "output": "workflow.html"
   },
   "lanes": [
@@ -29,7 +29,7 @@
     },
     {
       "id": "phase-6",
-      "label": "2 more phases"
+      "label": "3 more phases"
     }
   ],
   "nodes": [
@@ -83,8 +83,8 @@
       "lane": "phase-6",
       "col": 5,
       "type": "backend",
-      "label": "2 more phases",
-      "sublabel": "Phase-6, Phase-7",
+      "label": "3 more phases",
+      "sublabel": "Phase-6, Phase-7, Phase-8",
       "width": 300
     }
   ],
@@ -130,8 +130,8 @@
       "dot": "cyan",
       "title": "Plan",
       "items": [
-        "7 phases · 85 steps",
-        "2 phases aggregated into the last node"
+        "8 phases · 91 steps",
+        "3 phases aggregated into the last node"
       ]
     },
     {
@@ -144,7 +144,8 @@
         "Phase-4: done",
         "Phase-5: done",
         "Phase-6: pending",
-        "Phase-7: done"
+        "Phase-7: done",
+        "Phase-8: done"
       ]
     }
   ]

@@ -12,10 +12,13 @@
 #   1. `bun run release:check` — typecheck, full tests + demo tests, demo lint,
 #      `mygrace ci` self-check, marketplace/docs validators, diagram/capsule gates,
 #      pack-smoke.
-#   2. `bun run publish:dry`   — packs the tarball, verifies file/import
+#   2. Archify real-binary smoke — verifies the bundled pinned pack archive
+#      SHA-256, extracts it to RUNNER_TEMP and runs `test:integrations:archify`
+#      against the real Archify 3.4.0 CLI (validate/deliver + committed IRs).
+#   3. `bun run publish:dry`   — packs the tarball, verifies file/import
 #      completeness, installs it offline and runs the packaged CLI (artifact gate;
 #      it does not contact any registry).
-#   3. Tag/version consistency — v1.7.2 tag must match package.json 1.7.2.
+#   4. Tag/version consistency — v1.7.2 tag must match package.json 1.7.2.
 #
 # The tarball is uploaded as a workflow artifact on every run and attached to a
 # GitHub Release on tag pushes. A deterministic CycloneDX 1.5 SBOM
@@ -64,6 +67,16 @@ jobs:
 
       - name: Release gates (typecheck, tests, lint, self-ci, validators, pack-smoke)
         run: bun run release:check
+
+      - name: Archify real-binary smoke (bundled pack)
+        shell: bash
+        run: |
+          printf '%s  %s\n' "18d05a3418427c50fd0e49cfb98e8dbd26f3118a24feb8674ebdda2ea15de002" "packages/archify-pack/assets/archify-pack-3.4.0.tgz" | sha256sum --check --strict -
+          rm -rf "${RUNNER_TEMP}/archify-pack"
+          mkdir -p "${RUNNER_TEMP}/archify-pack"
+          tar -xzf packages/archify-pack/assets/archify-pack-3.4.0.tgz -C "${RUNNER_TEMP}/archify-pack"
+          test -f "${RUNNER_TEMP}/archify-pack/archify/bin/archify.mjs"
+          MYGRACE_ARCHIFY_BIN="${RUNNER_TEMP}/archify-pack/archify/bin/archify.mjs" bun run test:integrations:archify
 
       - name: Artifact dry-run (pack, static import completeness, offline install, packaged CLI)
         run: bun run publish:dry
