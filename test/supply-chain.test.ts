@@ -1012,7 +1012,7 @@ describe("bundled external skill packs", () => {
       expect(text).toContain("MIT License");
       expect(text).toContain(license.copyright);
       // The colocated license is byte-identical to the archive copy.
-      expect(text).toBe(archiveFileText(license.archive, license.entry));
+      expect(text.replace(/\r\n/g, "\n")).toBe(archiveFileText(license.archive, license.entry).replace(/\r\n/g, "\n"));
     }
 
     const noticesPath = join(SKILL_PACKS_LICENSES_DIR, "dev-skills-THIRD_PARTY_NOTICES.md");
@@ -1021,7 +1021,7 @@ describe("bundled external skill packs", () => {
     const notices = readFileSync(noticesPath, "utf-8");
     expect(notices).toContain("# Third-party notices");
     expect(notices).toContain("mattpocock/skills");
-    expect(notices).toBe(archiveFileText(DEV_SKILLS_ARCHIVE, "dev-skills/THIRD_PARTY_NOTICES.md"));
+    expect(notices.replace(/\r\n/g, "\n")).toBe(archiveFileText(DEV_SKILLS_ARCHIVE, "dev-skills/THIRD_PARTY_NOTICES.md").replace(/\r\n/g, "\n"));
   });
 
   test("tar listings are safe and ship the pinned skills and legal files", () => {
@@ -1091,7 +1091,7 @@ describe("bundled external skill packs", () => {
     ];
     for (const router of routers) {
       expect(existsSync(router.path)).toBe(true);
-      const content = readFileSync(router.path, "utf-8");
+      const content = readFileSync(router.path, "utf-8").replace(/\r\n/g, "\n");
       expect(content.startsWith("---\n")).toBe(true);
       expect(content).toMatch(new RegExp(`^name: ${router.name}$`, "mu"));
       expect(content).toMatch(/^description: .+$/mu);

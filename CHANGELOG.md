@@ -9,6 +9,15 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.29.1] — 2026-12-21
+
+### Fixed
+
+- **Windows CI tests:** skill-pack supply-chain tests normalize CRLF before
+  comparing bundled licenses/notices and router frontmatter; v4.29.0 CI failed
+  only on the Windows OS-matrix job. No product code changed; v4.29.0 remains
+  the feature release and v4.29.1 is the cross-platform test fix.
+
 ## [4.29.0] — 2026-12-21
 
 ### Added
