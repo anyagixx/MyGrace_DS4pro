@@ -15,7 +15,7 @@ trust boundary lives in [`SECURITY.md`](../SECURITY.md).
 > lifecycle and scaffold commands, structured `<evidence>`, and the v4 MCP
 > hardening (no write-capable trust or unsafe override over MCP).
 > **The repository governs itself:** `mygrace ci --path .` passes on `docs/`
-> (42 modules, 11 phases with 10 done and 1 pending, 42 verifications, 1147 tests / 51
+> (42 modules, 11 phases with 10 done and 1 pending, 42 verifications, 1147 tests / 52
 > files, lint 0/0) and the suite is **1147 tests across 52 files** (plus 18 demo tests / 3 files). The opt-in DSH
 > status panel is LIVE (workspace-aware; live GUI confirmation on 2026-12-17), and
 > distribution is tag-driven GitHub Releases (no npm). The CLI exposes **21

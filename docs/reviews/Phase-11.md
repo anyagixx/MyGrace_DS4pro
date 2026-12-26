@@ -5,7 +5,7 @@
 ## Verdict
 
 - **Author-run evidence:** pass for the narrow claims (comparison/upstream reports honest, tests/validators green, no binary shipped).
-- **Qwen4 Max static review:** rounds 1–5 recorded; current verdict **partial** at round 5 (no code/security blocker; documentation/provenance fixes made; round 6 requested). Static-only; not counted for `--require-independent` or Phase-6.
+- **Qwen4 Max static review:** rounds 1–5 recorded; current verdict **partial** at round 6 (no code/security blocker; documentation/provenance fixes made; round 7 requested). Static-only; not counted for `--require-independent` or Phase-6.
 - **Dynamic independent review/pen-test:** **NOT PERFORMED** (deferred; no human pentester; Qwen4 static only).
 - **External adoption:** **NOT PERFORMED** (Phase-6 gap; 0 external users).
 

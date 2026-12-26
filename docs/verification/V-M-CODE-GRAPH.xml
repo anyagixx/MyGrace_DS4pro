@@ -14,8 +14,8 @@
     <scenario-1 kind="success">Recorded graph payloads parse into exactly the expected file-level import edges: symbol endpoints and non-import relations dropped, duplicates collapsed, deterministic sort.</scenario-1>
     <scenario-2 kind="success">Against a fake MCP server (same stdio protocol) the adapter returns deduped edges and per-file symbols via graphrag (get-relationships and search, format:json); malformed JSON becomes an INTEGRATION_INVALID_OUTPUT note; a timeout becomes an INTEGRATION_TIMEOUT note.</scenario-2>
     <scenario-3 kind="success">`impact --code-graph` maps edges to module DEPENDS: undeclared imports are info CODE_EDGE_UNDECLARED, declared-but-unimported edges are info DECLARED_EDGE_UNUSED, exit code unchanged. `trace --code` resolves MODULE_MAP entries and `--strict-contracts` turns a missing symbol into exit 1.</scenario-3>
-    <scenario-5 kind="success">Octocode 0.29.2 vs CBM comparison (operator-approved, /tmp-only) uses real commands/timings on MyGRACE, demo-store and synthetic IaC fixture; report records coverage, setup cost, failures and a clear recommendation; no Octocode binary/runtime dependency is shipped and no fake comparison is claimed.</scenario-5>
     <scenario-4 kind="failure">Without Octocode every path degrades honestly: available:false + INTEGRATION_UNAVAILABLE info, no crash, no changed deterministic output; out-of-range versions never spawn a session.</scenario-4>
+    <scenario-5 kind="success">Octocode 0.29.2 vs CBM comparison (operator-approved, /tmp-only) uses real commands/timings on MyGRACE, demo-store and synthetic IaC fixture; report records coverage, setup cost, failures and a clear recommendation; no Octocode binary/runtime dependency is shipped and no fake comparison is claimed.</scenario-5>
   </scenarios>
 
   <required-log-markers>

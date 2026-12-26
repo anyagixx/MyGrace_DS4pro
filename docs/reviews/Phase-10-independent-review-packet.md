@@ -3,7 +3,7 @@
 - **Кому:** независимому human-reviewer или модели другой семьи (не deepseek).
 - **Что ревьюится:** Phase-10 — optional codebase-memory-mcp detection + read-only adapter (`M-CODE-MEMORY`), `integrations.codebaseMemory`, `mygrace code-memory`, tests, bridge/pilot docs, release v4.30.0–v4.32.0.
 - **Ревизия:** `ebdae04` (code head, docs-only commits after it allowed); feature-коммит Phase-10 — `ba544c0` (`v4.30.0`), поверх `d70fdea` (`v4.29.1`); далее `9f03617` (v4.30.1 radar ordering), `eb84134` (v4.30.2 durable review fixes), `516c10d` (v4.30.3 Windows cleanup), `7b8bb3b` (Qwen4 round-3 fixes), `ebdae04` (v4.32.0: classifyCodeMemoryOutcome, test/validate-docs.test.ts, Phase-11 comparison/upstream evidence).
-- **Статус:** Qwen4 Max static cross-family review already performed (see `docs/reviews/Phase-10-qwen4-independent-review.md`; current recorded verdict partial at round 5 (round 6 requested)); this packet remains for a human/other-family **dynamic** review. Independent dynamic verification/pen-test remains NOT PERFORMED; do not record a static review as satisfying `--require-independent`.
+- **Статус:** Qwen4 Max static cross-family review already performed (see `docs/reviews/Phase-10-qwen4-independent-review.md`; current recorded verdict partial at round 6 (round 7 requested)); this packet remains for a human/other-family **dynamic** review. Independent dynamic verification/pen-test remains NOT PERFORMED; do not record a static review as satisfying `--require-independent`.
 
 ## 1. Как проверить
 
