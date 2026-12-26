@@ -917,7 +917,7 @@
       "title": "Graph",
       "items": [
         "42 modules · 166 declared dependencies",
-        "38 primary edges drawn · 10 phases · 42 verifications"
+        "38 primary edges drawn · 11 phases · 42 verifications"
       ]
     },
     {
@@ -925,7 +925,7 @@
       "title": "Verification",
       "items": [
         "42/42 modules reference a verification file",
-        "55 declared test files"
+        "56 declared test files"
       ]
     },
     {
