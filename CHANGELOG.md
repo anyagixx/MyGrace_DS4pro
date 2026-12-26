@@ -9,6 +9,17 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.30.3] — 2026-12-26
+
+### Fixed
+
+- **Windows CI flake:** the guidance registry-provenance test now awaits
+  `server.stop(true)` and retries temporary-directory removal on Windows
+  (`maxRetries`/`retryDelay`), preventing the observed `EBUSY` cleanup failure
+  in `test/grace-guidance.test.ts`. v4.30.2 release succeeded; its CI failed
+  only on that Windows cleanup. No product behavior change; test commands and
+  verification scope unchanged.
+
 ## [4.30.2] — 2026-12-26
 
 ### Fixed

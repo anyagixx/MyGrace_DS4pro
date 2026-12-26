@@ -334,10 +334,12 @@ describe("registry provenance", () => {
       const drift = await checkRegistryProvenance(root);
       expect(drift.some((item) => item.code === "GUIDANCE_REGISTRY_DRIFT")).toBe(true);
     } finally {
-      server.stop(true);
+      await server.stop(true);
       if (previous === undefined) delete process.env.MYGRACE_NPM_REGISTRY;
       else process.env.MYGRACE_NPM_REGISTRY = previous;
-      rmSync(root, { recursive: true, force: true });
+      // Windows can briefly hold a handle after stopping the local test server;
+      // retry the cleanup instead of failing the suite with EBUSY.
+      rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     }
   }, 20_000);
 });
