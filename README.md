@@ -14,7 +14,7 @@ an MCP server (23 tools). It does not generate code, call a model, or send telem
 and external tools it launches receive telemetry-off env defaults (`DISABLE_TELEMETRY=1`,
 `DO_NOT_TRACK=1`) — it enforces traceability and context discipline for the agent you already use.
 
-Current version: `4.30.1` (v4.30.1 macOS test fix: radar invalid-version validation now happens before network access; Phase-10 optional codebase-memory-mcp integration: manually installed pinned codebase-memory-mcp 0.13.x detected via `integrations.codebaseMemory`, read-only `mygrace code-memory status|query` with 13-tool allowlist and 4 write tools refused, no binary bundled and no auto-install/hooks/daemon; real v0.13.0 pilot documented; prior v4.29.x full pinned dev-skills/DevOps-Security packs, cross-family review, security self-audit, Archify 3.4.0 pack; Phase-5/7/8/9/10 freezes; links: [codebase-memory bridge](docs/harness/codebase-memory-bridge.md), [pilot](docs/codebase-memory-pilot.md), [external packs](docs/harness/external-skill-packs.md), [cross-family review](docs/harness/cross-family-review.md), [security self-audit](docs/security-self-audit.md), [scorecard](docs/scorecard.md))
+Current version: `4.30.2` (v4.30.2 fresh same-family review fixes: hard timeout/output-cap settle bound, doctor codebaseMemory row, probe env, accurate pilot/review docs, trusted operator bin warning; v4.30.1 macOS test fix: radar invalid-version validation before network; Phase-10 optional codebase-memory-mcp integration: manually installed pinned codebase-memory-mcp 0.13.x detected via `integrations.codebaseMemory`, read-only `mygrace code-memory status|query` with 13-tool allowlist and 4 write tools refused, no binary bundled and no auto-install/hooks/daemon; real v0.13.0 pilot documented; prior v4.29.x full pinned dev-skills/DevOps-Security packs, cross-family review, security self-audit, Archify 3.4.0 pack; Phase-5/7/8/9/10 freezes; links: [codebase-memory bridge](docs/harness/codebase-memory-bridge.md), [pilot](docs/codebase-memory-pilot.md), [external packs](docs/harness/external-skill-packs.md), [cross-family review](docs/harness/cross-family-review.md), [security self-audit](docs/security-self-audit.md), [scorecard](docs/scorecard.md))
 
 > Distribution is **GitHub Releases + source**: there is no npm publication
 > (decision 2026-11-25). `@osovv` is a third-party scope (the project's starting
@@ -68,7 +68,7 @@ agent skills are in [Skills](#skills-17-shared-from-skillsmygrace).
 
 | Area | Functions and tools | Where to read / run |
 |---|---|---|
-| **Index-first navigation** | `status`, `next`, `inspect` (module/phase/verification/file), `trace`, `impact`, `projects`, `context packet\|focus\|cost`, MCP read tools | [CLI](#cli-commands-20), [Traceability](#traceability-impact-and-next-step-advice) |
+| **Index-first navigation** | `status`, `next`, `inspect` (module/phase/verification/file), `trace`, `impact`, `projects`, `context packet\|focus\|cost`, MCP read tools | [CLI](#cli-commands-21), [Traceability](#traceability-impact-and-next-step-advice) |
 | **Authoring and lifecycle** | `setup init` (scaffold, `--from-code` with Python/JS runner detection + simple dependency inference, `--verify-kit`), `module new\|open\|close` (`--test` optional → planned placeholder), `verification scaffold` (`--test` optional), `phase new\|open\|close\|freeze`, AGENTS/config/templates | [Setup](#setup-guardrails-and-adoption-tooling), [Traceability](#traceability-impact-and-next-step-advice) |
 | **Quality gates and trust** | `lint` (strict, changed scope, providers, counterexamples, independent, frozen), `ci`, `verify`, `trust` (`--check`, `--diff`, `--revoke`), dangerous-command policy, local audit log, trust-gated tests | [What the tool enforces](#what-the-tool-enforces), [Trust model](#trust-model-security) |
 | **Verification readiness** | `setup init --from-code --verify-kit`, PLAYBOOK, feature maps, scenario scripts, zero-dependency `_kit.mjs` + runner + evidence, blind spots, counterexamples, trace readiness | [Verification readiness](#verification-readiness-provenance-and-freeze) |
@@ -77,9 +77,9 @@ agent skills are in [Skills](#skills-17-shared-from-skillsmygrace).
 | **Context and token control** | `context packet/focus/cost`, measured context model, 17 skills, 23 MCP tools, evidence/report digests | [Skills](#skills-17-shared-from-skillsmygrace), [Measured context](#measured-context-tokenizer--linebyte-model) |
 | **Optional external extensions** | Octocode code graph, **Archify 3.4.0 skill pack + diagrams** (`setup install --archify`), **optional dev-skills and DevOps-Security knowledge packs** (`setup install --dev-skills` / `--devops-security`; one router each), **optional read-only codebase-memory-mcp adapter** (`code-memory`; manual pinned install), Modern Web Guidance, **TrendRadar local trend intel + explicit CLI-only live/crawl** (external GPL-3.0 MCP, managed installer/update), **Agent-Reach live search/read** (external MIT CLI, read-only allowlist), **optional Oracles/Playwright verification templates**, trust-gated lint providers, guidance packs (lock/sign/registry), capsules, sharded indexes, monorepo projects, Node bundles, workspace-aware status panel, DSH skill bundle | [Optional integrations](#optional-integrations-adr-9), [Archify bridge](docs/harness/archify-bridge.md), [TrendRadar](#optional-trendradar-integration-external-gpl-30), [Agent-Reach](#optional-agent-reach-integration-external-mit-live-reads), [Oracles/Playwright](#optional-oracles-and-browser-e2e-templates) |
 | **Distribution and release** | Bun/Node runtime, packed tarball, SHA-256 + build-provenance attestation, deterministic production SBOM, SHA-pinned GitHub Actions, GitHub Releases, MCP stdio server, DSH skills, plugin manifests, README/docs/scorecard/visuals/case studies | [Install](#install), [Release engineering](#release-engineering-and-distribution), [`docs/scorecard.md`](docs/scorecard.md) |
-| **Project truth and release gates** | 1138-test suite + demo tests + OS matrix CI, requirement/scenario integrity, SBOM + SHA-pinned workflows, `validate:docs`, `validate:skills`, `check:generated`, `diagram:check`, `capsule:validate`, `pack:smoke`, `node:check`, `audit:prod`, `release:check`, `publish:dry`, frozen self-check | [Development](#development), [Release engineering](#release-engineering-and-distribution) |
+| **Project truth and release gates** | 1140-test suite + demo tests + OS matrix CI, requirement/scenario integrity, SBOM + SHA-pinned workflows, `validate:docs`, `validate:skills`, `check:generated`, `diagram:check`, `capsule:validate`, `pack:smoke`, `node:check`, `audit:prod`, `release:check`, `publish:dry`, frozen self-check | [Development](#development), [Release engineering](#release-engineering-and-distribution) |
 
-**At a glance:** 21 CLI commands, 23 MCP tools, 17 core skills (optional packs add external routers), 42 modules / 10 phases / 42 verifications in this repository, 1138 tests / 51 files (plus 18 demo tests / 3 files); the release tarball and
+**At a glance:** 21 CLI commands, 23 MCP tools, 17 core skills (optional packs add external routers), 42 modules / 10 phases / 42 verifications in this repository, 1140 tests / 51 files (plus 18 demo tests / 3 files); the release tarball and
 packed CLI are checked by `pack:smoke`. Limits and honest evidence status are in
 [`docs/MATURITY.md`](docs/MATURITY.md) and [`docs/scorecard.md`](docs/scorecard.md).
 
@@ -304,7 +304,7 @@ of this repository (Bun 1.4.5): `setup init`, `ci`, `trust`, `verify`,
 is environment-dependent: in a bare checkout without a DeepSeek Harness
 integration it reports the missing DSH pieces and exits 1, with hints for each.
 
-## CLI commands (20)
+## CLI commands (21)
 
 Every command supports `--help`; JSON commands return the envelope
 `{ ok, exitCode, data, findings[], meta }`. Common flags (`--path`,
@@ -1227,7 +1227,7 @@ index entry.
 
 ```bash
 bun run typecheck               # tsc --noEmit (strict)
-bun test                        # unit/integration tests (1138 tests / 51 files); use test:scoped for test/ only
+bun test                        # unit/integration tests (1140 tests / 51 files); use test:scoped for test/ only
 bun run test:demo               # demo-store integration tests (18 tests / 3 files)
 bun run test:integrations:trendradar  # optional real TrendRadar smoke (needs MYGRACE_TRENDRADAR_ROOT)
 bun run lint:demo               # lint the checked-in demo (must be 0/0)
@@ -1247,7 +1247,7 @@ bun run release:check           # release:check == ci (what a tag must pass befo
 bun run ci                      # all of the above (release gate)
 
 # repo self-check (dogfooding): the project's own docs/ graph
-# (42 modules, 10 phases, 42 verifications, 1138 tests / 51 files + 18 demo; PASS)
+# (42 modules, 10 phases, 42 verifications, 1140 tests / 51 files + 18 demo; PASS)
 bun run src/grace.ts ci --path . --frozen
 ```
 

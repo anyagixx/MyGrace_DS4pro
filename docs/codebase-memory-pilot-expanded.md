@@ -22,7 +22,7 @@
 |---|---:|---:|---:|---|
 | `examples/demo-store` (TS) | 24 | 266 | 334 | индекс успешен, проект виден в `list_projects` |
 | `/tmp/cbm-iac-fixture` (IaC) | 11 | 48 | 51 | `parse_partial_count=2`; языки YAML 5 / HCL 1 |
-| MyGRACE (повторно, в изолированном HOME) | 449 | 8 110 | 19 111 | результаты совпали с основным пилотом |
+| MyGRACE, повторный индекс на `9f03617` (изолированный HOME) | 458 | 8 315 | 19 708 | НЕ совпадает с baseline `d70fdea` (449 / 8 110 / 19 111): добавились файлы Phase-10; в БД с учётом missed — 8 334 узла / 19 726 рёбер; `files_indexed` включает 3 виртуальных `.codebase-memory/.semantic-input/*` |
 
 ### IaC fixture: что реально видно в графе
 
@@ -42,13 +42,19 @@
   `index_repository --mode cross-repo-intelligence --target-projects '["demo-store","iac-fixture"]'` завершился ошибкой
   `cross-repo source or target project is missing, invalid, or not indexed`.
 - Все три проекта присутствовали в `list_projects`; причина не установлена (возможны требования к состоянию/режиму target-проектов
-  или особенность 0.13.0). Cross-repo остаётся **непроверенным**; в MyGRACE-адаптер он не входит.
+  или особенность 0.13.0). Повторные попытки с `--name`/без, `--target-projects` равным `demo-store`, `["*"]`, `*`,
+  `["demo-store","mygrace"]` дали тот же текст ошибки; `index_status` показывает `cross_repo: {"status":"never_run"}`.
+  Cross-repo остаётся **непроверенным**; в MyGRACE-адаптер он не входит.
 
 ## CBM Lens / daemon
 
 - `daemon start --port=9751` запустил демон и поднял UI на loopback; `GET http://127.0.0.1:9751/` вернул HTTP 200 и HTML shell
   (708 байт). `daemon stop` завершил процесс; после остановки CBM-процессов не осталось.
-- Визуальная работа Lens, интерактивный анализ, экспорт и загрузка локальной модели **не проверялись**.
+- Повторный запуск на порту 9752 с headless Chromium (`/usr/bin/google-chrome`): страница `CBM Lens Beta` (UI v0.0.1) загрузилась;
+  в DOM/тексте присутствуют `demo-store`, Overview/Structure/Entry points, но скриншот `/tmp/cbm-lens.png` (115 KB) показывает
+  onboarding-модалку, поэтому визуально подтверждена только загрузка UI, а не выбранный экран. `daemon stop` снова прошёл, CBM-процессов не осталось.
+- Интерактивный анализ, экспорт, 3D-сцена, ADR/Coverage-вкладки и загрузка локальной модели **не проверялись**; визуальная загрузка UI
+  подтверждена, но это не функциональный/независимый тест CBM Lens.
 - Демон/UI не включаются MyGRACE-адаптером и не входят в его границы.
 
 ## Write-tools CBM (в изолированном кэше)
@@ -64,8 +70,8 @@
 - **Octocode comparison:** Octocode не установлен; сравнение скорости/качества/покрытия с ним не проводилось.
 - **Другие ОС/архитектуры:** исполнялся только linux-amd64; macOS/Windows/arm64 не запускались.
 - **Реальные IaC/прод-репозитории:** проверен только синтетический fixture; cross-service/cross-repo в реальном масштабе — нет.
-- **Hooks/installer:** upstream installer не запускался; hooks не проверялись (сознательно).
-- **Lens visual/model download:** не проверялись.
+- **Hooks/installer:** полноценный upstream installer не запускался; hooks не проверялись (сознательно); был только `install -n --dry-run` без изменений.
+- **Lens interactive/model download:** UI загрузился (onboarding-модалка на скриншоте); интерактивные сценарии, выбранные экраны, экспорт и загрузка модели не проверялись.
 - **Upstream security:** `cosign`/`gh` в окружении отсутствуют; SHA-256 архива сверен с `checksums.txt`, но SLSA/cosign/VirusTotal
   независимо не подтверждены. Бенчмарки upstream (10x/2.1x, Smart CI) не воспроизводились.
 - **Независимый review/пентест:** не проводились; этот документ — author-run.
@@ -76,6 +82,8 @@
 границы: IaC-граф строится, но deploy/run/cross-repo требуют отдельной проверки; Lens/daemon работают как отдельный сервис;
 write-tools реально пишут в кэш и потому правильно исключены из MyGRACE-адаптера. Решение Phase-10 остаётся в силе:
 read-only CLI-адаптер, ручная установка pinned-бинарника, без бандла/auto-install/hooks/daemon/auto-index.
+
+Свежий same-family review (не независимый) и его findings/исправления — в [fresh self-review](reviews/Phase-10-fresh-self-review.md).
 
 **Следующий шаг для независимости:** [review-пакет для человека/второй семьи](reviews/Phase-10-independent-review-packet.md). После
 реального ревью можно записать verifier/verdict в V-M и перефризить Phase-10 (потребуется `mygrace trust`).

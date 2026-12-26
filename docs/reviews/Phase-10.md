@@ -34,3 +34,12 @@
 - CBM static-analysis coverage is not proof of completeness; upstream SLSA/cosign/VirusTotal/benchmark claims are external and unverified independently.
 - Security self-audit remains author-only; `mygrace trust` does not cover CBM; independent review remains NOT PERFORMED.
 - `phase freeze` detects drift, not reviewer identity; Phase-10 freeze replaces the Phase-9 record after explicit review.
+
+
+## Follow-up (2026-12-26) — fresh-context same-family review
+
+A fresh-context DeepSeek reviewer (same family, **not independent**) reviewed `9f03617`; findings/fixes are recorded in
+[`docs/reviews/Phase-10-fresh-self-review.md`](Phase-10-fresh-self-review.md). No high-severity adapter blocker was found;
+medium findings (timeout hard bound, project-relative `integrations.*.bin` trust documentation, pilot count accuracy) and
+low findings (doctor text, probe env, stale docs, evidence wording) were addressed or documented. Independent cross-review
+remains **NOT PERFORMED**; the human/other-family packet is still open.

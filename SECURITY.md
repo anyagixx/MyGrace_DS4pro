@@ -227,8 +227,12 @@ before spawn; it uses argv-only spawn with a scrubbed env, timeout and 8 MiB
 output cap. CBM output is untrusted reference evidence, not verification proof.
 CBM's cache may hold sensitive source/docs; protect `~/.cache/codebase-memory-mcp/`
 and any `.codebase-memory/` artifact. DSH is not an official CBM client; do not
-run upstream installers or add a manual MCP row (which exposes write tools and
-hooks by default upstream) without reviewing permissions. `mygrace trust` does
+run upstream installers (which may configure hooks/clients) or add a manual MCP row
+(which exposes write tools upstream) without reviewing permissions. `integrations.*.bin`
+(including `codebaseMemory.bin`) is **trusted operator configuration**: a project-relative
+`bin` in `mygrace.config.json` is probed/executed by `integrations status`, `doctor` and
+`code-memory status` without a trust gate (pre-existing ADR-9 pattern). Use an absolute
+path/operator-controlled config or `MYGRACE_CODEBASE_MEMORY_BIN` for untrusted checkouts. `mygrace trust` does
 not cover CBM. See [`docs/harness/codebase-memory-bridge.md`](docs/harness/codebase-memory-bridge.md)
 and [`docs/codebase-memory-pilot.md`](docs/codebase-memory-pilot.md).
 

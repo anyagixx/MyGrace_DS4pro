@@ -19,6 +19,7 @@
   </required-log-markers>
 
   <notes>
-    <note-1>Covered by test/grace-doctor.test.ts.</note-1>
+    <note-1>Covered by test/grace-doctor.test.ts (15 tests).</note-1>
+    <note-2>v4.30.2: integrations text row includes codebaseMemory (not only octocode/archify/MWG); pre-existing agentReach/trendradar text rows unchanged. Required-missing codebaseMemory is a warning finding and sets check.warning; see docs/reviews/Phase-10-fresh-self-review.md.</note-2>
   </notes>
 </V-M-DOCTOR>

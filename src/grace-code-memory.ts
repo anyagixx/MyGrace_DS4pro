@@ -485,6 +485,9 @@ function executeCodeMemory(
         env: integrationChildEnv({}, options.env),
         shell: false,
         windowsHide: true,
+        // Own process group on POSIX so a timed-out/capped CBM child and any
+        // descendant holding stdout open are killed together.
+        detached: process.platform !== "win32",
       });
     } catch (error) {
       settle({
@@ -507,11 +510,22 @@ function executeCodeMemory(
     let launchError: NodeJS.ErrnoException | undefined;
     let settled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let settleTimer: ReturnType<typeof setTimeout> | undefined;
 
     const finish = (exitCode: number | null): void => {
       if (settled) return;
       settled = true;
       if (timer !== undefined) clearTimeout(timer);
+      if (settleTimer !== undefined) clearTimeout(settleTimer);
+      // Release inherited pipe handles promptly; the decision/output was
+      // already collected (or the call was killed by timeout/output cap).
+      try {
+        child.stdin?.destroy();
+        child.stdout?.destroy();
+        child.stderr?.destroy();
+      } catch {
+        // Streams may already be closed.
+      }
       settle({
         stdout: Buffer.concat(stdoutChunks).toString("utf8"),
         stderr: Buffer.concat(stderrChunks).toString("utf8"),
@@ -524,10 +538,28 @@ function executeCodeMemory(
 
     const killChild = (): void => {
       try {
+        // POSIX: kill the whole detached process group, including descendants
+        // that inherited stdout/stderr pipes. Windows: kill the direct child
+        // (settleAfterKill below still bounds the promise).
+        if (process.platform !== "win32" && child.pid !== undefined) {
+          try {
+            process.kill(-child.pid, "SIGKILL");
+          } catch {
+            // Group may not exist; fall back to the direct child.
+          }
+        }
         if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
       } catch {
         // The child already exited.
       }
+    };
+
+    /** Hard upper bound after a timeout/output-cap kill: never wait forever for close(). */
+    const settleAfterKill = (): void => {
+      if (settleTimer !== undefined) return;
+      settleTimer = setTimeout(() => {
+        finish(null);
+      }, 250);
     };
 
     child.stdout?.on("data", (chunk: Buffer) => {
@@ -540,6 +572,7 @@ function executeCodeMemory(
         stdoutBytes = CBM_OUTPUT_MAX_BYTES + 1;
         outputTooLarge = true;
         killChild();
+        settleAfterKill();
         return;
       }
       stdoutBytes += size;
@@ -570,6 +603,7 @@ function executeCodeMemory(
     timer = setTimeout(() => {
       timedOut = true;
       killChild();
+      settleAfterKill();
     }, Math.max(1, options.timeoutMs));
     if (typeof timer.unref === "function") timer.unref();
   });

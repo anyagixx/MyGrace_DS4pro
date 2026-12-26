@@ -6,7 +6,7 @@ Decisions and their rationale live in [`ROADMAP.md`](../ROADMAP.md) ยง4 (ADR-1 โ
 ADR-8); the change workflow lives in [`CONTRIBUTING.md`](../CONTRIBUTING.md); the
 trust boundary lives in [`SECURITY.md`](../SECURITY.md).
 
-> **Snapshot:** **v4.30.1** source tree after Phase-10 optional codebase-memory-mcp pilot and read-only adapter; Phase-9 external skill packs (dev-skills 0.25.0 + DevOps-Security 2.0.0), cross-family review guide and security self-audit; Phase-8 Archify 3.4.0 full optional integration (offline pinned archify + archify-pr pack, pack detection/version checks, workflow schema v2, `--check-artifacts`, real-binary CI smoke, opt-in bridge), Phase-7 Modern Web Guidance hardening (forced child telemetry opt-out, pinned 1.0.5 docs/examples, opt-in bridge) and Phase-5 hardening closure (requirement/scenario integrity, critical V-M counterexamples, SBOM + SHA-pinned Actions, Playwright/Oracles pilot follow-through, coverage uplift, freeze), the optional Oracles/Playwright verification templates and pinned pilot, the manual pstack activation contract + startup prompt, and the v4.23.1 demo-store cumulative-stock/frozen-catalog/whitespace patch; includes the v4.23.0 opt-in pstack companion pack (pinned installer/bridge + verification bridge), first-class `M-PANEL` LIVE status panel and the v4.22.0 workspace-aware panel + TrendRadar live/crawl + Agent-Reach pass: strict XML
+> **Snapshot:** **v4.30.2** source tree after Phase-10 optional codebase-memory-mcp pilot and read-only adapter; Phase-9 external skill packs (dev-skills 0.25.0 + DevOps-Security 2.0.0), cross-family review guide and security self-audit; Phase-8 Archify 3.4.0 full optional integration (offline pinned archify + archify-pr pack, pack detection/version checks, workflow schema v2, `--check-artifacts`, real-binary CI smoke, opt-in bridge), Phase-7 Modern Web Guidance hardening (forced child telemetry opt-out, pinned 1.0.5 docs/examples, opt-in bridge) and Phase-5 hardening closure (requirement/scenario integrity, critical V-M counterexamples, SBOM + SHA-pinned Actions, Playwright/Oracles pilot follow-through, coverage uplift, freeze), the optional Oracles/Playwright verification templates and pinned pilot, the manual pstack activation contract + startup prompt, and the v4.23.1 demo-store cumulative-stock/frozen-catalog/whitespace patch; includes the v4.23.0 opt-in pstack companion pack (pinned installer/bridge + verification bridge), first-class `M-PANEL` LIVE status panel and the v4.22.0 workspace-aware panel + TrendRadar live/crawl + Agent-Reach pass: strict XML
 > layer, typed errors/exit codes, safe ids/paths, project config (including
 > `trace`), lint teeth with incremental `--changed`, trust-gated argv execution
 > with command-level hashes, hardened read-only MCP trust surface, atomic
@@ -15,8 +15,8 @@ trust boundary lives in [`SECURITY.md`](../SECURITY.md).
 > lifecycle and scaffold commands, structured `<evidence>`, and the v4 MCP
 > hardening (no write-capable trust or unsafe override over MCP).
 > **The repository governs itself:** `mygrace ci --path .` passes on `docs/`
-> (42 modules, 10 phases with 9 done and 1 pending, 42 verifications, 1138 tests / 51
-> files, lint 0/0) and the suite is **1138 tests across 51 files** (plus 18 demo tests / 3 files). The opt-in DSH
+> (42 modules, 10 phases with 9 done and 1 pending, 42 verifications, 1140 tests / 51
+> files, lint 0/0) and the suite is **1140 tests across 51 files** (plus 18 demo tests / 3 files). The opt-in DSH
 > status panel is LIVE (workspace-aware; live GUI confirmation on 2026-12-17), and
 > distribution is tag-driven GitHub Releases (no npm). The CLI exposes **20
 > top-level commands**; the MCP server exposes **23 tools**. The enforcement

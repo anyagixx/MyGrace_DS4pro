@@ -97,7 +97,8 @@ type FakeCbmMode =
   | "nonjson"
   | "empty"
   | "oversize"
-  | "slow";
+  | "slow"
+  | "hang-descendant";
 
 interface FakeCbm {
   bin: string;
@@ -112,6 +113,7 @@ interface FakeCbm {
 }
 
 const FAKE_SCRIPT = String.raw`import { appendFileSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
 
 const CONFIG = __CONFIG__;
 const argv = process.argv.slice(2);
@@ -147,6 +149,17 @@ process.stdin.on("end", () => {
   });
   if (CONFIG.mode === "slow") {
     setTimeout(() => emit(wrap({ tool, args }), 0), 5000);
+    return;
+  }
+  if (CONFIG.mode === "hang-descendant") {
+    // A descendant that inherits stdout/stderr keeps the pipe open after this
+    // process exits; without a process-group kill the adapter's close event
+    // would wait for it (regression for the hard timeout bound).
+    const holder = spawn(process.execPath, ["-e", "setTimeout(() => {}, 5000)"], {
+      stdio: ["ignore", "inherit", "inherit"],
+    });
+    holder.unref();
+    process.stdout.write(JSON.stringify(wrap({ tool, args })) + "\n", () => process.exit(0));
     return;
   }
   if (CONFIG.mode === "nonjson") {
@@ -987,6 +1000,25 @@ describe("queryCodeMemory (fake CBM)", () => {
       expect(error.code).toBe(CBM_ERROR_CODES.timeout);
       expect(error.exitCode).toBe(EXIT.FINDINGS);
       expect(error.message).toContain("150 ms");
+    } finally {
+      fake.cleanup();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  posixTest("timeout stays bounded when a descendant keeps stdout/stderr open (CBM_TIMEOUT)", async () => {
+    const fake = makeFakeCbm({ mode: "hang-descendant" });
+    const root = makeDir();
+    const startedAt = Date.now();
+    try {
+      const error = await thrownByAsync(() =>
+        queryCodeMemory("search_graph", {}, { root, config: configWith(fake, { timeoutMs: 150 }), env: envFor() })
+      );
+      expect(error.code).toBe(CBM_ERROR_CODES.timeout);
+      expect(error.exitCode).toBe(EXIT.FINDINGS);
+      // Before the process-group kill + settle bound this waited ~5 s for the
+      // descendant to close the inherited pipes.
+      expect(Date.now() - startedAt).toBeLessThan(2_000);
     } finally {
       fake.cleanup();
       rmSync(root, { recursive: true, force: true });

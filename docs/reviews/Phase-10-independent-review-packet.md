@@ -12,7 +12,7 @@ CBM-бинарник для ручного smoke — pinned v0.13.0; в тест
 
 ```bash
 cd /home/putopelatudo/Downloads/MyGrace_DS4pro-main
-git rev-parse HEAD                                # 9f03617...
+git rev-parse HEAD                                # код на 9f03617 (docs-only коммиты после него допустимы; `git diff 9f03617 -- src test` должен быть пуст)
 mygrace trust --check --path .                    # должно быть current (иначе попроси владельца записать trust)
 bun test test/grace-code-memory.test.ts test/grace-config.test.ts test/grace-integrations.test.ts test/grace-doctor.test.ts
 bun test

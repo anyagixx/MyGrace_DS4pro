@@ -12,7 +12,7 @@
     <scenario-1 kind="success">`mygrace code-memory status` resolves a fake CBM 0.13.0 binary via config/env/PATH, reports availability/version/indexed projects (read-only list_projects), and stays advisory exit 0 when the binary is missing/unsupported/disabled.</scenario-1>
     <scenario-2 kind="success">`query search_graph` (and another allowlisted tool) validates JSON args, injects --project, sends the JSON object via stdin to `cli --quiet --json &lt;tool&gt;`, parses structuredContent or JSON/plain content, and returns a text/json envelope with exit 0.</scenario-2>
     <scenario-3 kind="failure">Mutating tools (index_repository, delete_project, manage_adr, ingest_traces) and unknown tools are refused with CBM_TOOL_NOT_ALLOWED exit 2 before any spawn; malformed/non-object/oversize args yield CBM_INVALID_ARGS exit 2; unavailable binary/unsupported version exit 2 with actionable hints.</scenario-3>
-    <scenario-4 kind="failure">CBM isError/nonzero exit, timeout, invalid JSON output and output above 8 MiB map to CBM_TOOL_ERROR/CBM_TIMEOUT/CBM_INVALID_OUTPUT with exit 1; child env is scrubbed and no shell is used.</scenario-4>
+    <scenario-4 kind="failure">CBM isError/nonzero exit, timeout (including a descendant holding pipes open: hard settle bound), invalid JSON output and output above 8 MiB map to CBM_TOOL_ERROR/CBM_TIMEOUT/CBM_INVALID_OUTPUT with exit 1; child env is scrubbed and no shell is used.</scenario-4>
   </scenarios>
 
   <counterexamples>
@@ -25,11 +25,11 @@
   </required-log-markers>
 
   <evidence source="internal self-review; independent review NOT PERFORMED (docs/reviews/Phase-10.md)" generatedAt="2026-12-26">
-    <item>Direct runs: bun test test/grace-code-memory.test.ts passed 40 tests / 397 expects with fake CBM executables and temp homes (no network, no real binary in tests); combined direct suite (code-memory, config, integrations, doctor, MCP runtime) passed 199 tests. Manual lead smoke against the real pinned v0.13.0 binary: code-memory status exit 0 listed mygrace and code-memory query search_graph exit 0 returned the resolveIntegration rows. No independent verification performed.</item>
+    <item>Direct runs after fresh same-family review fixes: bun test test/grace-code-memory.test.ts passed 41 tests / 400 expects with fake CBM executables and temp homes (no network, no real binary in tests; includes hang-descendant hard timeout bound). Combined direct suite (code-memory, config, integrations, doctor) passed 148 tests; full suite 1140 tests / 51 files. Manual lead smoke against the real pinned v0.13.0 binary: code-memory status exit 0 and query search_graph exit 0. Fresh same-family review only (not independent): docs/reviews/Phase-10-fresh-self-review.md; independent review NOT PERFORMED.</item>
   </evidence>
 
   <notes>
     <note-1>Tests use fake CBM binaries and temp homes; the real 50 MB archive/352 MB binary is never required or executed in CI. Manual real-binary smoke was run by the lead only (status + search_graph); see docs/codebase-memory-pilot.md.</note-1>
-    <note-2>Read-only allowlist and no shell; write tools, auto-index, hooks, daemon and persistence remain outside MyGRACE.</note-2>
+    <note-2>Read-only allowlist and no shell; write tools, auto-index, hooks, daemon and persistence remain outside MyGRACE. POSIX timeout/cap kills the detached process group and settles within 250 ms even if descendants hold pipes; Windows has a bounded settle but untested descendant behavior. `integrations.*.bin` is trusted operator configuration (ADR-9) and is probed by status/doctor without a trust gate; see SECURITY.md and bridge.</note-2>
   </notes>
 </V-M-CODE-MEMORY>

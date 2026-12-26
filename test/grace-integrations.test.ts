@@ -944,6 +944,30 @@ describe("codebaseMemory integration", () => {
     }
   });
 
+  posixTest("version probe uses the supplied env (HOME) for codebaseMemory", () => {
+    const root = makeDir();
+    const fakeDir = makeDir();
+    const bin = join(fakeDir, "codebase-memory-mcp");
+    writeFileSync(
+      bin,
+      `#!/bin/sh\nif [ "$HOME" = ${JSON.stringify(fakeDir)} ]; then echo "codebase-memory-mcp 0.13.0"; else echo "codebase-memory-mcp 0.12.0"; fi\n`,
+      { encoding: "utf-8", mode: 0o755 }
+    );
+    try {
+      const status = resolveIntegration(
+        "codebaseMemory",
+        configWithCodebaseMemory(bin),
+        root,
+        emptyEnv({ HOME: fakeDir })
+      );
+      expect(status.version).toBe("0.13.0");
+      expect(status.supported).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      rmSync(fakeDir, { recursive: true, force: true });
+    }
+  });
+
   posixTest("a fake codebase-memory-mcp 0.13.0 is accepted via config and produces no finding", () => {
     const root = makeDir();
     const fake = makeFakeCodebaseMemory("0.13.0");

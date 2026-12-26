@@ -699,7 +699,7 @@ export function resolveIntegration(
   }
 
   if (id !== "archify") {
-    const probe = id === "agentReach" ? probeAgentReachVersion(bin, settings.timeoutMs, env) : probeVersion(bin, settings.timeoutMs);
+    const probe = id === "agentReach" ? probeAgentReachVersion(bin, settings.timeoutMs, env) : probeVersion(bin, settings.timeoutMs, env);
     const supported = probe.version !== null && versionSatisfies(probe.version, settings.versionRange);
     return {
       ...base,

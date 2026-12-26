@@ -34,6 +34,10 @@
 SHA-256 сверен с `checksums.txt` того же релиза. Это доказывает совпадение с публикуемым checksum-листом, но не происхождение само по себе: материалы SLSA/cosign/VirusTotal
 upstream — внешние свидетельства, независимо MyGRACE не проверялись. В поставку MyGRACE бинарник и ассеты CBM **не входят**.
 
+## Trusted operator configuration
+
+`integrations.*.bin` (включая `codebaseMemory.bin`) — это **доверенная конфигурация оператора**, а не данные, которым можно доверять в незнакомом checkout: `integrations status`, `doctor` и `code-memory status` запускают `--version` по этому пути без trust-gate (существующий паттерн ADR-9). В недоверенных репозиториях не задавай project-relative `bin` в `mygrace.config.json`; используй абсолютный путь или `MYGRACE_CODEBASE_MEMORY_BIN`. Подробнее — [SECURITY.md](../../SECURITY.md#optional-codebase-memory-mcp-adapter-v4300).
+
 ## Ручная установка и проверка (без auto-install)
 
 Оператор ставит CBM сам; MyGRACE никогда не скачивает, не устанавливает и не обновляет его.
@@ -142,7 +146,7 @@ mygrace code-memory query query_graph --project mygrace --args '{"query":"MATCH 
 
 ## Независимый review
 
-Пакет для человеческого/другой-семьи review: [`docs/reviews/Phase-10-independent-review-packet.md`](../reviews/Phase-10-independent-review-packet.md). Пока он не заполнен реальным reviewer-ом, статус — `Independent cross-review: NOT PERFORMED`.
+Свежий same-family review (не независимый): [fresh self-review](../reviews/Phase-10-fresh-self-review.md). Пакет для человеческого/другой-семьи review: [`docs/reviews/Phase-10-independent-review-packet.md`](../reviews/Phase-10-independent-review-packet.md). Пока он не заполнен реальным reviewer-ом, статус — `Independent cross-review: NOT PERFORMED`.
 
 ## Решение Phase-10
 

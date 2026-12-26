@@ -9,6 +9,16 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.30.2] — 2026-12-26
+
+### Fixed
+
+- **CBM adapter hard timeout/output-cap bound:** POSIX spawns now use a detached process group killed as a group; timeout/output-cap paths destroy inherited streams and settle within a 250 ms bound even when descendants keep stdout/stderr open. New fake-binary regression test (`hang-descendant`).
+- **Doctor integration text:** `setup doctor` integration detail now includes `codebaseMemory`; required-missing CBM sets the warning and is visible in text (JSON findings were already present).
+- **CBM version probe env:** `resolveIntegration("codebaseMemory", …)` passes the supplied env to the version probe; fake-bin HOME test added.
+- **Docs/evidence corrections from a fresh same-family review:** README CLI anchor/heading/scorecard now say 21 commands; expanded pilot re-index counts corrected (458 files / 8,315 nodes / 19,708 edges at 9f03617; DB with missed 8,334/19,726) and Lens onboarding-screenshot caveat; R5 installer dry-run qualified; security self-audit CBM addendum; SECURITY hooks/MCP wording fixed; `integrations.*.bin` documented as trusted operator configuration (pre-existing ADR-9 pattern).
+- **Review artifacts:** `docs/reviews/Phase-10-fresh-self-review.md` (same family, not independent); Phase-10 review addendum; V-M evidence updated; Phase-10 refrozen. No independent review claim.
+
 ## [4.30.1] — 2026-12-26
 
 ### Fixed

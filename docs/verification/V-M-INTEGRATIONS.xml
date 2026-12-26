@@ -32,12 +32,12 @@
   </counterexamples>
 
   <evidence source="internal self-review; independent review NOT PERFORMED (docs/reviews/Phase-10.md)" generatedAt="2026-12-26">
-    <item>Direct runs: bun test test/grace-integrations.test.ts test/grace-config.test.ts test/grace-doctor.test.ts passed 106 tests (703 expects); codebaseMemory detection config/env/PATH/version/range/status tests are fake/temp-dir only, no network; prior Phase-8 scenarios remain covered; no independent verification performed.</item>
+    <item>Direct runs after fresh same-family review fixes: bun test test/grace-integrations.test.ts test/grace-config.test.ts test/grace-doctor.test.ts passed 107 tests (707 expects); codebaseMemory detection config/env/PATH/version/range/status/probe-env tests are fake/temp-dir only, no network; prior Phase-8 scenarios remain covered; no independent verification performed.</item>
   </evidence>
 
   <notes>
     <note-1>Covered by test/grace-integrations.test.ts (helpers, detection, kill switch, status command) and the integrations block of test/grace-config.test.ts.</note-1>
     <note-2>ADR-9 invariants checked here: no network in detection, argv-only probes, scrubbed child env forcing DISABLE_TELEMETRY=1/DO_NOT_TRACK=1/ARCHIFY_UPDATE_CHECK_DISABLED=1, pinned tested range (Archify &gt;=3.4 &lt;4, MWG &gt;=1.0 &lt;2), advisory exit 0.</note-2>
-    <note-3>CLI surface: mygrace integrations status [--path .] [--format text|json]; env: MYGRACE_INTEGRATIONS, MYGRACE_OCTOCODE_BIN, MYGRACE_ARCHIFY_BIN, MYGRACE_AGENT_REACH, MYGRACE_AGENT_REACH_BIN, MYGRACE_CODEBASE_MEMORY_BIN. Archify pack fallback $DSH_HOME/skills/archify/bin/archify.mjs; bridge docs/harness/archify-bridge.md. Agent-Reach tests live in test/grace-integrations.test.ts (v4.22.0); codebaseMemory tests there/config/doctor (v4.30.0, task V-M).</note-3>
+    <note-3>CLI surface: mygrace integrations status [--path .] [--format text|json]; env: MYGRACE_INTEGRATIONS, MYGRACE_OCTOCODE_BIN, MYGRACE_ARCHIFY_BIN, MYGRACE_AGENT_REACH, MYGRACE_AGENT_REACH_BIN, MYGRACE_CODEBASE_MEMORY_BIN. Archify pack fallback $DSH_HOME/skills/archify/bin/archify.mjs; bridge docs/harness/archify-bridge.md. Agent-Reach tests live in test/grace-integrations.test.ts (v4.22.0); codebaseMemory tests there/config/doctor (v4.30.0; probe-env fix v4.30.2, fresh same-family review).</note-3>
   </notes>
 </V-M-INTEGRATIONS>

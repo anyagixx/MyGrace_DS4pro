@@ -325,6 +325,8 @@ describe("doctor integrations row", () => {
       );
       const report = buildDoctorReport(root);
       expect(report.integrationStatus?.codebaseMemory.id).toBe("codebaseMemory");
+      expect(report.integrations.detail).toContain("codebaseMemory");
+      expect(report.integrations.warning).toBe(true);
       const finding = doctorFindings(report).find(
         (item) => item.code === "INTEGRATION_UNAVAILABLE" && item.message.includes("codebaseMemory")
       );

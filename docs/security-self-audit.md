@@ -129,3 +129,18 @@ prioritized. No P0 code defect was identified in this document-only review.
   at commit `0365f57a079b1332f95cf26e31dd2d5332a8399f`
 - [`docs/review-rules.md`](review-rules.md) and
   [`docs/reviews/README.md`](reviews/README.md)
+
+
+## Phase-10 addendum (v4.30.0, author self-audit only)
+
+`mygrace code-memory` adds an optional read-only adapter to a manually installed,
+pinned `codebase-memory-mcp` 0.13.x binary. Controls: strict 13-tool allowlist,
+4 write tools refused before spawn, argv-only spawn with scrubbed env, timeout
+and 8 MiB output cap, no network/auto-install/auto-index/hooks/daemon/persistence
+and no binary in the release. Residual risks: upstream binary/cache are
+third-party and unaudited; `integrations.*.bin` is trusted operator
+configuration and is probed by status/doctor without a trust gate (ADR-9
+pattern); CBM output is untrusted reference and not verification evidence.
+Independent review/pen-test remains NOT PERFORMED; see
+[`docs/harness/codebase-memory-bridge.md`](harness/codebase-memory-bridge.md) and
+[`docs/codebase-memory-pilot.md`](codebase-memory-pilot.md).
