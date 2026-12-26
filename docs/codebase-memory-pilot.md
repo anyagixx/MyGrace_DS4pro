@@ -144,6 +144,10 @@ evidence.
 - Независимое ревью/пентест CBM или этого пилота; upstream-заявления о 10x token reduction / 2.1x fewer calls и SLSA/cosign/VirusTotal-материалы.
 - Долговременная свежесть/инкрементальные обновления индекса и поведение на больших монорепозиториях.
 
+## Расширенный пилот
+
+Дополнительный ad-hoc проход (demo-store, IaC fixture, cross-repo, daemon/Lens, write-tools, что осталось непроверенным) — в [расширенном отчёте](codebase-memory-pilot-expanded.md). Пакет для независимого human/other-family review — [review-пакет](reviews/Phase-10-independent-review-packet.md).
+
 ## Связи
 
 - [Bridge](harness/codebase-memory-bridge.md) · [M-CODE-MEMORY](modules/M-CODE-MEMORY.xml) · [V-M-CODE-MEMORY](verification/V-M-CODE-MEMORY.xml) ·

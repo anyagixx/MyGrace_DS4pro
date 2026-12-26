@@ -140,6 +140,10 @@ mygrace code-memory query query_graph --project mygrace --args '{"query":"MATCH 
 - Нет автоматической интеграции в `impact` / `trace`, provider-режима, CBM Lens и write-tools; нет независимого review. Upstream-заявления о 10x token reduction / 2.1x fewer calls и
   Smart CI (экспериментальный, только C/C++) MyGRACE не проверял. Версия вне `>=0.13 <0.14` не используется; MyGRACE не устанавливает и не обновляет CBM.
 
+## Независимый review
+
+Пакет для человеческого/другой-семьи review: [`docs/reviews/Phase-10-independent-review-packet.md`](../reviews/Phase-10-independent-review-packet.md). Пока он не заполнен реальным reviewer-ом, статус — `Independent cross-review: NOT PERFORMED`.
+
 ## Решение Phase-10
 
 - CBM полезен как **опциональная** code/IaC intelligence для больших и инфраструктурных репозиториев, но не является core/default и не заменяет docs/V-M/trust, Archify или Octocode.
