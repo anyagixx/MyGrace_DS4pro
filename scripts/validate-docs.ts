@@ -135,7 +135,7 @@ function collectSources(root: string, includeAll: boolean): DocSource[] {
   for (const absolute of files) {
     const content = readText(absolute);
     if (content === undefined) continue;
-    sources.push({ absolute, relative: relative(root, absolute), content });
+    sources.push({ absolute, relative: relative(root, absolute).replace(/\\/g, "/"), content });
   }
   return sources;
 }

@@ -23,10 +23,11 @@ runtime dependency ships; no auto-install/hooks/daemon/write tools.
 | D5 | Add permanent validator negative fixtures and killReason precedence tests; split per-file evidence; correct scenario order/counts. | Qwen4 rounds 4–5; prevents documentation-truth regressions and makes timeout/cap decision deterministic. | `test/validate-docs.test.ts`, `test/grace-code-memory.test.ts`, `src/grace-code-memory.ts` |
 | D6 | Accept/defer: Linux-amd64 only for now; human/dynamic pentest and external adoption (Phase-6, 0 external users) deferred; residual setsid/query_graph/cache risks accepted with container/least-privilege guidance. | Operator decisions; honest limits; no auto-run/write/hooks. | Phase-11 operator-decisions; SECURITY/bridge; scorecard |
 | D7 | Release v4.32.0 after human trust; keep static Qwen4 review not counted for `--require-independent`/Phase-6. | Trust is a human checkpoint; static cross-family review is not dynamic verification. | V-M/reviews/scorecard; release evidence |
+| D8 | Release v4.32.1 with POSIX path normalization after v4.32.0 Windows CI fixture failure. | Dynamic CI caught a real cross-platform test issue; fix is test/reporting-only, no trust-command change. | scripts/validate-docs.ts; CHANGELOG 4.32.1; Windows CI |
 
 ## What was checked
 
-- **Author-run:** 1147 tests / 52 files, coverage 91.36% functions / 86.63% lines; 43 adapter tests / 422 expects; 5 validate-docs fixtures / 53 expects; 150 direct suite (43+107); typecheck; lint 0/0; validators; Octocode comparison; upstream cosign/gh/checksum evidence; manual CBM smoke.
+- **Author-run:** 1147 tests / 52 files, coverage 91.36% functions / 86.63% lines; 43 adapter tests / 418 expects; 5 validate-docs tests / 57 expects; 150 direct suite (43+107); typecheck; lint 0/0; validators; Octocode comparison; upstream cosign/gh/checksum evidence; manual CBM smoke.
 - **Qwen4 Max static cross-family review:** rounds 1–9 recorded; current verdict **pass** at round 9 (no code/security blocker; doc fixes applied); static-only. Qwen4 executed no commands. Not satisfying `--require-independent` or Phase-6.
 - **Not performed:** human/dynamic independent review or pen-test; VirusTotal scan (no API key); independent benchmark replication; non-Linux OS/arch; external adoption; audit of upstream CBM daemon/network/query_graph internals.
 

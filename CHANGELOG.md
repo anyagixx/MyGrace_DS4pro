@@ -9,6 +9,20 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.32.1] — 2026-12-27
+
+### Fixed
+
+- **Windows CI path normalization:** `scripts/validate-docs.ts` now reports
+  source paths with POSIX separators (`docs/architecture.md`), so the
+  validate-docs fixture test and per-file error assertions pass on Windows.
+  v4.32.0 CI failed only on that Windows fixture (`test/validate-docs.test.ts`);
+  all other completed jobs and the release were green. No runtime/CLI behavior
+  change, no test-count/coverage change (1147 tests / 52 files, coverage
+  91.36%/86.63%, Linux-amd64 only). Qwen4 static pass at round 9 remains for
+  code head `ebdae04`; this path-normalization fix was validated by CI on
+  v4.32.1.
+
 ## [4.32.0] — 2026-12-27
 
 ### Added

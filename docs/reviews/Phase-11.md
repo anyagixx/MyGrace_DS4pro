@@ -22,7 +22,7 @@
 
 ## Verification surface
 
-- `test/validate-docs.test.ts` (5 tests / 53 expects): wrapped/stale/count negative fixtures + false-positive guard.
+- `test/validate-docs.test.ts` (5 tests / 57 expects): wrapped/stale/count negative fixtures + false-positive guard.
 - `test/grace-code-memory.test.ts` (43 / 422): adapter, allowlist/spawn, timeout/output cap, classifyCodeMemoryOutcome precedence.
 - Full suite 1147 tests / 52 files; coverage 91.36% functions / 86.63% lines; `validate:docs`, `validate:skills`, typecheck, lint 0/0; reports `docs/codebase-memory-octocode-comparison.md`, `docs/cbm-upstream-verification.md`.
 - Octocode comparison: warm init ~1.1 s; MyGRACE impact 3.69 s vs CBM ~1 s; trace M-CODE-MEMORY 4/10 vs CBM 10/10; Octocode IaC unsupported vs CBM 48/51; keep both optional, no auto-wiring.
