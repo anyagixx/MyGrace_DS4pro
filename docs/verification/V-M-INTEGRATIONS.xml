@@ -28,7 +28,7 @@
   <counterexamples>
     <counterexample scenario="scenario-8" baseline="fail" evidence="test/grace-integrations.test.ts: codebaseMemory cases assert config/env/PATH resolution, 0.13.0 accepted, 0.12.9/0.14.0 unsupported, missing hint mentions manual pinned v0.13.0/checksum, and disabled/kill switch behavior" />
     <counterexample scenario="scenario-6" baseline="fail" evidence="test/grace-integrations.test.ts: 'integrationChildEnv > forces telemetry opt-out and preserves required vars and extras' and 'extras cannot override or clear the telemetry opt-out' assert forced env; 'accepts 1.0.5 within the >=1.0 <2 tested range' asserts version support" />
-    <counterexample scenario="scenario-7" baseline="fail" evidence="test/grace-integrations.test.ts: pack fallback tests (DSH_HOME precedence, 3.4.0 accepted via env, 3.3.5/4.0.0 rejected, config precedence, legacy exists, generic .mjs) assert detection/range; V-M command passed 82 tests" />
+    <counterexample scenario="scenario-7" baseline="fail" evidence="test/grace-integrations.test.ts: pack fallback tests (DSH_HOME precedence, 3.4.0 accepted via env, 3.3.5/4.0.0 rejected, config precedence, legacy exists, generic .mjs) assert detection/range (historical count removed; current 107 tests / 707 expects in evidence)" />
   </counterexamples>
 
   <evidence source="internal self-review; independent review NOT PERFORMED (docs/reviews/Phase-10.md)" generatedAt="2026-12-26">

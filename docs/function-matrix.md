@@ -2,7 +2,7 @@
 
 **Версия:** v4.30.3 · **Актуальный справочник:** [README — Complete tool and feature catalog](../README.md#complete-tool-and-feature-catalog)
 
-Это практическая карта всех поверхностей MyGRACE: CLI (20 команд), MCP (23 инструмента),
+Это практическая карта всех поверхностей MyGRACE: CLI (21 команда), MCP (23 инструмента),
 17 навыков (skills), git/DSH/CI guardrails, опциональные интеграции и служебные
 скрипты. Для каждой функции указано: что она делает, как её вызвать, как с ней
 работать и кому она предназначена.
@@ -276,7 +276,7 @@
 | `bun run capsule:validate` | Валидация определений capsules. | CI |
 | `bun run node:check` | Сборка Node-бандлов + MCP/CLI smoke на Node. | CI |
 | `bun run audit:prod` | Аудит production-зависимостей (high+). | CI |
-| `bun run sbom` | Детерминированный CycloneDX 1.5 SBOM production-зависимостей в `dist/mygrace-sbom.cdx.json` (102 компонента на v4.30.0); `sbom:check` ловит дрейф (`SBOM_DRIFT`). | CI / H / релиз |
+| `bun run sbom` | Детерминированный CycloneDX 1.5 SBOM production-зависимостей в `dist/mygrace-sbom.cdx.json` (102 компонента на v4.30.3 (проверено по release SBOM)); `sbom:check` ловит дрейф (`SBOM_DRIFT`). | CI / H / релиз |
 | `bun run check` | `mygrace ci --path . --frozen` (включает проверку freeze и lint/status). | CI / H |
 | `bun run pack:smoke` | Упаковка tarball и smoke установленного CLI. | CI |
 | `bun run publish:dry` | Релизный артефакт: pack, import completeness, offline install, CLI smoke. | H / CI |

@@ -68,7 +68,7 @@ SHA-256 `599b1acb8330842e7a696265e33fbf00b9a251a52feb7e95fbb8fc84c9d20b89`; не
 - [ ] `integrations status`/doctor показывают `codebaseMemory`; missing — info, enabled:true — warning; hint ведёт на ручную pinned-установку, не на auto-install.
 
 ### D. Tests и документация
-- [ ] Тесты fake-only, без сети и без реального 50 MB бинарника; Windows-safe; покрывают success/status/query, allowlist/blocked/unknown, args, env, timeout, invalid output, exit codes.
+- [ ] Тесты fake-only, без сети и без реального 50 MB бинарника; Windows-safe (execution cases are POSIX-gated and skipped on win32; tick n/a there); покрывают success/status/query, allowlist/blocked/unknown, args, env, timeout, invalid output, exit codes.
 - [ ] Bridge/pilot честны: DSH не официальный клиент; write-tools/hook/daemon/50 MB/352 MB/510 issues отмечены; Octocode comparison/other OS/cross-repo/Lens/hooks/upstream SLSA/benchmarks — NOT tested; no independent review claim; Qwen/CBM claims не преувеличены.
 - [ ] CLI 21, MCP 23, core skills 17; Phase-10 frozen; release assets/SBOM/checksums v4.30.3 проверяемы; CBM binary не входит в tarball.
 

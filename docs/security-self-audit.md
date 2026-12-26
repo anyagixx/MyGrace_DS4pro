@@ -141,6 +141,6 @@ and no binary in the release. Residual risks: upstream binary/cache are
 third-party and unaudited; `integrations.*.bin` is trusted operator
 configuration and is probed by status/doctor without a trust gate (ADR-9
 pattern); CBM output is untrusted reference and not verification evidence.
-Independent review/pen-test remains NOT PERFORMED; see
+Cross-family **static** review by Qwen4 Max was performed for the Phase-10 adapter (see `reviews/Phase-10-qwen4-independent-review.md`); dynamic independent review/pen-test remains NOT PERFORMED; see
 [`docs/harness/codebase-memory-bridge.md`](harness/codebase-memory-bridge.md) and
 [`docs/codebase-memory-pilot.md`](codebase-memory-pilot.md).

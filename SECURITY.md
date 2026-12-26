@@ -87,7 +87,9 @@ denial-of-service tests against other people's projects or infrastructure.
    commands, their scripts, test files and dependencies.
 2. **Environment probes** — `mygrace setup doctor` executes local binaries with a
    read-only `--version` argument: `dsh`, `rtk`, `caveman`, `bun`, `node`,
-   `pnpm`. It never passes user data to them.
+   `pnpm`, and optional integration binaries from `integrations.*.bin` /
+   `MYGRACE_*_BIN` / PATH (trusted operator configuration; see the
+   codebase-memory section). It never passes user data to them.
 3. **Installation steps** — `mygrace setup install` writes under `$DSH_HOME`
    (backing up `cordis.patch.yml` before editing and validating YAML before and
    after) and may invoke `dsh plugin` and `pnpm add`/`pnpm remove` when the DSH

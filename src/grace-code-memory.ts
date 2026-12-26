@@ -681,12 +681,8 @@ async function runCodeMemoryInvocation(
       }
     );
   }
-  if (outcome.timedOut) {
-    throw new MyGraceError(CBM_ERROR_CODES.timeout, `codebase-memory-mcp did not finish within ${status.timeoutMs} ms.`, {
-      exitCode: EXIT.FINDINGS,
-      hint: "Increase integrations.codebaseMemory.timeoutMs, narrow the query, or run CBM manually; do not retry in a loop.",
-    });
-  }
+  // Report the output cap before timeout when both flags race: a cap kill is a
+  // deterministic output-size refusal, not a slow query.
   if (outcome.outputTooLarge) {
     throw new MyGraceError(
       CBM_ERROR_CODES.invalidOutput,
@@ -696,6 +692,12 @@ async function runCodeMemoryInvocation(
         hint: "Request a smaller result (narrower query or lower limit) or run CBM manually.",
       }
     );
+  }
+  if (outcome.timedOut) {
+    throw new MyGraceError(CBM_ERROR_CODES.timeout, `codebase-memory-mcp did not finish within ${status.timeoutMs} ms.`, {
+      exitCode: EXIT.FINDINGS,
+      hint: "Increase integrations.codebaseMemory.timeoutMs, narrow the query, or run CBM manually; do not retry in a loop.",
+    });
   }
   if (outcome.exitCode !== 0) {
     const exitLabel = outcome.exitCode === null ? "a signal" : `exit code ${outcome.exitCode}`;

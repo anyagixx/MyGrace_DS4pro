@@ -2,14 +2,14 @@
 
 - **Date:** 2026-12-26
 - **Implementer family:** deepseek
-- **Reviewer:** deepseek self-review (same family; assistant lead), **not independent**
-- **Independent:** no — no second model family or human reviewer was available in this session
+- **Reviewer:** deepseek self-review (same family; assistant lead), **not independent**; plus cross-family **static** review by Qwen4 Max (`qwen4-max`, qwen family), independent of implementer
+- **Independent:** static cross-family review: **yes (Qwen4 Max, verdict partial round 2; final round pending/see Qwen review)**; dynamic independent verification/pen-test: **no / NOT PERFORMED**
 - **Scope:** Phase-10 (UC-021) optional codebase-memory-mcp detection, read-only adapter, CLI `code-memory`, docs/pilot, release v4.30.0.
 - **Verdict:** pass for technical acceptance gates (internal self-review); independent/external evidence remains in Phase-6.
 
 ## Independent cross-review status
 
-**Independent cross-review: NOT PERFORMED — no second model family or human reviewer was available.** Same-family self-review only; `--require-independent` still warns; no verifier identity/family/verdict was invented. The pilot is author-run on one repo/platform; its results do not claim independent validation.
+**Independent cross-family static review: PERFORMED by Qwen4 Max (qwen family, direct qwen.ai subscription call, no shared context) — see [`Phase-10-qwen4-independent-review.md`](Phase-10-qwen4-independent-review.md).** Current recorded verdict is **partial** (round 2 blockers were fixed for round 3); Qwen4 did not execute commands, and this static review is **not** recorded as satisfying `--require-independent` or Phase-6 dynamic verification. Dynamic independent verification/pen-test remains **NOT PERFORMED**. The pilot is author-run on one repo/platform; its results do not claim independent validation.
 
 ## Findings
 
@@ -32,7 +32,7 @@
 - Real-binary smoke covered `status` and `query search_graph` only; all other allowlisted tools and error paths are verified with fake binaries, not the real 352 MB binary.
 - No live comparison with Octocode, no CBM Lens/model download, no CBM hooks/daemon/watcher/auto-index/write tools, no cross-repo/IaC repo pilot, no Windows/macOS/arm64 runs.
 - CBM static-analysis coverage is not proof of completeness; upstream SLSA/cosign/VirusTotal/benchmark claims are external and unverified independently.
-- Security self-audit remains author-only; `mygrace trust` does not cover CBM; independent review remains NOT PERFORMED.
+- Security self-audit remains author-only; `mygrace trust` does not cover CBM; dynamic independent verification/pen-test remains NOT PERFORMED. Cross-family static review by Qwen4 Max was performed (static only; see linked record).
 - `phase freeze` detects drift, not reviewer identity; Phase-10 freeze replaces the Phase-9 record after explicit review.
 
 
@@ -42,4 +42,4 @@ A fresh-context DeepSeek reviewer (same family, **not independent**) reviewed `9
 [`docs/reviews/Phase-10-fresh-self-review.md`](Phase-10-fresh-self-review.md). No high-severity adapter blocker was found;
 medium findings (timeout hard bound, project-relative `integrations.*.bin` trust documentation, pilot count accuracy) and
 low findings (doctor text, probe env, stale docs, evidence wording) were addressed or documented. Independent cross-review
-remains **NOT PERFORMED**; the human/other-family packet is still open.
+remains **NOT PERFORMED** for dynamic evidence; the human/other-family packet is still open (a static Qwen4 cross-family review is recorded separately).
