@@ -27,7 +27,7 @@ runtime dependency ships; no auto-install/hooks/daemon/write tools.
 ## What was checked
 
 - **Author-run:** 1147 tests / 52 files, coverage 91.36% functions / 86.63% lines; 43 adapter tests / 422 expects; 5 validate-docs fixtures / 53 expects; 150 direct suite (43+107); typecheck; lint 0/0; validators; Octocode comparison; upstream cosign/gh/checksum evidence; manual CBM smoke.
-- **Qwen4 Max static cross-family review:** rounds 1–7 recorded; current verdict **partial** at round 5 (no code/security blocker; doc fixes applied); round 8 requested. Qwen4 executed no commands. Not satisfying `--require-independent` or Phase-6.
+- **Qwen4 Max static cross-family review:** rounds 1–7 recorded; current verdict **partial** at round 7 (no code/security blocker; doc fixes applied); round 8 requested. Qwen4 executed no commands. Not satisfying `--require-independent` or Phase-6.
 - **Not performed:** human/dynamic independent review or pen-test; VirusTotal scan (no API key); independent benchmark replication; non-Linux OS/arch; external adoption; audit of upstream CBM daemon/network/query_graph internals.
 
 ## Accepted risks and limits

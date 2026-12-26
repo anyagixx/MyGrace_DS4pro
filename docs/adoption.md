@@ -26,7 +26,7 @@ self-owned benchmarks.
 
 ## Current evidence (v4.32.0)
 
-- v4.32.0 Phase-11 evidence (author-run, not external adoption): Octocode 0.29.2 vs CBM comparison (keep both optional; Octocode wired import/symbol checks; CBM code/IaC architecture/search), upstream CBM v0.13.0 checksum/cosign/gh attestation verification (VirusTotal no key; benchmarks upstream-only), permanent validator negative fixtures and killReason tests, Qwen4 round-5 static cross-family review recorded (partial; no code/security blockers; static-only). Current v4.32.0: 1147 root tests / 52 files, coverage 91.36% functions / 86.63% lines; Linux-amd64 only for now; dynamic human pentest and external adoption remain deferred/NOT PERFORMED (Phase-6, 0 external users).
+- v4.32.0 Phase-11 evidence (author-run, not external adoption): Octocode 0.29.2 vs CBM comparison (keep both optional; Octocode wired import/symbol checks; CBM code/IaC architecture/search), upstream CBM v0.13.0 checksum/cosign/gh attestation verification (VirusTotal no key; benchmarks upstream-only), permanent validator negative fixtures and killReason tests, Qwen4 static cross-family reviews rounds 1–7 recorded (current verdict partial at round 7; no code/security blockers; static-only; round 8 requested). Current v4.32.0: 1147 root tests / 52 files, coverage 91.36% functions / 86.63% lines; Linux-amd64 only for now; dynamic human pentest and external adoption remain deferred/NOT PERFORMED (Phase-6, 0 external users).
 
 Product scorecard (Big Tech lens, evidence-based RAG): [`docs/scorecard.md`](scorecard.md).
 
