@@ -226,6 +226,7 @@ describe("resolveIntegration", () => {
         modernWebGuidance: resolveIntegration("modern-web-guidance", cloneDefault(), root, emptyEnv()),
         trendradar: resolveTrendRadarIntegration(cloneDefault(), root, emptyEnv()),
         agentReach: resolveIntegration("agentReach", cloneDefault(), root, emptyEnv()),
+        codebaseMemory: resolveIntegration("codebaseMemory", cloneDefault(), root, emptyEnv()),
       });
       expect(findings.some((item) => item.message.includes("octocode"))).toBe(false);
       expect(findings.some((item) => item.message.includes("archify"))).toBe(true);
@@ -250,6 +251,7 @@ describe("resolveIntegration", () => {
         modernWebGuidance: resolveIntegration("modern-web-guidance", cloneDefault(), root, emptyEnv()),
         trendradar: resolveTrendRadarIntegration(cloneDefault(), root, emptyEnv()),
         agentReach: resolveIntegration("agentReach", cloneDefault(), root, emptyEnv()),
+        codebaseMemory: resolveIntegration("codebaseMemory", cloneDefault(), root, emptyEnv()),
       });
       expect(findings.map((item) => item.code)).toContain("INTEGRATION_UNSUPPORTED_VERSION");
       expect(findings.find((item) => item.code === "INTEGRATION_UNSUPPORTED_VERSION")?.severity).toBe("warning");
@@ -287,6 +289,7 @@ describe("resolveIntegration", () => {
         modernWebGuidance: resolveIntegration("modern-web-guidance", cloneDefault(), root, emptyEnv()),
         trendradar: resolveTrendRadarIntegration(cloneDefault(), root, emptyEnv()),
         agentReach: resolveIntegration("agentReach", cloneDefault(), root, emptyEnv()),
+        codebaseMemory: resolveIntegration("codebaseMemory", cloneDefault(), root, emptyEnv()),
       });
       expect(findings.find((item) => item.code === "INTEGRATION_UNAVAILABLE")?.severity).toBe("warning");
     } finally {
@@ -308,6 +311,7 @@ describe("resolveIntegration", () => {
         modernWebGuidance: resolveIntegration("modern-web-guidance", cloneDefault(), root, emptyEnv({ [INTEGRATION_ENV.killSwitch]: "off" })),
         trendradar: resolveTrendRadarIntegration(cloneDefault(), root, emptyEnv({ [INTEGRATION_ENV.killSwitch]: "off" })),
         agentReach: resolveIntegration("agentReach", cloneDefault(), root, emptyEnv({ [INTEGRATION_ENV.killSwitch]: "off" })),
+        codebaseMemory: resolveIntegration("codebaseMemory", cloneDefault(), root, emptyEnv({ [INTEGRATION_ENV.killSwitch]: "off" })),
       });
       expect(findings).toEqual([]);
     } finally {
@@ -748,6 +752,7 @@ describe("agentReach integration", () => {
         modernWebGuidance: resolveIntegration("modern-web-guidance", cloneDefault(), root, emptyEnv()),
         trendradar: resolveTrendRadarIntegration(cloneDefault(), root, emptyEnv()),
         agentReach: status,
+        codebaseMemory: resolveIntegration("codebaseMemory", cloneDefault(), root, emptyEnv()),
       });
       const finding = findings.find((item) => item.code === "INTEGRATION_UNSUPPORTED_VERSION" && item.message.includes("agentReach"));
       expect(finding?.severity).toBe("warning");
@@ -778,6 +783,7 @@ describe("agentReach integration", () => {
         modernWebGuidance: resolveIntegration("modern-web-guidance", cloneDefault(), root, env),
         trendradar: resolveTrendRadarIntegration(cloneDefault(), root, env),
         agentReach: status,
+        codebaseMemory: resolveIntegration("codebaseMemory", cloneDefault(), root, env),
       });
       expect(findings.some((item) => item.message.includes("agentReach"))).toBe(false);
     } finally {
@@ -821,6 +827,7 @@ describe("agentReach integration", () => {
         modernWebGuidance: resolveIntegration("modern-web-guidance", cloneDefault(), root, emptyEnv()),
         trendradar: resolveTrendRadarIntegration(cloneDefault(), root, emptyEnv()),
         agentReach: status,
+        codebaseMemory: resolveIntegration("codebaseMemory", cloneDefault(), root, emptyEnv()),
       });
       const finding = findings.find((item) => item.code === "INTEGRATION_UNAVAILABLE" && item.message.includes("agentReach"));
       expect(finding?.severity).toBe("warning");
@@ -830,10 +837,217 @@ describe("agentReach integration", () => {
   });
 });
 
+// ─── codebase-memory-mcp detection (Phase-10, v4.30.0) ────────────────
+
+/**
+ * Fake codebase-memory-mcp wrapper: a POSIX shell script (execute tests are
+ * skipped on win32, matching the other ADR-9 fixtures) or a Windows `.cmd` on
+ * win32, so fixture creation and PATH/config resolution stay Windows-safe. No
+ * real CBM binary is ever required.
+ */
+function makeFakeCodebaseMemory(version: string): { bin: string; dir: string; cleanup(): void } {
+  const dir = mkdtempSync(join(tmpdir(), "mygrace-fake-cbm-"));
+  if (process.platform === "win32") {
+    const bin = join(dir, "codebase-memory-mcp.cmd");
+    writeFileSync(bin, `@echo off\r\necho codebase-memory-mcp ${version}\r\n`, "utf-8");
+    return { bin, dir, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
+  }
+  const bin = join(dir, "codebase-memory-mcp");
+  writeFileSync(bin, `#!/bin/sh\necho "codebase-memory-mcp ${version}"\n`, { encoding: "utf-8", mode: 0o755 });
+  return { bin, dir, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
+}
+
+function configWithCodebaseMemory(bin: string | null): MyGraceConfig {
+  const config = cloneDefault();
+  config.integrations.codebaseMemory.bin = bin;
+  return config;
+}
+
+describe("codebaseMemory integration", () => {
+  test("env knob is documented as MYGRACE_CODEBASE_MEMORY_BIN", () => {
+    expect(INTEGRATION_ENV.codebaseMemoryBin).toBe("MYGRACE_CODEBASE_MEMORY_BIN");
+  });
+
+  test("missing codebase-memory-mcp is optional with a manual pinned v0.13.0 install hint", () => {
+    const root = makeDir();
+    try {
+      const status = resolveIntegration("codebaseMemory", cloneDefault(), root, emptyEnv());
+      expect(status.id).toBe("codebaseMemory");
+      expect(status.available).toBe(false);
+      expect(status.supported).toBe(false);
+      expect(status.source).toBeNull();
+      expect(status.checked).toBe("version");
+      expect(status.expectedRange).toBe(">=0.13 <0.14");
+      expect(status.timeoutMs).toBe(30_000);
+      expect(status.hint).toContain("codebase-memory-mcp");
+      expect(status.hint).toContain("v0.13.0");
+      expect(status.hint).toContain("checksum");
+      expect(status.hint).toContain("docs/harness/codebase-memory-bridge.md");
+      expect(status.hint?.toLowerCase()).toContain("manually");
+      // No pack fallback / auto-install: the hint never points at setup install.
+      expect(status.hint).not.toContain("setup install");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("probes an executable through the config bin on every platform", () => {
+    const root = makeDir();
+    try {
+      const major = Number((process.versions.bun ?? "1").split(".")[0] ?? "1");
+      const config = cloneDefault();
+      config.integrations.codebaseMemory.bin = process.execPath;
+      config.integrations.codebaseMemory.versionRange = `>=${major}.0 <${major + 1}`;
+      const status = resolveIntegration("codebaseMemory", config, root, emptyEnv());
+      expect(status.available).toBe(true);
+      expect(status.supported).toBe(true);
+      expect(status.source).toBe("config");
+      expect(status.checked).toBe("version");
+      expect(status.version).toMatch(new RegExp(`^${major}\\.\\d+\\.\\d+$`));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  posixTest("detection order is config → env → PATH via the codebase-memory-mcp executable name", () => {
+    const root = makeDir();
+    const fromConfig = makeFakeCodebaseMemory("0.13.0");
+    const fromEnv = makeFakeCodebaseMemory("0.13.1");
+    const fromPath = makeFakeCodebaseMemory("0.13.2");
+    try {
+      const envAll = emptyEnv({
+        PATH: fromPath.dir,
+        [INTEGRATION_ENV.codebaseMemoryBin]: fromEnv.bin,
+      });
+      const configured = resolveIntegration("codebaseMemory", configWithCodebaseMemory(fromConfig.bin), root, envAll);
+      expect(configured.source).toBe("config");
+      expect(configured.bin).toBe(fromConfig.bin);
+      expect(configured.version).toBe("0.13.0");
+
+      const fromEnvironment = resolveIntegration("codebaseMemory", cloneDefault(), root, envAll);
+      expect(fromEnvironment.source).toBe("env");
+      expect(fromEnvironment.bin).toBe(fromEnv.bin);
+      expect(fromEnvironment.version).toBe("0.13.1");
+
+      const fromPathStatus = resolveIntegration("codebaseMemory", cloneDefault(), root, emptyEnv({ PATH: fromPath.dir }));
+      expect(fromPathStatus.source).toBe("path");
+      expect(fromPathStatus.bin).toBe(fromPath.bin);
+      expect(fromPathStatus.version).toBe("0.13.2");
+      expect(fromPathStatus.available).toBe(true);
+      expect(fromPathStatus.supported).toBe(true);
+      expect(fromPathStatus.id).toBe("codebaseMemory");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      fromConfig.cleanup();
+      fromEnv.cleanup();
+      fromPath.cleanup();
+    }
+  });
+
+  posixTest("a fake codebase-memory-mcp 0.13.0 is accepted via config and produces no finding", () => {
+    const root = makeDir();
+    const fake = makeFakeCodebaseMemory("0.13.0");
+    try {
+      const config = configWithCodebaseMemory(fake.bin);
+      const status = resolveIntegration("codebaseMemory", config, root, emptyEnv());
+      expect(status.available).toBe(true);
+      expect(status.supported).toBe(true);
+      expect(status.version).toBe("0.13.0");
+      expect(status.source).toBe("config");
+      expect(status.hint).toBeNull();
+      expect(status.error).toBeNull();
+      const findings = integrationFindings(buildIntegrationsStatus(root, config, emptyEnv()));
+      expect(findings.some((item) => item.message.includes("codebaseMemory"))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      fake.cleanup();
+    }
+  });
+
+  posixTest("0.12.9 and 0.14.0 are unsupported and the hint names version and range", () => {
+    for (const version of ["0.12.9", "0.14.0"]) {
+      const root = makeDir();
+      const fake = makeFakeCodebaseMemory(version);
+      try {
+        const config = configWithCodebaseMemory(fake.bin);
+        const status = resolveIntegration("codebaseMemory", config, root, emptyEnv());
+        expect(status.available).toBe(true);
+        expect(status.supported).toBe(false);
+        expect(status.version).toBe(version);
+        expect(status.hint ?? "").toContain(version);
+        expect(status.hint ?? "").toContain(">=0.13 <0.14");
+        const findings = integrationFindings(buildIntegrationsStatus(root, config, emptyEnv()));
+        const finding = findings.find(
+          (item) => item.code === "INTEGRATION_UNSUPPORTED_VERSION" && item.message.includes("codebaseMemory")
+        );
+        expect(finding?.severity).toBe("warning");
+        expect(finding?.message ?? "").toContain(version);
+        expect(finding?.message ?? "").toContain(">=0.13 <0.14");
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+        fake.cleanup();
+      }
+    }
+  });
+
+  test("missing optional is info; enabled:true makes it a warning", () => {
+    const root = makeDir();
+    try {
+      const optional = integrationFindings(buildIntegrationsStatus(root, cloneDefault(), emptyEnv())).find(
+        (item) => item.code === "INTEGRATION_UNAVAILABLE" && item.message.includes("codebaseMemory")
+      );
+      expect(optional?.severity).toBe("info");
+      expect(optional?.hint ?? "").toContain("v0.13.0");
+
+      const requiredConfig = cloneDefault();
+      requiredConfig.integrations.codebaseMemory.enabled = true;
+      const requiredStatus = resolveIntegration("codebaseMemory", requiredConfig, root, emptyEnv());
+      expect(requiredStatus.required).toBe(true);
+      const warning = integrationFindings(buildIntegrationsStatus(root, requiredConfig, emptyEnv())).find(
+        (item) => item.code === "INTEGRATION_UNAVAILABLE" && item.message.includes("codebaseMemory")
+      );
+      expect(warning?.severity).toBe("warning");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("enabled:false disables codebaseMemory without findings", () => {
+    const root = makeDir();
+    try {
+      const config = cloneDefault();
+      config.integrations.codebaseMemory.enabled = false;
+      const status = resolveIntegration("codebaseMemory", config, root, emptyEnv());
+      expect(status.enabled).toBe(false);
+      expect(status.available).toBe(false);
+      expect(status.hint ?? "").toContain("integrations.codebaseMemory.enabled=false");
+      const findings = integrationFindings(buildIntegrationsStatus(root, config, emptyEnv()));
+      expect(findings.some((item) => item.message.includes("codebaseMemory"))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("MYGRACE_INTEGRATIONS=off disables codebaseMemory without findings", () => {
+    const root = makeDir();
+    try {
+      const env = emptyEnv({ [INTEGRATION_ENV.killSwitch]: "off" });
+      const status = resolveIntegration("codebaseMemory", cloneDefault(), root, env);
+      expect(status.enabled).toBe(false);
+      expect(status.hint ?? "").toContain("MYGRACE_INTEGRATIONS");
+      const data = buildIntegrationsStatus(root, cloneDefault(), env);
+      expect(data.killSwitch).toBe(true);
+      expect(integrationFindings(data)).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
 // ─── Status payload + command ──────────────────────────────────────────
 
 describe("integrations status", () => {
-  test("buildIntegrationsStatus reports both tools and the kill switch", () => {
+  test("buildIntegrationsStatus reports every tool and the kill switch", () => {
     const root = makeDir();
     try {
       const data = buildIntegrationsStatus(root, cloneDefault(), emptyEnv());
@@ -841,6 +1055,9 @@ describe("integrations status", () => {
       expect(data.octocode.id).toBe("octocode");
       expect(data.archify.id).toBe("archify");
       expect(data.agentReach.id).toBe("agentReach");
+      expect(data.codebaseMemory.id).toBe("codebaseMemory");
+      expect(data.codebaseMemory.expectedRange).toBe(">=0.13 <0.14");
+      expect(data.codebaseMemory.timeoutMs).toBe(30_000);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -857,11 +1074,17 @@ describe("integrations status", () => {
         ok: boolean;
         exitCode: number;
         findings: Array<{ code: string }>;
-        data: { octocode: { available: boolean } };
+        data: {
+          octocode: { available: boolean };
+          codebaseMemory: { id: string; enabled: boolean; expectedRange: string };
+        };
       };
       expect(envelope.ok).toBe(true);
       expect(envelope.exitCode).toBe(0);
       expect(envelope.data.octocode.available).toBe(false);
+      expect(envelope.data.codebaseMemory.id).toBe("codebaseMemory");
+      expect(envelope.data.codebaseMemory.enabled).toBe(true);
+      expect(envelope.data.codebaseMemory.expectedRange).toBe(">=0.13 <0.14");
       expect(envelope.findings.map((item) => item.code)).toContain("INTEGRATION_UNAVAILABLE");
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -877,6 +1100,7 @@ describe("integrations status", () => {
       expect(result.stdout).toContain("octocode");
       expect(result.stdout).toContain("archify");
       expect(result.stdout).toContain("agentReach");
+      expect(result.stdout).toContain("codebaseMemory");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

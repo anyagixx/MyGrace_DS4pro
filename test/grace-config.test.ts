@@ -76,11 +76,15 @@ describe("loadConfig() defaults", () => {
     (clone.sizeBudgets.module as unknown as number[])[0] = 1;
     clone.integrations.agentReach.bin = "/mutated";
     clone.integrations.agentReach.timeoutMs = 1;
+    clone.integrations.codebaseMemory.bin = "/mutated-cbm";
+    clone.integrations.codebaseMemory.timeoutMs = 1;
     expect(DEFAULT_CONFIG.sourceDirs).not.toContain("extra");
     expect(DEFAULT_CONFIG.indexCaps.graph).toBe(100);
     expect(DEFAULT_CONFIG.sizeBudgets.module[0]).toBe(30);
     expect(DEFAULT_CONFIG.integrations.agentReach.bin).toBeNull();
     expect(DEFAULT_CONFIG.integrations.agentReach.timeoutMs).toBe(120_000);
+    expect(DEFAULT_CONFIG.integrations.codebaseMemory.bin).toBeNull();
+    expect(DEFAULT_CONFIG.integrations.codebaseMemory.timeoutMs).toBe(30_000);
   });
 
   test("configPath() points at the project-root config file", () => {
@@ -315,6 +319,12 @@ describe("loadConfig() integrations", () => {
       versionRange: ">=1.6 <1.7",
       timeoutMs: 120_000,
     });
+    expect(DEFAULT_CONFIG.integrations.codebaseMemory).toEqual({
+      enabled: "auto",
+      bin: null,
+      versionRange: ">=0.13 <0.14",
+      timeoutMs: 30_000,
+    });
   });
 
   test("a partial override keeps every other default", () => {
@@ -327,6 +337,7 @@ describe("loadConfig() integrations", () => {
       expect(result.config.integrations.capsules).toEqual(DEFAULT_CONFIG.integrations.capsules);
       expect(result.config.integrations.modernWebGuidance).toEqual(DEFAULT_CONFIG.integrations.modernWebGuidance);
       expect(result.config.integrations.agentReach).toEqual(DEFAULT_CONFIG.integrations.agentReach);
+      expect(result.config.integrations.codebaseMemory).toEqual(DEFAULT_CONFIG.integrations.codebaseMemory);
     });
   });
 
@@ -337,6 +348,7 @@ describe("loadConfig() integrations", () => {
         archify: { enabled: true, bin: "tools/archify.mjs", versionRange: ">=3.4 <4", timeoutMs: 40_000, outputDir: "artifacts/diagrams" },
         capsules: { enabled: "auto", dir: "runbooks", allowMutatingPrograms: true },
         agentReach: { enabled: false, bin: "/opt/agent-reach", versionRange: ">=1.6 <1.7", timeoutMs: 180_000 },
+        codebaseMemory: { enabled: true, bin: "/opt/codebase-memory-mcp", versionRange: ">=0.13 <0.14", timeoutMs: 45_000 },
       },
     };
     withProject(JSON.stringify(config), (root) => {
@@ -362,6 +374,12 @@ describe("loadConfig() integrations", () => {
         versionRange: ">=1.6 <1.7",
         timeoutMs: 180_000,
       });
+      expect(result.config.integrations.codebaseMemory).toEqual({
+        enabled: true,
+        bin: "/opt/codebase-memory-mcp",
+        versionRange: ">=0.13 <0.14",
+        timeoutMs: 45_000,
+      });
       expect(result.config.integrations.trendradar).toEqual(DEFAULT_CONFIG.integrations.trendradar);
     });
   });
@@ -373,7 +391,7 @@ describe("loadConfig() integrations", () => {
 
   test("invalid integrations shapes are reported together", () => {
     expectConfigError(JSON.stringify({ integrations: [] }), [
-      '"integrations" must be an object with octocode/archify/capsules/modernWebGuidance/trendradar/agentReach entries',
+      '"integrations" must be an object with octocode/archify/capsules/modernWebGuidance/trendradar/agentReach/codebaseMemory entries',
     ]);
     expectConfigError(JSON.stringify({ integrations: { bogus: {} } }), ['unknown integrations key "bogus"']);
     expectConfigError(JSON.stringify({ integrations: { octocode: "yes" } }), ['"integrations.octocode" must be an object']);
@@ -430,6 +448,24 @@ describe("loadConfig() integrations", () => {
     ]);
     expectConfigError(JSON.stringify({ integrations: { agentReach: "yes" } }), [
       '"integrations.agentReach" must be an object',
+    ]);
+    expectConfigError(JSON.stringify({ integrations: { codebaseMemory: { nope: 1 } } }), [
+      'unknown integrations.codebaseMemory key "nope"',
+    ]);
+    expectConfigError(JSON.stringify({ integrations: { codebaseMemory: { enabled: "maybe" } } }), [
+      '"integrations.codebaseMemory.enabled" must be "auto", true or false',
+    ]);
+    expectConfigError(JSON.stringify({ integrations: { codebaseMemory: { bin: "" } } }), [
+      '"integrations.codebaseMemory.bin" must be a non-empty string or null',
+    ]);
+    expectConfigError(JSON.stringify({ integrations: { codebaseMemory: { versionRange: "latest" } } }), [
+      '"integrations.codebaseMemory.versionRange" must be a range like ">=0.29 <0.30"',
+    ]);
+    expectConfigError(JSON.stringify({ integrations: { codebaseMemory: { timeoutMs: 5 } } }), [
+      '"integrations.codebaseMemory.timeoutMs" must be an integer between 100 and 600000',
+    ]);
+    expectConfigError(JSON.stringify({ integrations: { codebaseMemory: "yes" } }), [
+      '"integrations.codebaseMemory" must be an object',
     ]);
   });
 });

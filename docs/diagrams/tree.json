@@ -3,7 +3,7 @@
   "diagram_type": "tree",
   "meta": {
     "title": "MyGRACE — MyGRACE module tree",
-    "subtitle": "41 modules · 6 capability groups",
+    "subtitle": "42 modules · 6 capability groups",
     "output": "tree.html"
   },
   "layout": {
@@ -16,7 +16,7 @@
     {
       "id": "root",
       "label": "MyGRACE",
-      "sublabel": "41 modules"
+      "sublabel": "42 modules"
     },
     {
       "id": "group-core-logic",
@@ -40,7 +40,7 @@
       "id": "group-integration",
       "label": "Integrations",
       "parent": "root",
-      "sublabel": "14 modules"
+      "sublabel": "15 modules"
     },
     {
       "id": "group-orchestrator",
@@ -89,6 +89,12 @@
       "label": "Octocode code-graph adapter",
       "parent": "group-integration",
       "sublabel": "M-CODE-GRAPH · src/grace-code-graph.ts"
+    },
+    {
+      "id": "M-CODE-MEMORY",
+      "label": "codebase-memory-mcp read-only adapter",
+      "parent": "group-integration",
+      "sublabel": "M-CODE-MEMORY · src/grace-code-memory.ts"
     },
     {
       "id": "M-COMMON",
@@ -307,15 +313,15 @@
       "title": "Tree",
       "items": [
         "6 capability groups",
-        "41 modules"
+        "42 modules"
       ]
     },
     {
       "dot": "emerald",
       "title": "Verification",
       "items": [
-        "41/41 modules verified",
-        "54 declared test files"
+        "42/42 modules verified",
+        "55 declared test files"
       ]
     }
   ]

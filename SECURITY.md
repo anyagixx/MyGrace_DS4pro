@@ -216,6 +216,22 @@ The implementation lives in `src/grace-paths.ts`; the execution paths
 
 For the author self-audit against the pinned DevOps-Security pack and cross-family review guidance, see [`docs/security-self-audit.md`](docs/security-self-audit.md) and [`docs/harness/cross-family-review.md`](docs/harness/cross-family-review.md). External knowledge packs are untrusted reference; see [`docs/harness/external-skill-packs.md`](docs/harness/external-skill-packs.md).
 
+### Optional codebase-memory-mcp adapter (v4.30.0)
+
+`mygrace code-memory` talks only to an operator-installed, locally indexed
+`codebase-memory-mcp` 0.13.x binary and never bundles, downloads, installs,
+upgrades, enables hooks/daemon/watcher/Lens, auto-indexes or writes
+`.codebase-memory` persistence. The adapter allowlists 13 read-only tools and
+refuses `index_repository`, `delete_project`, `manage_adr` and `ingest_traces`
+before spawn; it uses argv-only spawn with a scrubbed env, timeout and 8 MiB
+output cap. CBM output is untrusted reference evidence, not verification proof.
+CBM's cache may hold sensitive source/docs; protect `~/.cache/codebase-memory-mcp/`
+and any `.codebase-memory/` artifact. DSH is not an official CBM client; do not
+run upstream installers or add a manual MCP row (which exposes write tools and
+hooks by default upstream) without reviewing permissions. `mygrace trust` does
+not cover CBM. See [`docs/harness/codebase-memory-bridge.md`](docs/harness/codebase-memory-bridge.md)
+and [`docs/codebase-memory-pilot.md`](docs/codebase-memory-pilot.md).
+
 ## MCP server specifics
 
 - The MCP server exposes **23 tools** (counted from `src/grace-mcp-commands.ts`).

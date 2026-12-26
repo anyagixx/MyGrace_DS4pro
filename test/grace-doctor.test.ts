@@ -311,15 +311,49 @@ describe("doctor integrations row", () => {
     }
   });
 
+  runtimeTest("codebaseMemory is in the raw payload and a required missing binary is an advisory warning", () => {
+    const root = makeTempProject([], {});
+    const previousPath = process.env.PATH;
+    const previousBin = process.env.MYGRACE_CODEBASE_MEMORY_BIN;
+    try {
+      // Deterministic missing-tool state: no PATH and no CBM bin override, no real binary needed.
+      process.env.PATH = "";
+      delete process.env.MYGRACE_CODEBASE_MEMORY_BIN;
+      writeFileSync(
+        join(root, "mygrace.config.json"),
+        JSON.stringify({ integrations: { codebaseMemory: { enabled: true } } })
+      );
+      const report = buildDoctorReport(root);
+      expect(report.integrationStatus?.codebaseMemory.id).toBe("codebaseMemory");
+      const finding = doctorFindings(report).find(
+        (item) => item.code === "INTEGRATION_UNAVAILABLE" && item.message.includes("codebaseMemory")
+      );
+      expect(finding?.severity).toBe("warning");
+      expect(finding?.hint ?? "").toContain("codebase-memory-mcp");
+      expect(finding?.hint ?? "").toContain("v0.13.0");
+      expect(finding?.hint ?? "").toContain("docs/harness/codebase-memory-bridge.md");
+    } finally {
+      if (previousPath === undefined) delete process.env.PATH;
+      else process.env.PATH = previousPath;
+      if (previousBin === undefined) delete process.env.MYGRACE_CODEBASE_MEMORY_BIN;
+      else process.env.MYGRACE_CODEBASE_MEMORY_BIN = previousBin;
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   test("JSON mode includes the raw integration payload", async () => {
     const root = makeTempProject([], {});
     try {
       const result = await capture(() => doctorCommand.run!({ args: { path: root, format: "json" } } as never));
       const envelope = JSON.parse(result.stdout) as {
-        data: { integrations?: { detail: string }; integrationStatus?: { octocode?: { id: string } } };
+        data: {
+          integrations?: { detail: string };
+          integrationStatus?: { octocode?: { id: string }; codebaseMemory?: { id: string } };
+        };
       };
       expect(envelope.data.integrations?.detail).toContain("octocode");
       expect(envelope.data.integrationStatus?.octocode?.id).toBe("octocode");
+      expect(envelope.data.integrationStatus?.codebaseMemory?.id).toBe("codebaseMemory");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

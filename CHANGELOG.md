@@ -9,6 +9,35 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.30.0] — 2026-12-26
+
+### Added
+
+- **Optional codebase-memory-mcp integration:** `integrations.codebaseMemory`
+  (enabled/bin/versionRange `>=0.13 <0.14`/timeoutMs 30000; config →
+  `MYGRACE_CODEBASE_MEMORY_BIN` → PATH; manual pinned install, no auto-install,
+  no bundled binary, no hooks/daemon/auto-index) and `mygrace code-memory
+  status|query` read-only CLI adapter. 13 read-only CBM tools allowed;
+  `index_repository`, `delete_project`, `manage_adr` and `ingest_traces` are
+  refused before spawn. JSON object args ≤64 KiB via stdin, argv-only spawn,
+  scrubbed env, timeout and 8 MiB output cap, typed CBM_* errors.
+- **Pilot and bridge:** `docs/codebase-memory-pilot.md` (real v0.13.0 on
+  MyGRACE: 2.26 s index, 449 files, 8,110 nodes, 19,111 edges, 22 MB cache, no
+  repo writes; DSH not an official CBM client) and
+  `docs/harness/codebase-memory-bridge.md` with manual install/verify, usage,
+  read-only boundaries, security/trust and limits.
+- **Tests:** 40 adapter tests with fake CBM binaries; integration/config/doctor
+  coverage for codebaseMemory; full suite 1138 tests / 51 files.
+
+### Changed
+
+- CLI count 20 → 21 (`code-memory`); MCP remains 23 tools, core skills 17.
+- Coverage 91.43% functions / 87.13% lines (above 90/85 gates); modules 42,
+  phases 10 (9 done, 1 pending — Phase-6), verifications 42.
+- No CBM binary/assets or runtime dependency added to MyGRACE; CBM output is
+  untrusted reference, not docs/V-M/trust evidence. `impact`/`trace` remain
+  Octocode-based (no automatic CBM enrichment).
+
 ## [4.29.1] — 2026-12-21
 
 ### Fixed

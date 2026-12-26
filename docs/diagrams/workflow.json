@@ -3,13 +3,17 @@
   "diagram_type": "workflow",
   "meta": {
     "title": "MyGRACE — MyGRACE delivery plan",
-    "subtitle": "9 phases · 95 steps",
+    "subtitle": "10 phases · 98 steps",
     "output": "workflow.html"
   },
   "lanes": [
     {
       "id": "phase-1",
       "label": "Phase-1 · Foundation and safety"
+    },
+    {
+      "id": "phase-10",
+      "label": "Phase-10 · codebase-memory pilot and adapter"
     },
     {
       "id": "phase-2",
@@ -25,11 +29,7 @@
     },
     {
       "id": "phase-5",
-      "label": "Phase-5 · Hardening and product evidence"
-    },
-    {
-      "id": "phase-6",
-      "label": "4 more phases"
+      "label": "5 more phases"
     }
   ],
   "nodes": [
@@ -43,9 +43,18 @@
       "width": 300
     },
     {
+      "id": "node-phase-10",
+      "lane": "phase-10",
+      "col": 2,
+      "type": "backend",
+      "label": "codebase-memory pilot and adapter",
+      "sublabel": "3 steps · done",
+      "width": 300
+    },
+    {
       "id": "node-phase-2",
       "lane": "phase-2",
-      "col": 2,
+      "col": 3,
       "type": "backend",
       "label": "Documentation and dogfooding",
       "sublabel": "5 steps · done",
@@ -54,7 +63,7 @@
     {
       "id": "node-phase-3",
       "lane": "phase-3",
-      "col": 3,
+      "col": 4,
       "type": "backend",
       "label": "Scale and agent workflows",
       "sublabel": "8 steps · done",
@@ -63,28 +72,19 @@
     {
       "id": "node-phase-4",
       "lane": "phase-4",
-      "col": 4,
+      "col": 5,
       "type": "backend",
       "label": "Release engineering and operations",
       "sublabel": "6 steps · done",
       "width": 300
     },
     {
-      "id": "node-phase-5",
+      "id": "node-phase-5-more",
       "lane": "phase-5",
       "col": 5,
       "type": "backend",
-      "label": "Hardening and product evidence",
-      "sublabel": "37 steps · done",
-      "width": 300
-    },
-    {
-      "id": "node-phase-6-more",
-      "lane": "phase-6",
-      "col": 5,
-      "type": "backend",
-      "label": "4 more phases",
-      "sublabel": "Phase-6, Phase-7, Phase-8, Phase-9",
+      "label": "5 more phases",
+      "sublabel": "Phase-5, Phase-6, Phase-7, Phase-8, Phase-9",
       "width": 300
     }
   ],
@@ -92,35 +92,35 @@
     {
       "id": "edge-1",
       "from": "node-phase-1",
-      "to": "node-phase-2",
+      "to": "node-phase-10",
       "fromSide": "bottom",
       "toSide": "top"
     },
     {
       "id": "edge-2",
+      "from": "node-phase-10",
+      "to": "node-phase-2",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "edge-3",
       "from": "node-phase-2",
       "to": "node-phase-3",
       "fromSide": "bottom",
       "toSide": "top"
     },
     {
-      "id": "edge-3",
+      "id": "edge-4",
       "from": "node-phase-3",
       "to": "node-phase-4",
       "fromSide": "bottom",
       "toSide": "top"
     },
     {
-      "id": "edge-4",
-      "from": "node-phase-4",
-      "to": "node-phase-5",
-      "fromSide": "bottom",
-      "toSide": "top"
-    },
-    {
       "id": "edge-5",
-      "from": "node-phase-5",
-      "to": "node-phase-6-more",
+      "from": "node-phase-4",
+      "to": "node-phase-5-more",
       "fromSide": "bottom",
       "toSide": "top"
     }
@@ -130,8 +130,8 @@
       "dot": "cyan",
       "title": "Plan",
       "items": [
-        "9 phases · 95 steps",
-        "4 phases aggregated into the last node"
+        "10 phases · 98 steps",
+        "5 phases aggregated into the last node"
       ]
     },
     {
@@ -139,6 +139,7 @@
       "title": "Status",
       "items": [
         "Phase-1: done",
+        "Phase-10: done",
         "Phase-2: done",
         "Phase-3: done",
         "Phase-4: done",

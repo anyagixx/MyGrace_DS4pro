@@ -1,0 +1,51 @@
+<!-- Phase-10 plan: optional codebase-memory-mcp pilot and read-only adapter. Target 50-200 lines. -->
+<Phase-10 name="codebase-memory pilot and adapter" status="done">
+  <description>
+    Evaluate DeusData/codebase-memory-mcp (MIT, v0.13.0) for MyGRACE and add a
+    governed opt-in integration without bundling its ~50 MB native binary or
+    changing core dependencies/gates: register an optional `codebaseMemory`
+    integration, add `mygrace code-memory status|query` with a strict read-only
+    tool allowlist around the external CBM CLI, document the pilot findings and
+    manual install/verification, and keep MyGRACE docs/V-M/trust authoritative.
+    No auto-install, hooks, daemon, auto-index, write tools, or CBM MCP tools
+    exposed by default. Requirement UC-021.
+  </description>
+
+  <step-1 module="M-INTEGRATIONS" description="Extend ADR-9 registry/config/doctor for optional `integrations.codebaseMemory` (enabled auto|true|false, bin, versionRange &gt;=0.13 &lt;0.14, timeoutMs 30000; config → MYGRACE_CODEBASE_MEMORY_BIN → PATH); probe `codebase-memory-mcp --version`; add advisory hint (manual pinned v0.13.0, no auto-install); update M-CONFIG schema/defaults/keys and tests in test/grace-config.test.ts, test/grace-integrations.test.ts, doctor expectations; V-M-INTEGRATIONS scenario." status="done" />
+  <step-2 module="M-CODE-MEMORY" description="Add src/grace-code-memory.ts: 13-tool read-only allowlist, explicit refusal of index_repository/delete_project/manage_adr/ingest_traces, JSON object args validation (≤64 KiB), argv-only CBM CLI spawn with --quiet --json and stdin args, project injection, scrubbed env, timeout and 8 MiB output cap, defensive MCP-envelope parsing, typed CBM_* errors; status/query command handlers; test/grace-code-memory.test.ts with fake binaries and temp homes; V-M-CODE-MEMORY." status="done" />
+  <step-3 module="M-CLI" description="Wire `code-memory` into the CLI tree (status/query), update M-CLI/M-CODE-GRAPH docs and command count from 20 to 21, keep MCP 23/core 17, update CLI tests/validators/docs; write docs/harness/codebase-memory-bridge.md and docs/codebase-memory-pilot.md with real v0.13.0 observations, manual pinned install/verify, DSH-unsupported/manual MCP boundary, write-tool risk and limits; update README/AGENTS/MATURITY/architecture/scorecard/function-matrix/adoption/CHANGELOG; close/freeze Phase-10, request human trust, release v4.30.0." status="done" />
+
+  <pilot-baseline>
+    Real v0.13.0 linux-amd64 pilot on MyGRACE (manual download, checksum verified, cache-only index): 2.26 s index, 449 files, 8,110 nodes, 19,111 edges, 22 MB local cache, no .codebase-memory in the repo; 14 best-effort XML parse partials; DSH is not in CBM's 46 supported client surfaces. This baseline motivates a read-only adapter + manual pinned install instead of bundling or auto-configuring the tool.
+  </pilot-baseline>
+
+  <outcome>
+    <item-1>Operators can detect a manually installed pinned CBM binary and query its read-only graph tools through `mygrace code-memory`; write tools are refused before spawn.</item-1>
+    <item-2>Pilot evidence answers the earlier usefulness question honestly: useful optional code/IaC intelligence for large/infra repos; not core, not default, not a replacement for docs/V-M/trust or Archify.</item-2>
+    <item-3>No CBM binary/assets, runtime dependency, auto-install, hook, daemon, auto-index, MCP tool count or core skill change.</item-3>
+  </outcome>
+
+  <deliverables>
+    <item-1>Optional `integrations.codebaseMemory` config/detection/status/hint with tested range &gt;=0.13 &lt;0.14 and env MYGRACE_CODEBASE_MEMORY_BIN.</item-1>
+    <item-2>New M-CODE-MEMORY read-only adapter + `mygrace code-memory status|query` + tests (fake CBM; no network/real binary).</item-2>
+    <item-3>V-M-CODE-MEMORY and updated V-M-INTEGRATIONS/V-M-CLI; requirement UC-021; module/plan/index updates.</item-3>
+    <item-4>docs/harness/codebase-memory-bridge.md + docs/codebase-memory-pilot.md with real v0.13.0 pilot numbers and limits.</item-4>
+    <item-5>Phase-10 decisions/reviews, freeze, v4.30.0 release (no CBM binary shipped) and local install verification; CLI 21 / MCP 23 / core 17.</item-5>
+  </deliverables>
+
+  <acceptance-gates>
+    <item-1>Pinned pilot artifact: v0.13.0 linux-amd64 archive 50,931,535 bytes, SHA-256 599b1acb8330842e7a696265e33fbf00b9a251a52feb7e95fbb8fc84c9d20b89; real binary reports 0.13.0; no binary bundled in tarball.</item-1>
+    <item-2>Allowlist refuses every mutating tool and unknown tool before spawn; status is advisory exit 0; query preconditions exit 2, runtime failures exit 1; args are validated and passed via stdin with no shell.</item-2>
+    <item-3>integrations status shows codebase-memory detection (config/env/PATH), version/range and manual install hint; missing/unsupported does not fail core gates.</item-3>
+    <item-4>Tests: test/grace-code-memory.test.ts + config/integrations tests pass without real CBM or network; existing suite green; coverage gates pass.</item-4>
+    <item-5>Pilot docs truthful (2.26 s index, 449 files, 8,110 nodes, 19,111 edges, 22 MB cache, no repo writes; DSH unsupported; write tools/hook/daemon/352 MB binary limits); lint --strict --frozen/verify/ci --tests/release:check pass; release v4.30.0 + local install.</item-5>
+  </acceptance-gates>
+
+  <risks>
+    <item-1>CBM is a large, complex third-party C binary (352 MB uncompressed, daemon/watcher/hooks); only pinned manual install and read-only CLI commands are supported; upstream quality/SLSA checks remain external evidence.</item-1>
+    <item-2>Reading a local CBM index may expose secrets/sensitive code in tool output; output is untrusted reference, no automatic writes/commits, and local cache must be protected. No network is used by the adapter.</item-2>
+    <item-3>No official DSH client support in CBM 0.13.0; docs must recommend manual MCP row only after review or the MyGRACE CLI adapter, and must not claim hooks/integration.</item-3>
+    <item-4>New CLI command and config key touch docs/validators/trust; keep CLI 21/MCP 23/core 17 explicit, update all counts and request human trust after module/V-M edits.</item-4>
+    <item-5>CBM results are static-analysis reference, not completeness proof; docs must say this and avoid replacing impact/trace/docs graph or Archify in this phase.</item-5>
+  </risks>
+</Phase-10>

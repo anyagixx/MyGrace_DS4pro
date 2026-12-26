@@ -1,0 +1,36 @@
+# Cross-review — Phase-10
+
+- **Date:** 2026-12-26
+- **Implementer family:** deepseek
+- **Reviewer:** deepseek self-review (same family; assistant lead), **not independent**
+- **Independent:** no — no second model family or human reviewer was available in this session
+- **Scope:** Phase-10 (UC-021) optional codebase-memory-mcp detection, read-only adapter, CLI `code-memory`, docs/pilot, release v4.30.0.
+- **Verdict:** pass for technical acceptance gates (internal self-review); independent/external evidence remains in Phase-6.
+
+## Independent cross-review status
+
+**Independent cross-review: NOT PERFORMED — no second model family or human reviewer was available.** Same-family self-review only; `--require-independent` still warns; no verifier identity/family/verdict was invented. The pilot is author-run on one repo/platform; its results do not claim independent validation.
+
+## Findings
+
+| # | Severity | Finding | Status / evidence |
+|---|---|---|---|
+| R1 | high | Bundling a 50 MB native binary or exposing all 17 CBM MCP tools (4 write tools: index_repository/delete_project/manage_adr/ingest_traces) would violate MyGRACE's lightness, read-only/trust boundary and auto-install rules. | Addressed: no binary/assets shipped; manual pinned v0.13.0 only; adapter allowlists 13 read-only tools and refuses the 4 write tools before spawn; no MCP tools added; tests cover refusal before spawn. |
+| R2 | medium | CBM CLI quirk: `list_projects` with `{"format":"json"}` via stdin returns a human table, not structuredContent; status could lose indexed projects on the real binary. | Addressed: adapter includes a conservative table fallback; manual real v0.13.0 smoke shows `mygrace code-memory status` exit 0 listing `mygrace [main]`; fake-binary tests cover status. |
+| R3 | medium | DSH is not an official CBM client; upstream installer configures hooks/clients and MCP config exposes write tools. | Documented honestly in bridge/SECURITY/pilot; no auto-config/install; prefer CLI adapter; manual MCP row requires review. |
+| R4 | medium | Pilot is narrow: single repo/platform/day, no Octocode comparison, no IaC/cross-repo, no Lens/hooks/daemon/write-tool test; upstream benchmark/security claims unverified. | Pilot "not measured" list and decisions record gaps; no overclaim; future-provider criteria require independent evaluation. |
+| R5 | low | Writer docs task-51 ran `/tmp/cbm/codebase-memory-mcp install -n --dry-run` while inspecting installer behavior (outside its allowed read-only command list), though it made no file changes (verified no binary/config/mtime changes). | Recorded transparently; no repo/system side effect observed; process reminder: no install/dry-run installer invocations without explicit approval. |
+| R6 | medium | New config key/CLI command touch docs/validators/trust; stale counts (20 CLI, 41 modules, 1088 tests) could drift. | Updated README/AGENTS/MATURITY/architecture/scorecard/function-matrix/adoption/CHANGELOG to 21 CLI, 42 modules, 10 phases, 42 verifications, 1138 tests/51 files, coverage 91.43/87.13, Phase-10 freeze; validators pass. |
+
+## Second-family availability
+
+- **Available:** no
+- **If no:** same-family self-review only; residual risk recorded in `docs/decisions/Phase-10.md` and scorecard. Phase-6 step-2 requires a real independent reviewer before claiming independent evidence.
+
+## Limitations
+
+- Real-binary smoke covered `status` and `query search_graph` only; all other allowlisted tools and error paths are verified with fake binaries, not the real 352 MB binary.
+- No live comparison with Octocode, no CBM Lens/model download, no CBM hooks/daemon/watcher/auto-index/write tools, no cross-repo/IaC repo pilot, no Windows/macOS/arm64 runs.
+- CBM static-analysis coverage is not proof of completeness; upstream SLSA/cosign/VirusTotal/benchmark claims are external and unverified independently.
+- Security self-audit remains author-only; `mygrace trust` does not cover CBM; independent review remains NOT PERFORMED.
+- `phase freeze` detects drift, not reviewer identity; Phase-10 freeze replaces the Phase-9 record after explicit review.

@@ -1,0 +1,51 @@
+<!-- Module contract for M-CODE-MEMORY. Target 30-80 lines (sizeBudgets.module); keep it a contract, not an implementation log. -->
+<M-CODE-MEMORY NAME="codebase-memory-mcp read-only adapter" TYPE="INTEGRATION" STATUS="done">
+  <purpose>Give agents and operators governed, read-only access to an externally installed pinned codebase-memory-mcp CLI (v0.13.x) for code/IaC architecture, search, impact and trace queries, without bundling the ~50 MB native binary, auto-installing tools/hooks/daemons, or exposing CBM write tools.</purpose>
+  <path>src/grace-code-memory.ts</path>
+  <depends>M-INTEGRATIONS,M-CONFIG,M-ERRORS,M-TEST</depends>
+  <verification-ref>V-M-CODE-MEMORY</verification-ref>
+
+  <annotations>
+    <export-CBM_READ_ONLY_TOOLS PURPOSE="Exact allowlist of 13 CBM analysis tools: list_projects, index_status, check_index_coverage, get_graph_schema, get_architecture, get_file_outline, get_code_snippet, search_graph, search_code, trace_path, query_graph, detect_changes, compare_graphs." />
+    <export-CBM_BLOCKED_TOOLS PURPOSE="Mutating/graph-writing CBM tools refused by the adapter: index_repository, delete_project, manage_adr, ingest_traces (no auto-index, no ADR sidecar, no trace writes)." />
+    <export-buildCodeMemoryInvocation PURPOSE="Validate the tool allowlist and JSON object args (≤64 KiB, optional --project injection), then build argv [bin, cli, --quiet, --json, tool] and stdin JSON; never a shell." />
+    <export-parseCodeMemoryEnvelope PURPOSE="Parse CBM CLI --json MCP envelope defensively: structuredContent → JSON content text → plain text; isError becomes typed CBM_TOOL_ERROR; malformed/oversize output becomes coded errors." />
+    <export-queryCodeMemory PURPOSE="Resolve the integration, reject unavailable/unsupported binaries, spawn argv-only with scrubbed env/timeout/output cap and return { available, version, tool, project?, result }; typed errors for preconditions/runtime failures." />
+    <export-codeMemoryStatus PURPOSE="Advisory status: integration availability/version/hint plus indexed projects from read-only list_projects when available; exit 0 even when unavailable." />
+    <export-codeMemoryCommand PURPOSE="CLI `mygrace code-memory status|query` subcommands with text/json envelopes and stable exit codes." />
+  </annotations>
+
+  <CrossLink to="M-INTEGRATIONS" relation="codebaseMemory detection, version range, env/bin resolution, scrubbed child env" />
+  <CrossLink to="M-CONFIG" relation="integrations.codebaseMemory settings" />
+  <CrossLink to="M-CLI" relation="registers the code-memory top-level command (CLI count 21; MCP unchanged)" />
+
+  <contract>
+    <purpose>Answer read-only code/IaC graph questions from an operator-indexed CBM store through one allowlisted MyGRACE command.</purpose>
+    <inputs>
+      <param name="root" type="string" description="Project root used for config resolution; CBM project is selected by --project or args.project." />
+      <param name="config" type="MyGraceConfig" description="Supplies integrations.codebaseMemory bin/timeout/version range." />
+      <param name="tool" type="string" description="One of CBM_READ_ONLY_TOOLS; anything else is refused before spawn." />
+      <param name="args" type="string" description="JSON object with CBM tool arguments (default {}); optional project flag is injected when absent." />
+    </inputs>
+    <outputs>
+      <param name="data" type="CodeMemoryQueryData" description="{ tool, project?, result } or advisory status { available, supported, version, bin, expectedRange, hint, projects, notes }." />
+      <param name="findings" type="Finding[]" description="Stable CBM_* codes for unavailable/unsupported/denied tool/runtime failures; advisory status reports info/warning without failing." />
+    </outputs>
+    <errors>
+      <error code="CBM_UNAVAILABLE" description="External binary missing/disabled/not installed; exit 2 for query with manual install/verify hint." />
+      <error code="CBM_VERSION_UNSUPPORTED" description="Detected binary outside integrations.codebaseMemory.versionRange (default &gt;=0.13 &lt;0.14); exit 2." />
+      <error code="CBM_TOOL_NOT_ALLOWED" description="Unknown or mutating/write CBM tool (index_repository/delete_project/manage_adr/ingest_traces); exit 2 before spawn." />
+      <error code="CBM_INVALID_ARGS" description="Args are not a JSON object, exceed 64 KiB, or contain invalid shape; exit 2." />
+      <error code="CBM_TOOL_ERROR" description="CBM returned isError or a nonzero exit; exit 1 with bounded stderr/stdout detail." />
+      <error code="CBM_TIMEOUT" description="CBM call exceeded integrations.codebaseMemory.timeoutMs; exit 1." />
+      <error code="CBM_INVALID_OUTPUT" description="Unparseable envelope/JSON or output above 8 MiB; exit 1." />
+    </errors>
+  </contract>
+
+  <notes>
+    <note-1>No binary/assets are bundled; the operator manually installs pinned codebase-memory-mcp 0.13.0 (docker/Docker not required, no runtime deps) and verifies checksums. MyGRACE never auto-installs, auto-indexes, starts hooks/daemons, enables CBM Lens or writes .codebase-memory/graph.db.zst.</note-1>
+    <note-2>CBM must have an indexed project before queries; MyGRACE only calls read-only tools and list_projects. The operator runs CBM indexing separately. CBM is not an official DSH client; use the MyGRACE CLI adapter or a manual MCP row after review.</note-2>
+    <note-3>Tests: 40 tests / 397 expects use fake CBM binaries and temp homes; no real 50 MB binary or network is required. Lead manual smoke used pinned v0.13.0 (status + search_graph). Bridge/pilot docs record real observations and limits (DSH unsupported; write tools; 352 MB uncompressed binary; cache ~22 MB for MyGRACE).</note-3>
+    <note-4>MyGRACE docs graph, V-M, trust, ADR/decisions and Archify remain authoritative; CBM output is untrusted reference evidence, not proof of completeness. No impact/trace auto-enrichment in this phase.</note-4>
+  </notes>
+</M-CODE-MEMORY>

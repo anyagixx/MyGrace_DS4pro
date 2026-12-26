@@ -24,7 +24,7 @@ self-owned benchmarks.
 4. Record results and limitations in an issue using the "Adoption report"
    template.
 
-## Current evidence (v4.29.1)
+## Current evidence (v4.30.0)
 
 Product scorecard (Big Tech lens, evidence-based RAG): [`docs/scorecard.md`](scorecard.md).
 
@@ -39,6 +39,7 @@ Product scorecard (Big Tech lens, evidence-based RAG): [`docs/scorecard.md`](sco
   market validation. The protocol and report templates are in
   [`docs/adoption-kit.md`](adoption-kit.md); contributions are welcome via the
   External case study / External security review issue templates.
+- v4.30.0 code-intelligence evidence (author-run, not external adoption): pinned codebase-memory-mcp 0.13.0 manually downloaded and SHA-256 verified; cache-only pilot on MyGRACE indexed 449 files, 8,110 nodes, 19,111 edges in 2.26 s with no repo writes; read-only adapter `mygrace code-memory status|query` (13-tool allowlist, 4 write tools refused) tested with 40 fake-binary tests and a manual real-binary smoke; no CBM binary bundled, no auto-install/hooks/daemon/index; 1138 root tests / 51 files, coverage 91.43% functions / 87.13% lines, Phase-10 frozen; DSH is not an official CBM client and independent review remains NOT PERFORMED.
 - v4.29.0 knowledge/review evidence (author-run, not external adoption): pinned MIT dev-skills 0.25.0 and DevOps-Security 2.0.0 packs installed as full on-disk content with one router skill each, no catalog bloat; cross-family review guide (requires another model family; independent review NOT PERFORMED), reviewer criteria and author security self-audit; 1088 root tests / 50 files, coverage 91.6% functions / 87.2% lines, Phase-9 frozen; external adoption/independent review remain Phase-6 (0 external users).
 - v4.28.0 integration evidence (author-run, not external adoption): full optional Archify 3.4.0 skill pack (`archify` + `archify-pr`, offline pinned archive with Apache-2.0/MIT notices), `setup install --archify`, pack detection with range `>=3.4 <4`, workflow schema v2 + `--check-artifacts`, real Archify 3.4.0 validate/deliver smoke in CI/release, 1061 root tests / 49 files, coverage 91.51% functions / 87.36% lines, Phase-8 frozen; direct Archify skill runs remain outside `mygrace trust`; external adoption/independent review remain Phase-6 (0 external users).
 - v4.27.0 hardening evidence (author-run, not external adoption): Modern Web Guidance bridge (`docs/harness/modern-web-guidance-bridge.md`), forced `DISABLE_TELEMETRY=1`/`DO_NOT_TRACK=1` child env, pinned docs/hints/benchmarks `modern-web-guidance@1.0.5` with 1.0.2 compatibility, 1017 root tests / 48 files, coverage 91.4% functions / 87.55% lines, Phase-7 frozen; no new dependency/auto-install/vendoring; external adoption and independent review remain Phase-6 (0 external users).

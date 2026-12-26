@@ -204,6 +204,18 @@
       <RelatedModules>M-SKILL-PACK,M-INSTALL,M-SUPPLY,M-CI</RelatedModules>
     </UC-020>
 
+
+    <UC-021>
+      <Title>Optional codebase-memory-mcp pilot and read-only adapter</Title>
+      <Actor>Developer, infrastructure engineer, or coding agent working in a large or infrastructure repository</Actor>
+      <Action>Opts in to an externally installed, pinned codebase-memory-mcp CLI for code/IaC architecture, search, impact and trace queries through a read-only MyGRACE command, while keeping MyGRACE docs/V-M/trust authoritative.</Action>
+      <Goal>Provide governed, read-only access to local code/IaC graph intelligence without bundling a 50 MB native binary, auto-installing tools, exposing CBM write tools/hooks/daemons, or changing MyGRACE core dependencies and gates.</Goal>
+      <Preconditions>Operator manually installs and verifies pinned codebase-memory-mcp 0.13.0 (checksums/attestation) and optionally indexes a repository with it; opt-in via integrations.codebaseMemory / MYGRACE_CODEBASE_MEMORY_BIN; no network in MyGRACE or tests.</Preconditions>
+      <AcceptanceCriteria>integrations.codebaseMemory (enabled/bin/versionRange/timeoutMs) is validated and detected (config → MYGRACE_CODEBASE_MEMORY_BIN → PATH) with tested range &gt;=0.13 &lt;0.14 and no auto-install/hooks/daemon; `mygrace code-memory status` reports availability/indexed projects advisory exit 0; `mygrace code-memory query &lt;tool&gt;` allows only the 13 read-only CBM analysis tools, rejects index_repository/delete_project/manage_adr/ingest_traces and unknown tools, validates JSON args, injects --project, uses argv-only spawn with scrubbed env/timeout/output cap, and maps CBM errors to typed MyGRACE exit codes; CLI count becomes 21, MCP stays 23, core skills 17; tests use fake CBM binaries and never need the real 50 MB binary or network; pilot results and limits (DSH unsupported, 352 MB binary, write tools, no auto-index) are documented honestly; release v4.30.0 ships no CBM binary and no new runtime dependency.</AcceptanceCriteria>
+      <Priority>high</Priority>
+      <RelatedModules>M-CODE-MEMORY,M-INTEGRATIONS,M-CONFIG,M-CLI</RelatedModules>
+    </UC-021>
+
   </UseCases>
 
   <NonGoals>

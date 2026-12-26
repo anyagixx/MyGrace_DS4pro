@@ -103,6 +103,8 @@ export interface IntegrationsConfig {
   trendradar: TrendRadarIntegrationSettings;
   /** Optional Agent-Reach CLI (ADR-19); external live read-only tool, no management commands. */
   agentReach: IntegrationSettings;
+  /** Optional manually installed codebase-memory-mcp CLI (Phase-10); no auto-install/hooks/daemon. */
+  codebaseMemory: IntegrationSettings;
 }
 
 /** Provider adapter shape for an external lint scanner (ADR-11). */
@@ -234,6 +236,12 @@ export const DEFAULT_CONFIG: MyGraceConfig = {
       versionRange: ">=1.6 <1.7",
       timeoutMs: 120_000,
     },
+    codebaseMemory: {
+      enabled: "auto",
+      bin: null,
+      versionRange: ">=0.13 <0.14",
+      timeoutMs: 30_000,
+    },
   },
   lintProviders: [],
   guidancePacks: [],
@@ -353,6 +361,7 @@ export function cloneDefault(): MyGraceConfig {
       modernWebGuidance: { ...DEFAULT_CONFIG.integrations.modernWebGuidance },
       trendradar: { ...DEFAULT_CONFIG.integrations.trendradar },
       agentReach: { ...DEFAULT_CONFIG.integrations.agentReach },
+      codebaseMemory: { ...DEFAULT_CONFIG.integrations.codebaseMemory },
     },
     lintProviders: [],
     guidancePacks: [],
@@ -456,19 +465,20 @@ function applyTrace(value: unknown, config: MyGraceConfig, issues: string[]): vo
 
 // START_BLOCK_INTEGRATIONS
 const VERSION_RANGE_RE = /^(\s*(>=|<=|>|<|=)?\s*v?\d+(?:\.\d+){0,2})*\s*$/;
-const INTEGRATION_KEYS = new Set(["octocode", "archify", "capsules", "modernWebGuidance", "trendradar", "agentReach"]);
+const INTEGRATION_KEYS = new Set(["octocode", "archify", "capsules", "modernWebGuidance", "trendradar", "agentReach", "codebaseMemory"]);
 const OCTOCODE_KEYS = new Set(["enabled", "bin", "versionRange", "timeoutMs"]);
 const ARCHIFY_KEYS = new Set(["enabled", "bin", "versionRange", "timeoutMs", "outputDir"]);
 const CAPSULE_KEYS = new Set(["enabled", "dir", "allowMutatingPrograms"]);
 const MWG_KEYS = new Set(["enabled", "bin", "versionRange", "timeoutMs"]);
 const TRENDRADAR_KEYS = new Set(["enabled", "transport", "root", "bin", "installDir", "url", "versionRange", "mcpVersionRange", "timeoutMs"]);
 const AGENT_REACH_KEYS = new Set(["enabled", "bin", "versionRange", "timeoutMs"]);
+const CODEBASE_MEMORY_KEYS = new Set(["enabled", "bin", "versionRange", "timeoutMs"]);
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
 
 function applyIntegrations(value: unknown, config: MyGraceConfig, issues: string[]): void {
   if (value === undefined) return;
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    issues.push('"integrations" must be an object with octocode/archify/capsules/modernWebGuidance/trendradar/agentReach entries');
+    issues.push('"integrations" must be an object with octocode/archify/capsules/modernWebGuidance/trendradar/agentReach/codebaseMemory entries');
     return;
   }
   const sections = value as Record<string, unknown>;
@@ -476,7 +486,7 @@ function applyIntegrations(value: unknown, config: MyGraceConfig, issues: string
     if (!INTEGRATION_KEYS.has(key)) issues.push(`unknown integrations key "${key}"`);
   }
   const readSection = (
-    name: "octocode" | "archify" | "capsules" | "modernWebGuidance" | "trendradar" | "agentReach",
+    name: "octocode" | "archify" | "capsules" | "modernWebGuidance" | "trendradar" | "agentReach" | "codebaseMemory",
     allowed: Set<string>
   ): Record<string, unknown> | undefined => {
     const entry = sections[name];
@@ -498,6 +508,7 @@ function applyIntegrations(value: unknown, config: MyGraceConfig, issues: string
     trendradar: config.integrations.trendradar,
     agentReach: config.integrations.agentReach,
     capsules: config.integrations.capsules,
+    codebaseMemory: config.integrations.codebaseMemory,
   };
   const enabledFor = (section: Record<string, unknown>, label: string): void => {
     const enabled = section.enabled;
@@ -662,6 +673,14 @@ function applyIntegrations(value: unknown, config: MyGraceConfig, issues: string
     binFor(agentReach, config.integrations.agentReach, "agentReach");
     rangeFor(agentReach, config.integrations.agentReach, "agentReach");
     timeoutFor(agentReach, config.integrations.agentReach, "agentReach");
+  }
+
+  const codebaseMemory = readSection("codebaseMemory", CODEBASE_MEMORY_KEYS);
+  if (codebaseMemory !== undefined) {
+    enabledFor(codebaseMemory, "codebaseMemory");
+    binFor(codebaseMemory, config.integrations.codebaseMemory, "codebaseMemory");
+    rangeFor(codebaseMemory, config.integrations.codebaseMemory, "codebaseMemory");
+    timeoutFor(codebaseMemory, config.integrations.codebaseMemory, "codebaseMemory");
   }
 }
 

@@ -3,7 +3,7 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "MyGRACE — MyGRACE",
-    "subtitle": "41 modules · 160 dependencies · 41 verifications",
+    "subtitle": "42 modules · 165 dependencies · 42 verifications",
     "output": "architecture.html",
     "quality_profile": "standard"
   },
@@ -99,6 +99,21 @@
       ]
     },
     {
+      "id": "M-CODE-MEMORY",
+      "type": "external",
+      "label": "codebase-memory-mcp read-only adapter",
+      "sublabel": "INTEGRATION · done",
+      "tag": "V-M-CODE-MEMORY",
+      "pos": [
+        3025,
+        636
+      ],
+      "size": [
+        453,
+        72
+      ]
+    },
+    {
       "id": "M-COMMON",
       "type": "backend",
       "label": "Filesystem and index helpers",
@@ -151,7 +166,7 @@
       "tag": "V-M-DIAGRAM",
       "pos": [
         3025,
-        636
+        788
       ],
       "size": [
         453,
@@ -166,7 +181,7 @@
       "tag": "V-M-DOCTOR",
       "pos": [
         3025,
-        788
+        940
       ],
       "size": [
         453,
@@ -331,7 +346,7 @@
       "tag": "V-M-LINT-PROVIDERS",
       "pos": [
         3025,
-        940
+        1092
       ],
       "size": [
         453,
@@ -496,7 +511,7 @@
       "tag": "V-M-RADAR-INSTALL",
       "pos": [
         3025,
-        1092
+        1244
       ],
       "size": [
         453,
@@ -664,6 +679,7 @@
         "M-AGENT-REACH",
         "M-ARCHIFY-PACK",
         "M-CODE-GRAPH",
+        "M-CODE-MEMORY",
         "M-DIAGRAM",
         "M-GUIDANCE",
         "M-INSTALL",
@@ -732,6 +748,11 @@
     {
       "id": "M-CODE-GRAPH-to-M-INTEGRATIONS",
       "from": "M-CODE-GRAPH",
+      "to": "M-INTEGRATIONS"
+    },
+    {
+      "id": "M-CODE-MEMORY-to-M-INTEGRATIONS",
+      "from": "M-CODE-MEMORY",
       "to": "M-INTEGRATIONS"
     },
     {
@@ -895,16 +916,16 @@
       "dot": "cyan",
       "title": "Graph",
       "items": [
-        "41 modules · 160 declared dependencies",
-        "37 primary edges drawn · 9 phases · 41 verifications"
+        "42 modules · 165 declared dependencies",
+        "38 primary edges drawn · 10 phases · 42 verifications"
       ]
     },
     {
       "dot": "emerald",
       "title": "Verification",
       "items": [
-        "41/41 modules reference a verification file",
-        "54 declared test files"
+        "42/42 modules reference a verification file",
+        "55 declared test files"
       ]
     },
     {

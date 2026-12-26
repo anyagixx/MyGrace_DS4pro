@@ -16,7 +16,7 @@
  */
 
 // START_MODULE_CONTRACT
-//   PURPOSE: Detect, version-check and describe optional external tools (Octocode, Archify, Modern Web Guidance, TrendRadar, Agent-Reach) for the CLI, MCP and doctor surfaces.
+//   PURPOSE: Detect, version-check and describe optional external tools (Octocode, Archify, Modern Web Guidance, TrendRadar, Agent-Reach, codebaseMemory) for the CLI, MCP and doctor surfaces.
 //   SCOPE: read-only probes — PATH scan, `<bin> --version`/`agent-reach version`, and Archify package.json reads; no project writes, no network, no execution of integration features.
 //   DEPENDS: grace-config, grace-common, grace-errors, grace-test (output format/run outcome), node:child_process, node:fs, node:path
 //   LINKS: ROADMAP.md (ADR-9), INTEGRATION-PLAN.md (Wave 5/6)
@@ -25,7 +25,7 @@
 // START_MODULE_MAP
 //   INTEGRATION_ENV          — env var names (bins, global kill switch)
 //   INTEGRATION_FINDING_CODES — stable finding codes for unavailable/unsupported tools
-//   IntegrationId            — "octocode" | "archify" | "modern-web-guidance" | "trendradar" | "agentReach"
+//   IntegrationId            — "octocode" | "archify" | "modern-web-guidance" | "trendradar" | "agentReach" | "codebaseMemory"
 //   IntegrationStatus        — detection result for one tool (available/supported/source/hint)
 //   IntegrationsData         — payload of `mygrace integrations status`
 //   parseVersionText()       — first semver in a --version output
@@ -48,6 +48,10 @@
 //   pack-installed $DSH_HOME/skills/archify/bin/archify.mjs, reads its package.json
 //   version without spawning --version, and points hints at setup install --archify
 //   plus docs/harness/archify-bridge.md.
+//   v4.30.0 (Phase-10) — codebaseMemory: optional manually installed
+//   codebase-memory-mcp 0.13.x detected via config → MYGRACE_CODEBASE_MEMORY_BIN
+//   → PATH, probed with `--version`; advisory hints only, no pack fallback and
+//   no auto-install/hooks/daemon.
 // END_CHANGE_SUMMARY
 
 import { defineCommand } from "citty";
@@ -82,6 +86,8 @@ export const INTEGRATION_ENV = {
   agentReachBin: "MYGRACE_AGENT_REACH_BIN",
   /** Agent-Reach kill switch ("off" disables only Agent-Reach). */
   agentReachKillSwitch: "MYGRACE_AGENT_REACH",
+  /** Explicit codebase-memory-mcp executable (overrides config and PATH). */
+  codebaseMemoryBin: "MYGRACE_CODEBASE_MEMORY_BIN",
 } as const;
 
 /** Stable finding codes emitted by the integration layer. */
@@ -92,7 +98,7 @@ export const INTEGRATION_FINDING_CODES = {
   timeout: "INTEGRATION_TIMEOUT",
 } as const;
 
-export type IntegrationId = "octocode" | "archify" | "modern-web-guidance" | "trendradar" | "agentReach";
+export type IntegrationId = "octocode" | "archify" | "modern-web-guidance" | "trendradar" | "agentReach" | "codebaseMemory";
 export type ProbedIntegrationId = Exclude<IntegrationId, "trendradar">;
 
 export type IntegrationSource = "config" | "env" | "path";
@@ -139,6 +145,7 @@ export interface IntegrationsData {
   modernWebGuidance: IntegrationStatus;
   trendradar: IntegrationStatus;
   agentReach: IntegrationStatus;
+  codebaseMemory: IntegrationStatus;
 }
 // END_BLOCK_TYPES
 
@@ -489,10 +496,30 @@ function agentReachHint(settings: IntegrationSettings, error: string | null): st
   );
 }
 
+function codebaseMemoryHint(settings: IntegrationSettings, error: string | null): string {
+  if (error !== null && error.includes("--version")) {
+    return `codebase-memory-mcp was found but its version could not be read; MyGRACE expects ${settings.versionRange} (manual pinned install of v0.13.0; see docs/harness/codebase-memory-bridge.md).`;
+  }
+  return (
+    `Optional: manually install pinned codebase-memory-mcp v0.13.0 ` +
+    `(verify checksums; https://github.com/DeusData/codebase-memory-mcp), put it on PATH, or set ` +
+    `${INTEGRATION_ENV.codebaseMemoryBin}. MyGRACE never auto-installs the binary and adds no hooks or daemon; ` +
+    `see docs/harness/codebase-memory-bridge.md.`
+  );
+}
+
+function codebaseMemoryUnsupportedHint(settings: IntegrationSettings, version: string): string {
+  return (
+    `Detected codebase-memory-mcp ${version} but the tested range is ${settings.versionRange}; ` +
+    `install/verify a supported pinned v0.13.0 build (see docs/harness/codebase-memory-bridge.md).`
+  );
+}
+
 function settingsFor(id: ProbedIntegrationId, config: MyGraceConfig): IntegrationSettings {
   if (id === "octocode") return config.integrations.octocode;
   if (id === "archify") return config.integrations.archify;
   if (id === "agentReach") return config.integrations.agentReach;
+  if (id === "codebaseMemory") return config.integrations.codebaseMemory;
   return config.integrations.modernWebGuidance;
 }
 
@@ -500,6 +527,7 @@ function envBinFor(id: ProbedIntegrationId, env: NodeJS.ProcessEnv): string | un
   if (id === "octocode") return env[INTEGRATION_ENV.octocodeBin];
   if (id === "archify") return env[INTEGRATION_ENV.archifyBin];
   if (id === "agentReach") return env[INTEGRATION_ENV.agentReachBin];
+  if (id === "codebaseMemory") return env[INTEGRATION_ENV.codebaseMemoryBin];
   return env[INTEGRATION_ENV.modernWebGuidanceBin];
 }
 
@@ -507,12 +535,15 @@ function hintFor(id: ProbedIntegrationId, settings: IntegrationSettings, error: 
   if (id === "octocode") return octocodeHint(settings, error);
   if (id === "archify") return archifyHint(settings);
   if (id === "agentReach") return agentReachHint(settings, error);
+  if (id === "codebaseMemory") return codebaseMemoryHint(settings, error);
   return modernWebGuidanceHint(settings, error);
 }
 
 /** Executable name on PATH when it differs from the config key. */
 function executableNameFor(id: ProbedIntegrationId): string {
-  return id === "agentReach" ? "agent-reach" : id;
+  if (id === "agentReach") return "agent-reach";
+  if (id === "codebaseMemory") return "codebase-memory-mcp";
+  return id;
 }
 
 /**
@@ -682,7 +713,9 @@ export function resolveIntegration(
         ? null
         : probe.version === null
           ? hintFor(id, settings, probe.error)
-          : `Detected ${id} ${probe.version.join(".")} but the tested range is ${settings.versionRange}; pin a supported version.`,
+          : id === "codebaseMemory"
+            ? codebaseMemoryUnsupportedHint(settings, probe.version.join("."))
+            : `Detected ${id} ${probe.version.join(".")} but the tested range is ${settings.versionRange}; pin a supported version.`,
     };
   }
 
@@ -940,13 +973,14 @@ export function buildIntegrationsStatus(
     modernWebGuidance: resolveIntegration("modern-web-guidance", config, root, env),
     trendradar: resolveTrendRadarIntegration(config, root, env),
     agentReach: resolveIntegration("agentReach", config, root, env),
+    codebaseMemory: resolveIntegration("codebaseMemory", config, root, env),
   };
 }
 
 /** ADR-3 findings for the status payload (info by default, warning when required). */
 export function integrationFindings(data: IntegrationsData): Finding[] {
   const findings: Finding[] = [];
-  for (const entry of [data.octocode, data.archify, data.modernWebGuidance, data.trendradar, data.agentReach] as const) {
+  for (const entry of [data.octocode, data.archify, data.modernWebGuidance, data.trendradar, data.agentReach, data.codebaseMemory] as const) {
     if (!entry.enabled) continue;
     if (!entry.available) {
       findings.push(
@@ -991,7 +1025,7 @@ export const integrationsCommand = defineCommand({
   meta: {
     name: "integrations",
     description:
-      "Detect optional external tools (Octocode, Archify, Modern Web Guidance, TrendRadar, Agent-Reach), check tested version ranges and print actionable hints (text or json; never fails the core gates)",
+      "Detect optional external tools (Octocode, Archify, Modern Web Guidance, TrendRadar, Agent-Reach, Codebase Memory), check tested version ranges and print actionable hints (text or json; never fails the core gates)",
   },
   args: {
     path: { type: "string", default: ".", description: "Project root (optional; defaults to the nearest MyGRACE project)" },
@@ -1024,6 +1058,7 @@ export const integrationsCommand = defineCommand({
         `modern-web-guidance  ${describeEntry(data.modernWebGuidance)}`,
         `trendradar  ${describeEntry(data.trendradar)}`,
         `agentReach  ${describeEntry(data.agentReach)}`,
+        `codebaseMemory  ${describeEntry(data.codebaseMemory)}`,
       ];
       if (findings.length > 0) {
         lines.push("");

@@ -2,14 +2,14 @@
 <M-CLI NAME="CLI entry point" TYPE="ENTRY_POINT" STATUS="done">
   <purpose>Compose the mygrace command tree and report failures through the ADR-3 error boundary.</purpose>
   <path>src/grace.ts</path>
-  <depends>M-ERRORS,M-LINT,M-MODULE,M-FILE,M-INSTALL,M-INIT,M-STATUS,M-DOCTOR,M-TEST,M-VERIFY,M-PACKET,M-CONTEXT,M-CI,M-TRACE,M-IMPACT,M-NEXT,M-PROJECTS,M-INTEGRATIONS,M-DIAGRAM,M-CAPSULE,M-AGENT-REACH</depends>
+  <depends>M-ERRORS,M-LINT,M-MODULE,M-FILE,M-INSTALL,M-INIT,M-STATUS,M-DOCTOR,M-TEST,M-VERIFY,M-PACKET,M-CONTEXT,M-CI,M-TRACE,M-IMPACT,M-NEXT,M-PROJECTS,M-INTEGRATIONS,M-DIAGRAM,M-CAPSULE,M-AGENT-REACH,M-CODE-MEMORY</depends>
   <verification-ref>V-M-CLI</verification-ref>
 
   <annotations>
     <export-main PURPOSE="Root citty CommandDef (exported for validators/tests/MCP parity checks)." />
     <fn-guard PURPOSE="Recursive error boundary around every command and subcommand." />
     <fn-isDirectInvocation PURPOSE="True only when this file is the process entry point." />
-    <fn-registerCommands PURPOSE="Registers the 20 top-level commands, including ci, trace, impact, next, projects, module, phase, verification, radar and reach." />
+    <fn-registerCommands PURPOSE="Registers the 21 top-level commands, including ci, trace, impact, next, projects, module, phase, verification, radar, reach and code-memory." />
   </annotations>
 
   <CrossLink to="M-LINT" relation="registers lint" />
@@ -32,7 +32,8 @@
   </contract>
 
   <notes>
-    <note-1>20 top-level commands: ci, lint, status, verify, trust, inspect, context, setup, trace, impact, next, projects, integrations, diagram, capsule, module, phase, verification, radar, reach.</note-1>
+    <note-1>21 top-level commands: ci, lint, status, verify, trust, inspect, context, setup, trace, impact, next, projects, integrations, diagram, capsule, module, phase, verification, radar, reach, code-memory.</note-1>
+    <note-5>v4.30.0 adds code-memory (M-CODE-MEMORY); MCP remains 23 tools.</note-5>
     <note-2>Importing this module never executes a command, so scripts and tests can load the command tree.</note-2>
     <note-4>v4.4.0: Node 22.6+ can run the bundled dist/grace.mjs (CLI) and dist/grace-mcp.mjs; the release tarball ships both. Bun remains the primary runtime and the package bin.</note-4>
     <note-3>Every command is wrapped by guard(), so a typed error becomes one line plus its documented exit code.</note-3>

@@ -9,12 +9,12 @@ entity they need, instead of re-reading the tree.
 and a five-minute path. Upgrading from v1.x? See
 [`docs/migrations/v2.0.md`](docs/migrations/v2.0.md). Full reference is below.
 
-It is a CLI (`mygrace`, 20 commands) plus an agent methodology (17 skills) and
+It is a CLI (`mygrace`, 21 commands) plus an agent methodology (17 skills) and
 an MCP server (23 tools). It does not generate code, call a model, or send telemetry —
 and external tools it launches receive telemetry-off env defaults (`DISABLE_TELEMETRY=1`,
 `DO_NOT_TRACK=1`) — it enforces traceability and context discipline for the agent you already use.
 
-Current version: `4.29.1` (v4.29.1 Windows test fix: CRLF normalization in skill-pack supply checks; external skill packs + cross-family review + security self-audit: optional pinned MIT dev-skills 0.25.0 and DevOps-Security 2.0.0 packs with one router skill each via `setup install --dev-skills` / `--devops-security`, full content on disk, no catalog bloat; adapted cross-family review guide, reviewer criteria, author security self-audit; Archify 3.4.0 pack; Modern Web Guidance hardening; deterministic SBOM + SHA-pinned Actions; Phase-5/7/8/9 freezes; links: [external packs](docs/harness/external-skill-packs.md), [cross-family review](docs/harness/cross-family-review.md), [security self-audit](docs/security-self-audit.md), [Archify bridge](docs/harness/archify-bridge.md), [scorecard](docs/scorecard.md))
+Current version: `4.30.0` (Phase-10 optional codebase-memory-mcp integration: manually installed pinned codebase-memory-mcp 0.13.x detected via `integrations.codebaseMemory`, read-only `mygrace code-memory status|query` with 13-tool allowlist and 4 write tools refused, no binary bundled and no auto-install/hooks/daemon; real v0.13.0 pilot documented; prior v4.29.x full pinned dev-skills/DevOps-Security packs, cross-family review, security self-audit, Archify 3.4.0 pack; Phase-5/7/8/9/10 freezes; links: [codebase-memory bridge](docs/harness/codebase-memory-bridge.md), [pilot](docs/codebase-memory-pilot.md), [external packs](docs/harness/external-skill-packs.md), [cross-family review](docs/harness/cross-family-review.md), [security self-audit](docs/security-self-audit.md), [scorecard](docs/scorecard.md))
 
 > Distribution is **GitHub Releases + source**: there is no npm publication
 > (decision 2026-11-25). `@osovv` is a third-party scope (the project's starting
@@ -75,12 +75,11 @@ agent skills are in [Skills](#skills-17-shared-from-skillsmygrace).
 | **Independent evidence and acceptance freeze** | evidence provenance attrs, `--require-independent`, `phase freeze`/`--frozen`, `docs/freeze.json`, decision and cross-review ledgers, review rules | [Verification readiness](#verification-readiness-provenance-and-freeze), [`docs/review-rules.md`](docs/review-rules.md) |
 | **Guardrails and adoption** | `setup hooks` (pre-commit/pre-push), `setup guard` (DSH guard, advisory/strict, audit events, `stats`), `setup ci` (GitHub Actions gate), `docs/guard-pilot.md` | [Setup](#setup-guardrails-and-adoption-tooling), [`docs/guard-pilot.md`](docs/guard-pilot.md) |
 | **Context and token control** | `context packet/focus/cost`, measured context model, 17 skills, 23 MCP tools, evidence/report digests | [Skills](#skills-17-shared-from-skillsmygrace), [Measured context](#measured-context-tokenizer--linebyte-model) |
-| **Optional external extensions** | Octocode code graph, **Archify 3.4.0 skill pack + diagrams** (`setup install --archify`), **optional dev-skills and DevOps-Security knowledge packs** (`setup install --dev-skills` / `--devops-security`; one router each), Modern Web Guidance, **TrendRadar local trend intel + explicit CLI-only live/crawl** (external GPL-3.0 MCP, managed installer/update), **Agent-Reach live search/read** (external MIT CLI, read-only allowlist), **optional Oracles/Playwright verification templates**, trust-gated lint providers, guidance packs (lock/sign/registry), capsules, sharded indexes, monorepo projects, Node bundles, workspace-aware status panel, DSH skill bundle | [Optional integrations](#optional-integrations-adr-9), [Archify bridge](docs/harness/archify-bridge.md), [TrendRadar](#optional-trendradar-integration-external-gpl-30), [Agent-Reach](#optional-agent-reach-integration-external-mit-live-reads), [Oracles/Playwright](#optional-oracles-and-browser-e2e-templates) |
+| **Optional external extensions** | Octocode code graph, **Archify 3.4.0 skill pack + diagrams** (`setup install --archify`), **optional dev-skills and DevOps-Security knowledge packs** (`setup install --dev-skills` / `--devops-security`; one router each), **optional read-only codebase-memory-mcp adapter** (`code-memory`; manual pinned install), Modern Web Guidance, **TrendRadar local trend intel + explicit CLI-only live/crawl** (external GPL-3.0 MCP, managed installer/update), **Agent-Reach live search/read** (external MIT CLI, read-only allowlist), **optional Oracles/Playwright verification templates**, trust-gated lint providers, guidance packs (lock/sign/registry), capsules, sharded indexes, monorepo projects, Node bundles, workspace-aware status panel, DSH skill bundle | [Optional integrations](#optional-integrations-adr-9), [Archify bridge](docs/harness/archify-bridge.md), [TrendRadar](#optional-trendradar-integration-external-gpl-30), [Agent-Reach](#optional-agent-reach-integration-external-mit-live-reads), [Oracles/Playwright](#optional-oracles-and-browser-e2e-templates) |
 | **Distribution and release** | Bun/Node runtime, packed tarball, SHA-256 + build-provenance attestation, deterministic production SBOM, SHA-pinned GitHub Actions, GitHub Releases, MCP stdio server, DSH skills, plugin manifests, README/docs/scorecard/visuals/case studies | [Install](#install), [Release engineering](#release-engineering-and-distribution), [`docs/scorecard.md`](docs/scorecard.md) |
-| **Project truth and release gates** | 1088-test suite + demo tests + OS matrix CI, requirement/scenario integrity, SBOM + SHA-pinned workflows, `validate:docs`, `validate:skills`, `check:generated`, `diagram:check`, `capsule:validate`, `pack:smoke`, `node:check`, `audit:prod`, `release:check`, `publish:dry`, frozen self-check | [Development](#development), [Release engineering](#release-engineering-and-distribution) |
+| **Project truth and release gates** | 1138-test suite + demo tests + OS matrix CI, requirement/scenario integrity, SBOM + SHA-pinned workflows, `validate:docs`, `validate:skills`, `check:generated`, `diagram:check`, `capsule:validate`, `pack:smoke`, `node:check`, `audit:prod`, `release:check`, `publish:dry`, frozen self-check | [Development](#development), [Release engineering](#release-engineering-and-distribution) |
 
-**At a glance:** 20 CLI commands, 23 MCP tools, 17 core skills (optional packs add external routers), 41 modules / 9 phases /
-41 verifications in this repository, 1088 tests / 50 files (plus 18 demo tests / 3 files); the release tarball and
+**At a glance:** 21 CLI commands, 23 MCP tools, 17 core skills (optional packs add external routers), 42 modules / 10 phases / 42 verifications in this repository, 1138 tests / 51 files (plus 18 demo tests / 3 files); the release tarball and
 packed CLI are checked by `pack:smoke`. Limits and honest evidence status are in
 [`docs/MATURITY.md`](docs/MATURITY.md) and [`docs/scorecard.md`](docs/scorecard.md).
 
@@ -328,7 +327,8 @@ Every command supports `--help`; JSON commands return the envelope
 | `mygrace impact` | Map changed files (`--files`, `--staged`, `--since`) to modules, dependents, verification, phases. Flags: `--code-graph`, `--format`, `--path`. |
 | `mygrace next` | Deterministic advice ladder: init → index → lint → coverage → trust → verify → warnings → **plan** → next phase. Flags: `--format`, `--path`. |
 | `mygrace projects` | Monorepo discovery with per-project counts, lint and coverage. Flags: `--depth`, `--strict`, `--format`, `--path`. |
-| `mygrace integrations` | Detect optional tools (Octocode, Archify, Modern Web Guidance, TrendRadar, Agent-Reach), versions and ranges. Flags: `--format`, `--path`. |
+| `mygrace integrations` | Detect optional tools (Octocode, Archify, Modern Web Guidance, TrendRadar, Agent-Reach, codebase-memory), versions and ranges. Flags: `--format`, `--path`. |
+| `mygrace code-memory` | Optional read-only CBM adapter: `status` (advisory, indexed projects) and `query <tool>` (13-tool allowlist, JSON args, read-only; write tools refused). Flags: `--project`, `--args`, `--format`, `--path`. Requires a manually installed pinned `codebase-memory-mcp` 0.13.x and operator-indexed project; see [bridge](docs/harness/codebase-memory-bridge.md). |
 | `mygrace diagram` | Deterministic Archify IR: `--kind architecture\|workflow\|tree`, `--format text\|json\|html\|mermaid`, `--out`, `--quality standard\|showcase`, `--check`, `--check-artifacts`, `--path`. |
 | `mygrace capsule` | Allowlisted routines: `list`, `show`, `validate`, `qualify <name> --fixture <path>`, `run <name> [--module --files --allow-unqualified]`, `continue <run-id>`; disabled unless `integrations.capsules.enabled=true`. |
 | `mygrace radar` | Optional external TrendRadar MCP: 23 read-only local-data modes (`status`, `tools`, `latest`, `trending`, `search`, `news-by-date`, `rss`, `rss-search`, `rss-status`, `web-search`, `web-search-history`, `web-search-status`, `dates`, `trend`, `insights`, `sentiment`, `related`, `summary`, `aggregate`, `compare`, `format-guide`, `range`, `call`), plus **explicit CLI-only** live/crawl actions `collect`, `live-search`, `read-article` and lifecycle actions `install`, `update` (`--check`), `uninstall`, update-aware `status --check-updates`. Query flags: `--path`, `--format`, `--query`, `--topic`, `--platforms`, `--feeds`, `--topics`, `--limit`, `--top`, `--days`, `--range`, `--range1`, `--range2`, `--mode`, `--extract`, `--granularity`, `--source`, `--channel`, `--threshold`, `--include-urls`, `--include-summary`, `--tool`, `--args`, `--url`; lifecycle flags: `--version`, `--check`, `--check-updates`, `--force`. Live/crawl actions are never in MCP. See [Optional TrendRadar integration](#optional-trendradar-integration-external-gpl-30). |
@@ -381,6 +381,7 @@ separately licensed:
 | [Octocode](https://github.com/Muvon/octocode) | real import edges + MODULE_MAP↔symbol checks (read-only MCP graph; no index, no LLM) | `impact --code-graph`, `trace --code`, `integrations status` | `>=0.29 <0.30` |
 | [Archify](https://github.com/tt-a1i/archify) | deterministic diagram rendering from the docs graph; optional full 3.4.0 skill pack (see [bridge](docs/harness/archify-bridge.md)) | `mygrace diagram`, `mygrace setup install --archify`, `mygrace integrations status` | `>=3.4 <4` |
 | [dev-skills](https://github.com/coder-xieshijie/dev-skills) / [DevOps-Security](https://github.com/BagelHole/DevOps-Security-Agent-Skills) (MIT) | optional pinned knowledge/workflow packs (10 + 163 upstream SKILL.md; full content on disk, one router skill each; see [bridge](docs/harness/external-skill-packs.md)) | `mygrace setup install --dev-skills`, `--devops-security`, `--uninstall` variants | pinned `0.25.0` / `2.0.0` |
+| [codebase-memory-mcp](https://github.com/DeusData/codebase-memory-mcp) (MIT) | local code/docs/IaC graph; optional read-only adapter (manual pinned binary, operator-indexed project; see [bridge](docs/harness/codebase-memory-bridge.md) and [pilot](docs/codebase-memory-pilot.md)) | `mygrace code-memory status`, `code-memory query <tool>`, `integrations status` | `>=0.13 <0.14` (pilot v0.13.0) |
 | [Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance) | up-to-date web-platform guidance for agents (opt-in CLI guidance pack; `legacy-scan` lint provider; see [bridge](docs/harness/modern-web-guidance-bridge.md)) | `integrations status`, `context guidance` (as a configured pack), `lintProviders` legacy-scan | `>=1.0 <2` (docs/examples pin `1.0.5`) |
 | [TrendRadar](https://github.com/sansan0/TrendRadar) (GPL-3.0) | local hot-news/RSS/trend analytics; explicit CLI-only live/crawl actions | `radar ...`, `mygrace_radar` | app `>=6.12 <6.13`, MCP `>=4.2 <4.3` |
 | [Agent-Reach](https://github.com/Panniantong/Agent-Reach) (MIT) | live platform search/read via CLI; read-only allowlist | `reach ...`, `mygrace_reach` | `>=1.6 <1.7` |
@@ -976,6 +977,27 @@ the author security self-audit is in [`docs/security-self-audit.md`](docs/securi
 See [`docs/harness/external-skill-packs.md`](docs/harness/external-skill-packs.md)
 for licenses, limits, precedence rules and why only routers are registered.
 
+### Optional codebase-memory-mcp (read-only adapter)
+
+[`codebase-memory-mcp`](https://github.com/DeusData/codebase-memory-mcp) (MIT) is
+a larger third-party native tool for local code/docs/IaC graphs. It is **not
+bundled** and never installed automatically. For a manually installed pinned
+`v0.13.x` binary with an operator-indexed project, MyGRACE exposes a read-only
+CLI adapter:
+
+```bash
+mygrace integrations status                 # detects codebaseMemory (config/env/PATH)
+mygrace code-memory status                  # advisory: version + indexed projects
+mygrace code-memory query search_graph --project mygrace --args '{"query":"resolveIntegration","format":"json"}'
+```
+
+Only 13 read-only CBM tools are allowed; `index_repository`, `delete_project`,
+`manage_adr` and `ingest_traces` are refused before spawn. No auto-index,
+hooks, daemon, persistence, network or write tools. CBM output is untrusted
+reference evidence, not a replacement for MyGRACE docs/V-M/trust or Archify.
+See [bridge](docs/harness/codebase-memory-bridge.md) and the real v0.13.0
+[pilot](docs/codebase-memory-pilot.md); `impact`/`trace` remain Octocode-based.
+
 ### Optional Archify skill pack (v3.4.0)
 
 Beyond the three docs-graph kinds, the full Archify experience comes from the
@@ -1107,7 +1129,7 @@ mygrace inspect module shard [--group-by type|status|prefix] [--apply] [--path <
 
 Measured on the synthetic large-project fixture (150 modules in 3 shards):
 `lint` ≈44 ms in-process, CLI `status` ≈137 ms, `module list` 150/150,
-`runCiGate` 0 findings. This repository stays flat (41 modules) and keeps its
+`runCiGate` 0 findings. This repository stays flat (42 modules) and keeps its
 `0 errors / 0 warnings` result, so sharding is opt-in, not required.
 
 ## Multi-language projects
@@ -1205,7 +1227,7 @@ index entry.
 
 ```bash
 bun run typecheck               # tsc --noEmit (strict)
-bun test                        # unit/integration tests (1088 tests / 50 files); use test:scoped for test/ only
+bun test                        # unit/integration tests (1138 tests / 51 files); use test:scoped for test/ only
 bun run test:demo               # demo-store integration tests (18 tests / 3 files)
 bun run test:integrations:trendradar  # optional real TrendRadar smoke (needs MYGRACE_TRENDRADAR_ROOT)
 bun run lint:demo               # lint the checked-in demo (must be 0/0)
@@ -1225,7 +1247,7 @@ bun run release:check           # release:check == ci (what a tag must pass befo
 bun run ci                      # all of the above (release gate)
 
 # repo self-check (dogfooding): the project's own docs/ graph
-# (41 modules, 9 phases, 41 verifications, 1088 tests / 50 files + 18 demo; PASS)
+# (42 modules, 10 phases, 42 verifications, 1138 tests / 51 files + 18 demo; PASS)
 bun run src/grace.ts ci --path . --frozen
 ```
 
