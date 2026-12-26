@@ -44,8 +44,8 @@
 
   <notes>
     <note-1>No binary/assets are bundled; the operator manually installs pinned codebase-memory-mcp 0.13.0 (docker/Docker not required, no runtime deps) and verifies checksums. MyGRACE never auto-installs, auto-indexes, starts hooks/daemons, enables CBM Lens or writes .codebase-memory/graph.db.zst.</note-1>
-    <note-2>CBM must have an indexed project before queries; MyGRACE only calls read-only tools and list_projects. The operator runs CBM indexing separately. CBM is not an official DSH client; use the MyGRACE CLI adapter or a manual MCP row after review.</note-2>
-    <note-3>Tests: 40 tests / 397 expects use fake CBM binaries and temp homes; no real 50 MB binary or network is required. Lead manual smoke used pinned v0.13.0 (status + search_graph). Bridge/pilot docs record real observations and limits (DSH unsupported; write tools; 352 MB uncompressed binary; cache ~22 MB for MyGRACE).</note-3>
+    <note-2>CBM must have an indexed project before queries; MyGRACE only calls read-only tools and list_projects. The operator runs CBM indexing separately. CBM is not an official DSH client; use the MyGRACE CLI adapter or a manual MCP row after review. POSIX group-kill does not reach setsid/double-forked descendants: the promise is bounded (250 ms settle), but a detached silent holder can outlive the call; this is not a sandbox. `query_graph` read-only depends on upstream CBM rejecting write Cypher (unverified here). CBM queries are not written to `.mygrace/audit.log`.</note-2>
+    <note-3>Tests: 41 tests / 400 expects use fake CBM binaries and temp homes; no real 50 MB binary or network is required. Lead manual smoke used pinned v0.13.0 (status + search_graph). Bridge/pilot docs record real observations and limits (DSH unsupported; write tools; 352 MB uncompressed binary; cache ~22 MB for MyGRACE).</note-3>
     <note-4>MyGRACE docs graph, V-M, trust, ADR/decisions and Archify remain authoritative; CBM output is untrusted reference evidence, not proof of completeness. No impact/trace auto-enrichment in this phase.</note-4>
   </notes>
 </M-CODE-MEMORY>

@@ -9,7 +9,7 @@
 
 - **Проверено:** ручная загрузка pinned-архива, сверка SHA-256, распаковка, `--version`, cache-only индексация этого репозитория CBM CLI (замер lead), read-only запросы к индексу
   `mygrace`, список поддерживаемых клиентов из `--help` и help/аргументы read-only инструментов. После реализации адаптера — отдельный ручной smoke `mygrace code-memory status` и
-  `mygrace code-memory query search_graph` на реальном v0.13.0 (оба exit 0) и 40 fake-binary тестов адаптера.
+  `mygrace code-memory query search_graph` на реальном v0.13.0 (оба exit 0) и 41 fake-binary тест адаптера (после review-фиксов; см. [fresh review](reviews/Phase-10-fresh-self-review.md)).
 - **Не проверялось:** `mygrace trust` / `verify` / `ci` в рамках самого пилота, установка/обновление CBM, hooks/daemon/watcher/Lens, write-tools, CBM Smart CI, другие
   ОС/архитектуры, другие репозитории, IaC и cross-repo сценарии, модель/Lens, независимое ревью. Подробный список — ниже.
 - Пилот не записывал файлы в репозиторий: `.codebase-memory` не создавался, `mygrace.config.json` не правился. Адаптер во время измерений не запускался; после его реализации
@@ -36,7 +36,7 @@
   индексация/update/delete/manage_adr/ingest_traces не запускались; hooks, daemon, watcher и Lens не включались.
 - Запросы: только read-only `cli --quiet <tool> --project mygrace --format json` (`list_projects`, `index_status`, `get_architecture`, `get_graph_schema`, `search_graph`,
   `query_graph`, `trace_path`, `detect_changes`); без записи в репозиторий. Отдельно проверен stdin-envelope через `cli --quiet --json`.
-- `mygrace trust`, `mygrace verify`, `mygrace ci` в рамках пилота не запускались; адаптер проверен отдельно fake-binary тестами (40 tests, 397 expects) и ручным smoke на
+- `mygrace trust`, `mygrace verify`, `mygrace ci` в рамках пилота не запускались; адаптер проверен отдельно fake-binary тестами (41 tests, 400 expects; после review-фиксов) и ручным smoke на
   реальном v0.13.0 (`status` + `query search_graph`), см. [V-M-CODE-MEMORY](verification/V-M-CODE-MEMORY.xml).
 
 ## Измеренные результаты

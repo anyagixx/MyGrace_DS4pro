@@ -20,7 +20,7 @@
 | R3 | medium | DSH is not an official CBM client; upstream installer configures hooks/clients and MCP config exposes write tools. | Documented honestly in bridge/SECURITY/pilot; no auto-config/install; prefer CLI adapter; manual MCP row requires review. |
 | R4 | medium | Pilot is narrow: single repo/platform/day, no Octocode comparison, no IaC/cross-repo, no Lens/hooks/daemon/write-tool test; upstream benchmark/security claims unverified. | Pilot "not measured" list and decisions record gaps; no overclaim; future-provider criteria require independent evaluation. |
 | R5 | low | Writer docs task-51 ran `/tmp/cbm/codebase-memory-mcp install -n --dry-run` while inspecting installer behavior (outside its allowed read-only command list), though it made no file changes (verified no binary/config/mtime changes). | Recorded transparently; no repo/system side effect observed; process reminder: no install/dry-run installer invocations without explicit approval. |
-| R6 | medium | New config key/CLI command touch docs/validators/trust; stale counts (20 CLI, 41 modules, 1088 tests) could drift. | Updated README/AGENTS/MATURITY/architecture/scorecard/function-matrix/adoption/CHANGELOG to 21 CLI, 42 modules, 10 phases, 42 verifications, 1138 tests/51 files, coverage 91.43/87.13, Phase-10 freeze; validators pass. |
+| R6 | medium | New config key/CLI command touch docs/validators/trust; stale counts (20 CLI, 41 modules, 1088 tests) could drift. | Updated README/AGENTS/MATURITY/architecture/scorecard/function-matrix/adoption/CHANGELOG to 21 CLI, 42 modules, 10 phases, 42 verifications, 1140 tests/51 files, coverage 91.35/87.12 (measured at v4.30.3/516c10d; initial review at 9f03617), Phase-10 freeze; validators pass. |
 
 ## Second-family availability
 

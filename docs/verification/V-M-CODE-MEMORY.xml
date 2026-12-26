@@ -30,6 +30,6 @@
 
   <notes>
     <note-1>Tests use fake CBM binaries and temp homes; the real 50 MB archive/352 MB binary is never required or executed in CI. Manual real-binary smoke was run by the lead only (status + search_graph); see docs/codebase-memory-pilot.md.</note-1>
-    <note-2>Read-only allowlist and no shell; write tools, auto-index, hooks, daemon and persistence remain outside MyGRACE. POSIX timeout/cap kills the detached process group and settles within 250 ms even if descendants hold pipes; Windows has a bounded settle but untested descendant behavior. `integrations.*.bin` is trusted operator configuration (ADR-9) and is probed by status/doctor without a trust gate; see SECURITY.md and bridge.</note-2>
+    <note-2>Read-only allowlist and no shell; write tools, auto-index, hooks, daemon and persistence remain outside MyGRACE. POSIX timeout/cap kills the detached process group and settles within 250 ms even if same-group descendants hold pipes; setsid/double-forked descendants are NOT reachable by group-kill (not a sandbox; bounded promise, possible silent holder) and Windows descendant behavior is untested. `query_graph` read-only relies on upstream CBM write-Cypher rejection (unverified). CBM queries are not added to `.mygrace/audit.log`. `integrations.*.bin` is trusted operator configuration (ADR-9) and is probed by status/doctor without a trust gate; see SECURITY.md and bridge.</note-2>
   </notes>
 </V-M-CODE-MEMORY>

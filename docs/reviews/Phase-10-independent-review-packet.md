@@ -1,18 +1,18 @@
-# Phase-10 independent review packet (v4.30.1)
+# Phase-10 independent review packet (v4.30.3)
 
 - **Кому:** независимому human-reviewer или модели другой семьи (не deepseek).
-- **Что ревьюится:** Phase-10 — optional codebase-memory-mcp detection + read-only adapter (`M-CODE-MEMORY`), `integrations.codebaseMemory`, `mygrace code-memory`, tests, bridge/pilot docs, release v4.30.0/v4.30.1.
-- **Ревизия:** `9f03617` (`v4.30.1`); feature-коммит Phase-10 — `ba544c0` (`v4.30.0`), поверх `d70fdea` (`v4.29.1`). Фикс `9f03617` — только порядок валидации radar-версии, не CBM-адаптер.
+- **Что ревьюится:** Phase-10 — optional codebase-memory-mcp detection + read-only adapter (`M-CODE-MEMORY`), `integrations.codebaseMemory`, `mygrace code-memory`, tests, bridge/pilot docs, release v4.30.0–v4.30.3.
+- **Ревизия:** `516c10d` (`v4.30.3`); feature-коммит Phase-10 — `ba544c0` (`v4.30.0`), поверх `d70fdea` (`v4.29.1`); далее `9f03617` (v4.30.1 radar ordering), `eb84134` (v4.30.2 durable review fixes), `516c10d` (v4.30.3 Windows cleanup).
 - **Статус:** независимый review **NOT PERFORMED**. Заполнение этого пакета — и есть независимый review; не записывай вердикт, не прочитав код/тесты.
 
 ## 1. Как проверить
 
-Требуются Bun, репозиторий на `9f03617`, текущий human trust для project-declared команд (`mygrace trust --check` должен быть current).
+Требуются Bun, репозиторий на `516c10d` (или документально эквивалентный head), текущий human trust для project-declared команд (`mygrace trust --check` должен быть current).
 CBM-бинарник для ручного smoke — pinned v0.13.0; в тестах он **не нужен** (используются fake-бинарники).
 
 ```bash
 cd /home/putopelatudo/Downloads/MyGrace_DS4pro-main
-git rev-parse HEAD                                # код на 9f03617 (docs-only коммиты после него допустимы; `git diff 9f03617 -- src test` должен быть пуст)
+git rev-parse HEAD                                # 516c10d...; docs-only commits after review are allowed (`git diff 516c10d -- src test` empty)
 mygrace trust --check --path .                    # должно быть current (иначе попроси владельца записать trust)
 bun test test/grace-code-memory.test.ts test/grace-config.test.ts test/grace-integrations.test.ts test/grace-doctor.test.ts
 bun test
@@ -28,7 +28,7 @@ mygrace lint --strict --frozen --path .
 ```bash
 MYGRACE_CODEBASE_MEMORY_BIN=/tmp/cbm/codebase-memory-mcp mygrace code-memory status --path .
 MYGRACE_CODEBASE_MEMORY_BIN=/tmp/cbm/codebase-memory-mcp mygrace code-memory query search_graph \
-  --project mygrace --args '{"query":"resolveIntegration","format":"json"}' --path . --format json
+  --project mygrace --args '{"name_pattern":"^resolveIntegration$","format":"json"}' --path . --format json
 ```
 
 Если бинарника нет: pinned linux-amd64 архив — `codebase-memory-mcp-linux-amd64.tar.gz`, 50 931 535 байт,
@@ -44,7 +44,7 @@ SHA-256 `599b1acb8330842e7a696265e33fbf00b9a251a52feb7e95fbb8fc84c9d20b89`; не
 | Контракт/верификация | `docs/modules/M-CODE-MEMORY.xml`, `V-M-CODE-MEMORY.xml`, `V-M-INTEGRATIONS.xml`, `M-CLI.xml`, `M-CONFIG.xml` |
 | Docs/pilot | `docs/harness/codebase-memory-bridge.md`, `docs/codebase-memory-pilot.md`, `docs/codebase-memory-pilot-expanded.md`, `docs/security-self-audit.md`, `SECURITY.md` |
 | Evidence/решения | `docs/decisions/Phase-10.md`, `docs/reviews/Phase-10.md`, `docs/plans/Phase-10.xml`, `docs/requirements.xml` (UC-021) |
-| Release | `package.json` 4.30.1, `CHANGELOG.md`, тег `v4.30.1`; CBM-бинарник в tarball отсутствует |
+| Release | `package.json` 4.30.3, `CHANGELOG.md`, тег `v4.30.3`; CBM-бинарник в tarball отсутствует |
 
 ## 3. Модель угроз и чек-лист
 
@@ -70,7 +70,7 @@ SHA-256 `599b1acb8330842e7a696265e33fbf00b9a251a52feb7e95fbb8fc84c9d20b89`; не
 ### D. Tests и документация
 - [ ] Тесты fake-only, без сети и без реального 50 MB бинарника; Windows-safe; покрывают success/status/query, allowlist/blocked/unknown, args, env, timeout, invalid output, exit codes.
 - [ ] Bridge/pilot честны: DSH не официальный клиент; write-tools/hook/daemon/50 MB/352 MB/510 issues отмечены; Octocode comparison/other OS/cross-repo/Lens/hooks/upstream SLSA/benchmarks — NOT tested; no independent review claim; Qwen/CBM claims не преувеличены.
-- [ ] CLI 21, MCP 23, core skills 17; Phase-10 frozen; release assets/SBOM/checksums v4.30.1 проверяемы; CBM binary не входит в tarball.
+- [ ] CLI 21, MCP 23, core skills 17; Phase-10 frozen; release assets/SBOM/checksums v4.30.3 проверяемы; CBM binary не входит в tarball.
 
 ### E. Независимость
 - [ ] Я — не член команды реализации deepseek и не действовал(а) только по этому же контексту; я не получал(а) готовый вердикт от implementer.
@@ -82,7 +82,7 @@ SHA-256 `599b1acb8330842e7a696265e33fbf00b9a251a52feb7e95fbb8fc84c9d20b89`; не
 Reviewer: <имя/организация или модель+семья>
 Relationship to implementer: <independent human / other model family / none>
 Date (UTC):
-Head: 9f036172099ab5b64a67cda95479953a833754c4
+Head: 516c10da52fa8566edc5ea608aed676f1e80bad8
 Verdict: pass | fail | partial
 Independent: yes | no
 Findings:

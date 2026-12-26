@@ -134,6 +134,14 @@ mygrace code-memory query query_graph --project mygrace --args '{"query":"MATCH 
 - `checksums.txt`, SLSA/cosign/VirusTotal — upstream-свидетельства; совпадение SHA-256 проверено, независимого security review CBM не было. Установщик upstream по умолчанию
   настраивает клиентов и hooks; ручная MCP-конфигурация открывает write-tools. См. [security self-audit](../security-self-audit.md) и [SECURITY.md](../../SECURITY.md).
 
+## Остаточные ограничения безопасности
+
+- POSIX group-kill при timeout/output-cap убивает direct child и потомков в его process group; **setsid/double-forked** потомки могут пережить вызов (promise ограничен 250 ms settle, но silent holder возможен). Это не sandbox; для строгой изоляции запускай CBM в отдельном контейнере/пользователе.
+- `query_graph` принимает произвольный read-Cypher от агента; гарантия read-only опирается на upstream-проверку CBM (CREATE/SET/DELETE отклоняются в v0.13.0 по наблюдению, но это не аудит upstream). MyGRACE-allowlist не является Cypher-парсером.
+- CBM-запросы **не** пишутся в `.mygrace/audit.log` (в отличие от project-команд/trust-исполнения); аудит CBM ведётся на стороне CBM/оператора.
+- Windows/macOS/arm64 runtime не проверялись; Windows `.cmd` probing и kill/settle-семантика не покрыты тестами; считай Windows-поддержку непроверенной.
+- `integrations.*.bin` — trusted operator configuration (см. выше), не доверяй project-relative bin в незнакомом checkout.
+
 ## Ограничения и non-goals
 
 - DSH не входит в 46 поддерживаемых CBM клиентов; hooks/daemon/watcher/Lens и auto-index не используются. CBM CLI может внутренне поднимать временный runtime/daemon; постоянный
