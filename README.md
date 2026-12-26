@@ -14,7 +14,7 @@ an MCP server (23 tools). It does not generate code, call a model, or send telem
 and external tools it launches receive telemetry-off env defaults (`DISABLE_TELEMETRY=1`,
 `DO_NOT_TRACK=1`) — it enforces traceability and context discipline for the agent you already use.
 
-Current version: `4.32.0` (Phase-11: Qwen4 static cross-family reviews rounds 1–7 recorded (current verdict partial at round 7; no code/security blockers; static-only, not --require-independent; round 8 requested); Octocode 0.29.2 vs CBM comparison; upstream CBM v0.13.0 cosign/gh attestation verification; validator negative fixtures and killReason precedence tests; accepted/deferred limits: Linux-only for now, human/dynamic pentest and external adoption deferred, CBM residual risks accepted with container/least-privilege guidance; prior v4.31.0 Qwen4 review/truth-gate reconciliation, v4.30.x CBM adapter; links: [Qwen review](docs/reviews/Phase-10-qwen4-independent-review.md), [Octocode comparison](docs/codebase-memory-octocode-comparison.md), [upstream verification](docs/cbm-upstream-verification.md), [codebase-memory bridge](docs/harness/codebase-memory-bridge.md), [scorecard](docs/scorecard.md))
+Current version: `4.32.0` (Phase-11: Qwen4 static cross-family reviews rounds 1–9 recorded (current verdict **pass** at round 9; no code/security blockers; static-only, not --require-independent); Octocode 0.29.2 vs CBM comparison; upstream CBM v0.13.0 cosign/gh attestation verification; validator negative fixtures and killReason precedence tests; accepted/deferred limits: Linux-only for now, human/dynamic pentest and external adoption deferred, CBM residual risks accepted with container/least-privilege guidance; prior v4.31.0 Qwen4 review/truth-gate reconciliation, v4.30.x CBM adapter; links: [Qwen review](docs/reviews/Phase-10-qwen4-independent-review.md), [Octocode comparison](docs/codebase-memory-octocode-comparison.md), [upstream verification](docs/cbm-upstream-verification.md), [codebase-memory bridge](docs/harness/codebase-memory-bridge.md), [scorecard](docs/scorecard.md))
 
 > Distribution is **GitHub Releases + source**: there is no npm publication
 > (decision 2026-11-25). `@osovv` is a third-party scope (the project's starting
@@ -727,7 +727,7 @@ allowlist and security boundary.
   `agent-reach update`) is always the operator's action. MyGRACE detects the binary
   through `integrations.agentReach`/`MYGRACE_AGENT_REACH_BIN` or PATH, runs only the
   local `version` probe, and never installs, logs in, configures or updates it.
-- **CLI:** `mygrace reach status|tools|read|call` (20th command). `status`/`tools`
+- **CLI:** `mygrace reach status|tools|read|call` (21st command). `status`/`tools`
   are local; `read --url` and `call --channel <ch> --tool <action> --args '<json>'`
   perform live external reads. Examples:
 

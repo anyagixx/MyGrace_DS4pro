@@ -3,13 +3,13 @@
 - **Date:** 2026-12-26
 - **Implementer family:** deepseek
 - **Reviewer:** deepseek self-review (same family; assistant lead), **not independent**; plus cross-family **static** review by Qwen4 Max (`qwen4-max`, qwen family), independent of implementer
-- **Independent:** static cross-family review: **yes (Qwen4 Max, verdict partial round 7; round 8 requested)**; dynamic independent verification/pen-test: **no / NOT PERFORMED**
+- **Independent:** static cross-family review: **yes (Qwen4 Max, verdict pass round 9; static-only)**; dynamic independent verification/pen-test: **no / NOT PERFORMED**
 - **Scope:** Phase-10 (UC-021) optional codebase-memory-mcp detection, read-only adapter, CLI `code-memory`, docs/pilot, release v4.30.0.
 - **Verdict:** pass for technical acceptance gates (internal self-review); independent/external evidence remains in Phase-6.
 
 ## Independent cross-review status
 
-**Independent cross-family static review: PERFORMED by Qwen4 Max (qwen family, direct qwen.ai subscription call, no shared context) — see [`Phase-10-qwen4-independent-review.md`](Phase-10-qwen4-independent-review.md).** Current recorded verdict is **partial** at round 7 (round 8 requested); Qwen4 did not execute commands, and this static review is **not** recorded as satisfying `--require-independent` or Phase-6 dynamic verification. Dynamic independent verification/pen-test remains **NOT PERFORMED**. The pilot is author-run on one repo/platform; its results do not claim independent validation.
+**Independent cross-family static review: PERFORMED by Qwen4 Max (qwen family, direct qwen.ai subscription call, no shared context) — see [`Phase-10-qwen4-independent-review.md`](Phase-10-qwen4-independent-review.md).** Current recorded verdict is **pass** at round 9 (static-only); Qwen4 did not execute commands, and this static review is **not** recorded as satisfying `--require-independent` or Phase-6 dynamic verification. Dynamic independent verification/pen-test remains **NOT PERFORMED**. The pilot is author-run on one repo/platform; its results do not claim independent validation.
 
 ## Findings
 
