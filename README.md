@@ -14,7 +14,7 @@ an MCP server (23 tools). It does not generate code, call a model, or send telem
 and external tools it launches receive telemetry-off env defaults (`DISABLE_TELEMETRY=1`,
 `DO_NOT_TRACK=1`) — it enforces traceability and context discipline for the agent you already use.
 
-Current version: `4.31.0` (Qwen4 Max cross-family static review recorded (rounds 1–4, verdict partial; findings fixed; static only, dynamic independent review/pen-test NOT PERFORMED); validator normalized counts/function-matrix coverage; CBM killReason first-cause precedence; v4.30.3 Windows CI cleanup fix: retry guidance registry test temp-dir removal after server stop; v4.30.2 fresh same-family review fixes: hard timeout/output-cap settle bound, doctor codebaseMemory row, probe env, accurate pilot/review docs, trusted operator bin warning; v4.30.1 macOS test fix: radar invalid-version validation before network; Phase-10 optional codebase-memory-mcp integration: manually installed pinned codebase-memory-mcp 0.13.x detected via `integrations.codebaseMemory`, read-only `mygrace code-memory status|query` with 13-tool allowlist and 4 write tools refused, no binary bundled and no auto-install/hooks/daemon; real v0.13.0 pilot documented; prior v4.29.x full pinned dev-skills/DevOps-Security packs, cross-family review, security self-audit, Archify 3.4.0 pack; Phase-5/7/8/9/10 freezes; links: [codebase-memory bridge](docs/harness/codebase-memory-bridge.md), [pilot](docs/codebase-memory-pilot.md), [external packs](docs/harness/external-skill-packs.md), [cross-family review](docs/harness/cross-family-review.md), [security self-audit](docs/security-self-audit.md), [scorecard](docs/scorecard.md))
+Current version: `4.32.0` (Phase-11: Qwen4 round-5 static cross-family review recorded; Octocode 0.29.2 vs CBM comparison; upstream CBM v0.13.0 cosign/gh attestation verification; validator negative fixtures and killReason precedence tests; accepted/deferred limits: Linux-only for now, human/dynamic pentest and external adoption deferred, CBM residual risks accepted with container/least-privilege guidance; prior v4.31.0 Qwen4 review/truth-gate reconciliation, v4.30.x CBM adapter; links: [Qwen review](docs/reviews/Phase-10-qwen4-independent-review.md), [Octocode comparison](docs/codebase-memory-octocode-comparison.md), [upstream verification](docs/cbm-upstream-verification.md), [codebase-memory bridge](docs/harness/codebase-memory-bridge.md), [scorecard](docs/scorecard.md))
 
 > Distribution is **GitHub Releases + source**: there is no npm publication
 > (decision 2026-11-25). `@osovv` is a third-party scope (the project's starting
@@ -77,9 +77,9 @@ agent skills are in [Skills](#skills-17-shared-from-skillsmygrace).
 | **Context and token control** | `context packet/focus/cost`, measured context model, 17 skills, 23 MCP tools, evidence/report digests | [Skills](#skills-17-shared-from-skillsmygrace), [Measured context](#measured-context-tokenizer--linebyte-model) |
 | **Optional external extensions** | Octocode code graph, **Archify 3.4.0 skill pack + diagrams** (`setup install --archify`), **optional dev-skills and DevOps-Security knowledge packs** (`setup install --dev-skills` / `--devops-security`; one router each), **optional read-only codebase-memory-mcp adapter** (`code-memory`; manual pinned install), Modern Web Guidance, **TrendRadar local trend intel + explicit CLI-only live/crawl** (external GPL-3.0 MCP, managed installer/update), **Agent-Reach live search/read** (external MIT CLI, read-only allowlist), **optional Oracles/Playwright verification templates**, trust-gated lint providers, guidance packs (lock/sign/registry), capsules, sharded indexes, monorepo projects, Node bundles, workspace-aware status panel, DSH skill bundle | [Optional integrations](#optional-integrations-adr-9), [Archify bridge](docs/harness/archify-bridge.md), [TrendRadar](#optional-trendradar-integration-external-gpl-30), [Agent-Reach](#optional-agent-reach-integration-external-mit-live-reads), [Oracles/Playwright](#optional-oracles-and-browser-e2e-templates) |
 | **Distribution and release** | Bun/Node runtime, packed tarball, SHA-256 + build-provenance attestation, deterministic production SBOM, SHA-pinned GitHub Actions, GitHub Releases, MCP stdio server, DSH skills, plugin manifests, README/docs/scorecard/visuals/case studies | [Install](#install), [Release engineering](#release-engineering-and-distribution), [`docs/scorecard.md`](docs/scorecard.md) |
-| **Project truth and release gates** | 1140-test suite + demo tests + OS matrix CI, requirement/scenario integrity, SBOM + SHA-pinned workflows, `validate:docs`, `validate:skills`, `check:generated`, `diagram:check`, `capsule:validate`, `pack:smoke`, `node:check`, `audit:prod`, `release:check`, `publish:dry`, frozen self-check | [Development](#development), [Release engineering](#release-engineering-and-distribution) |
+| **Project truth and release gates** | 1147-test suite + demo tests + OS matrix CI, requirement/scenario integrity, SBOM + SHA-pinned workflows, `validate:docs`, `validate:skills`, `check:generated`, `diagram:check`, `capsule:validate`, `pack:smoke`, `node:check`, `audit:prod`, `release:check`, `publish:dry`, frozen self-check | [Development](#development), [Release engineering](#release-engineering-and-distribution) |
 
-**At a glance:** 21 CLI commands, 23 MCP tools, 17 core skills (optional packs add external routers), 42 modules / 10 phases / 42 verifications in this repository, 1140 tests / 51 files (plus 18 demo tests / 3 files); the release tarball and
+**At a glance:** 21 CLI commands, 23 MCP tools, 17 core skills (optional packs add external routers), 42 modules / 11 phases / 42 verifications in this repository, 1147 tests / 52 files (plus 18 demo tests / 3 files); the release tarball and
 packed CLI are checked by `pack:smoke`. Limits and honest evidence status are in
 [`docs/MATURITY.md`](docs/MATURITY.md) and [`docs/scorecard.md`](docs/scorecard.md).
 
@@ -995,8 +995,7 @@ Only 13 read-only CBM tools are allowed; `index_repository`, `delete_project`,
 `manage_adr` and `ingest_traces` are refused before spawn. No auto-index,
 hooks, daemon, persistence, network or write tools. CBM output is untrusted
 reference evidence, not a replacement for MyGRACE docs/V-M/trust or Archify.
-See [bridge](docs/harness/codebase-memory-bridge.md) and the real v0.13.0
-[pilot](docs/codebase-memory-pilot.md); `impact`/`trace` remain Octocode-based.
+See [bridge](docs/harness/codebase-memory-bridge.md), the real v0.13.0 [pilot](docs/codebase-memory-pilot.md), the [Octocode comparison](docs/codebase-memory-octocode-comparison.md) and [upstream attestation verification](docs/cbm-upstream-verification.md); `impact`/`trace` remain Octocode-based.
 
 ### Optional Archify skill pack (v3.4.0)
 
@@ -1227,7 +1226,7 @@ index entry.
 
 ```bash
 bun run typecheck               # tsc --noEmit (strict)
-bun test                        # unit/integration tests (1140 tests / 51 files); use test:scoped for test/ only
+bun test                        # unit/integration tests (1147 tests / 52 files); use test:scoped for test/ only
 bun run test:demo               # demo-store integration tests (18 tests / 3 files)
 bun run test:integrations:trendradar  # optional real TrendRadar smoke (needs MYGRACE_TRENDRADAR_ROOT)
 bun run lint:demo               # lint the checked-in demo (must be 0/0)
@@ -1247,7 +1246,7 @@ bun run release:check           # release:check == ci (what a tag must pass befo
 bun run ci                      # all of the above (release gate)
 
 # repo self-check (dogfooding): the project's own docs/ graph
-# (42 modules, 10 phases, 42 verifications, 1140 tests / 51 files + 18 demo; PASS)
+# (42 modules, 11 phases, 42 verifications, 1147 tests / 52 files + 18 demo; PASS)
 bun run src/grace.ts ci --path . --frozen
 ```
 

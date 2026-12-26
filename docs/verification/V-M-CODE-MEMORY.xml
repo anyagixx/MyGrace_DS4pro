@@ -2,16 +2,18 @@
 <V-M-CODE-MEMORY MODULE="M-CODE-MEMORY" PRIORITY="high" STATUS="done">
   <test-files>
     <file>test/grace-code-memory.test.ts</file>
+    <file>test/validate-docs.test.ts</file>
   </test-files>
 
   <module-checks>
-    <check-1>bun test test/grace-code-memory.test.ts</check-1>
+    <check-1>bun test test/grace-code-memory.test.ts test/validate-docs.test.ts</check-1>
   </module-checks>
 
   <scenarios>
     <scenario-1 kind="success">`mygrace code-memory status` resolves a fake CBM 0.13.0 binary via config/env/PATH, reports availability/version/indexed projects (read-only list_projects), and stays advisory exit 0 when the binary is missing/unsupported/disabled.</scenario-1>
     <scenario-2 kind="success">`query search_graph` (and another allowlisted tool) validates JSON args, injects --project, sends the JSON object via stdin to `cli --quiet --json &lt;tool&gt;`, parses structuredContent or JSON/plain content, and returns a text/json envelope with exit 0.</scenario-2>
     <scenario-3 kind="failure">Mutating tools (index_repository, delete_project, manage_adr, ingest_traces) and unknown tools are refused with CBM_TOOL_NOT_ALLOWED exit 2 before any spawn; malformed/non-object/oversize args yield CBM_INVALID_ARGS exit 2; unavailable binary/unsupported version exit 2 with actionable hints.</scenario-3>
+    <scenario-5 kind="success">Variant C: Qwen4 Max round-5 static cross-family review is recorded verbatim with head/verdict/independent flag; it remains static-only, not counted for --require-independent; accepted/deferred limits (human pentest, Linux-only, external adoption, adapter residual risk) are explicit. Permanent validator negative fixtures and killReason precedence tests pass where added.</scenario-5>
     <scenario-4 kind="failure">CBM isError/nonzero exit, timeout (including a descendant holding pipes open: hard settle bound), invalid JSON output and output above 8 MiB map to CBM_TOOL_ERROR/CBM_TIMEOUT/CBM_INVALID_OUTPUT with exit 1; child env is scrubbed and no shell is used.</scenario-4>
   </scenarios>
 
@@ -25,7 +27,7 @@
   </required-log-markers>
 
   <evidence source="internal self-review; cross-family static review performed by Qwen4 Max (verdict partial; not recorded as satisfying --require-independent); dynamic independent verification NOT PERFORMED" generatedAt="2026-12-26">
-    <item>Direct runs after fresh same-family review fixes: bun test test/grace-code-memory.test.ts passed 41 tests / 400 expects with fake CBM executables and temp homes (no network, no real binary in tests; includes hang-descendant hard timeout bound). Combined direct suite (code-memory, config, integrations, doctor) passed 148 tests; full suite 1140 tests / 51 files. Manual lead smoke against the real pinned v0.13.0 binary: code-memory status exit 0 and query search_graph exit 0. Fresh same-family review (not independent): docs/reviews/Phase-10-fresh-self-review.md. Cross-family **static** review performed by Qwen4 Max (qwen family) via direct qwen.ai subscription call; recorded verdict partial at round 4 (blockers fixed for round 4; see docs/reviews/Phase-10-qwen4-independent-review.md). Qwen4 did not execute commands, so this static review is not recorded as satisfying --require-independent/Phase-6 dynamic verification; dynamic independent verification/pen-test NOT PERFORMED.</item>
+    <item>Direct runs after fresh same-family review fixes: bun test test/grace-code-memory.test.ts passed 43 tests / 422 expects; test/validate-docs.test.ts passed 5 tests / 53 expects with fake CBM executables and temp homes (no network, no real binary in tests; includes hang-descendant hard timeout bound). Combined direct suite (code-memory, config, integrations, doctor) passed 148 tests; full suite 1147 tests / 52 files. Manual lead smoke against the real pinned v0.13.0 binary: code-memory status exit 0 and query search_graph exit 0. Fresh same-family review (not independent): docs/reviews/Phase-10-fresh-self-review.md. Cross-family **static** review performed by Qwen4 Max (qwen family) via direct qwen.ai subscription call; recorded verdict pending round 5 after round-4 blockers/fixes (prior recorded round 4 partial; see docs/reviews/Phase-10-qwen4-independent-review.md). Qwen4 did not execute commands, so this static review is not recorded as satisfying --require-independent/Phase-6 dynamic verification; dynamic independent verification/pen-test NOT PERFORMED.</item>
   </evidence>
 
   <notes>

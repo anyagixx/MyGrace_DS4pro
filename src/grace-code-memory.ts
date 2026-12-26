@@ -16,7 +16,7 @@
 
 // START_MODULE_CONTRACT
 //   PURPOSE: Optional read-only codebase-memory-mcp adapter: 13-tool allowlist, explicit write-tool refusal, JSON-object args validation, argv-only/argv+stdin spawn with scrubbed env/timeout/output cap, defensive MCP-envelope parsing and typed CBM_* degradation.
-//   SCOPE: CLI `mygrace code-memory status|query` plus reusable buildCodeMemoryInvocation/parseCodeMemoryEnvelope/queryCodeMemory/codeMemoryStatus helpers; no writes, no auto-index, no hooks/daemon, no network, no core-gate change.
+//   SCOPE: CLI `mygrace code-memory status|query` plus reusable buildCodeMemoryInvocation/parseCodeMemoryEnvelope/classifyCodeMemoryOutcome/queryCodeMemory/codeMemoryStatus helpers; no writes, no auto-index, no hooks/daemon, no network, no core-gate change.
 //   DEPENDS: grace-config, grace-integrations, grace-common, grace-errors, grace-test, citty, node:child_process
 //   LINKS: docs/modules/M-CODE-MEMORY.xml, docs/verification/V-M-CODE-MEMORY.xml
 // END_MODULE_CONTRACT
@@ -29,6 +29,7 @@
 //   CBM_ERROR_CODES           — stable CBM_* error/finding codes
 //   buildCodeMemoryInvocation()— validate tool/args/project, build argv + stdin JSON
 //   parseCodeMemoryEnvelope() — structuredContent → JSON content text → plain text
+//   classifyCodeMemoryOutcome()— map child outcome (first killReason) to typed CBM_* error
 //   queryCodeMemory()         — preconditions + argv-only spawn + typed result
 //   codeMemoryStatus()        — advisory status + read-only list_projects
 //   codeMemoryCommand         — `mygrace code-memory status|query` (21st command)
@@ -40,6 +41,9 @@
 //   JSON-object args/project injection, stdin JSON over argv-only spawn with a
 //   scrubbed env, timeout and 8 MiB output cap, defensive MCP-envelope parsing,
 //   typed CBM_* errors and advisory exit-0 status.
+//   Phase-11 — extracted pure exported classifyCodeMemoryOutcome() so the
+//   timeout/output-cap killReason precedence is deterministically testable;
+//   behavior unchanged.
 // END_CHANGE_SUMMARY
 
 import { defineCommand } from "citty";
@@ -458,7 +462,7 @@ export interface CodeMemoryRunOptions {
   env?: NodeJS.ProcessEnv;
 }
 
-interface CodeMemoryExecOutcome {
+export interface CodeMemoryExecOutcome {
   stdout: string;
   stderr: string;
   exitCode: number | null;
@@ -616,6 +620,71 @@ function executeCodeMemory(
   });
 }
 
+/**
+ * Classify a finished/killed CBM child outcome. Launch failures and the first
+ * kill cause (`killReason`) map deterministically to typed CBM_* errors, even
+ * when both `timedOut` and `outputTooLarge` became true during the 250 ms
+ * settle window. Returns null for an exit-0 run whose stdout should be parsed
+ * as a normal MCP envelope.
+ */
+export function classifyCodeMemoryOutcome(
+  outcome: CodeMemoryExecOutcome,
+  options: { bin: string; timeoutMs: number }
+): MyGraceError | null {
+  if (outcome.launchError !== undefined) {
+    return new MyGraceError(
+      CBM_ERROR_CODES.unavailable,
+      `Could not start codebase-memory-mcp "${options.bin}": ${outcome.launchError.message}`,
+      {
+        exitCode: EXIT.USAGE,
+        hint: "Verify integrations.codebaseMemory.bin / MYGRACE_CODEBASE_MEMORY_BIN and that the binary is executable.",
+      }
+    );
+  }
+  // Report the first kill reason (timeout vs output cap) deterministically even
+  // when the other condition becomes true during the 250 ms settle window.
+  if (outcome.killReason === "output") {
+    return new MyGraceError(
+      CBM_ERROR_CODES.invalidOutput,
+      `codebase-memory-mcp output exceeded the ${CBM_OUTPUT_MAX_BYTES}-byte limit.`,
+      {
+        exitCode: EXIT.FINDINGS,
+        hint: "Request a smaller result (narrower query or lower limit) or run CBM manually.",
+      }
+    );
+  }
+  if (outcome.killReason === "timeout") {
+    return new MyGraceError(CBM_ERROR_CODES.timeout, `codebase-memory-mcp did not finish within ${options.timeoutMs} ms.`, {
+      exitCode: EXIT.FINDINGS,
+      hint: "Increase integrations.codebaseMemory.timeoutMs, narrow the query, or run CBM manually; do not retry in a loop.",
+    });
+  }
+  if (outcome.exitCode !== 0) {
+    const exitLabel = outcome.exitCode === null ? "a signal" : `exit code ${outcome.exitCode}`;
+    let message = `codebase-memory-mcp failed with ${exitLabel}.`;
+    let hint: string | undefined;
+    if (outcome.stdout.trim() !== "") {
+      try {
+        parseCodeMemoryEnvelope(outcome.stdout);
+      } catch (error) {
+        if (error instanceof MyGraceError && error.code === CBM_ERROR_CODES.toolError) {
+          message = error.message;
+          hint = error.hint;
+        }
+      }
+    }
+    if (hint === undefined && message === `codebase-memory-mcp failed with ${exitLabel}.`) {
+      const detail = boundedDetail(outcome.stderr.trim() !== "" ? outcome.stderr : outcome.stdout);
+      if (detail !== "") message = `${message} ${detail}`;
+    }
+    return new MyGraceError(CBM_ERROR_CODES.toolError, message, {
+      exitCode: EXIT.FINDINGS,
+      hint: hint ?? defaultToolErrorHint(),
+    });
+  }
+  return null;
+}
+
 function listingRecognized(result: unknown): { projects: CodeMemoryProject[]; recognized: boolean } {
   const projectEntry = (entry: unknown): CodeMemoryProject | null => {
     if (!isPlainRecord(entry)) return null;
@@ -678,57 +747,8 @@ async function runCodeMemoryInvocation(
     env,
     stdin: invocation.stdin,
   });
-  if (outcome.launchError !== undefined) {
-    throw new MyGraceError(
-      CBM_ERROR_CODES.unavailable,
-      `Could not start codebase-memory-mcp "${bin}": ${outcome.launchError.message}`,
-      {
-        exitCode: EXIT.USAGE,
-        hint: "Verify integrations.codebaseMemory.bin / MYGRACE_CODEBASE_MEMORY_BIN and that the binary is executable.",
-      }
-    );
-  }
-  // Report the first kill reason (timeout vs output cap) deterministically even
-  // when the other condition becomes true during the 250 ms settle window.
-  if (outcome.killReason === "output") {
-    throw new MyGraceError(
-      CBM_ERROR_CODES.invalidOutput,
-      `codebase-memory-mcp output exceeded the ${CBM_OUTPUT_MAX_BYTES}-byte limit.`,
-      {
-        exitCode: EXIT.FINDINGS,
-        hint: "Request a smaller result (narrower query or lower limit) or run CBM manually.",
-      }
-    );
-  }
-  if (outcome.killReason === "timeout") {
-    throw new MyGraceError(CBM_ERROR_CODES.timeout, `codebase-memory-mcp did not finish within ${status.timeoutMs} ms.`, {
-      exitCode: EXIT.FINDINGS,
-      hint: "Increase integrations.codebaseMemory.timeoutMs, narrow the query, or run CBM manually; do not retry in a loop.",
-    });
-  }
-  if (outcome.exitCode !== 0) {
-    const exitLabel = outcome.exitCode === null ? "a signal" : `exit code ${outcome.exitCode}`;
-    let message = `codebase-memory-mcp failed with ${exitLabel}.`;
-    let hint: string | undefined;
-    if (outcome.stdout.trim() !== "") {
-      try {
-        parseCodeMemoryEnvelope(outcome.stdout);
-      } catch (error) {
-        if (error instanceof MyGraceError && error.code === CBM_ERROR_CODES.toolError) {
-          message = error.message;
-          hint = error.hint;
-        }
-      }
-    }
-    if (hint === undefined && message === `codebase-memory-mcp failed with ${exitLabel}.`) {
-      const detail = boundedDetail(outcome.stderr.trim() !== "" ? outcome.stderr : outcome.stdout);
-      if (detail !== "") message = `${message} ${detail}`;
-    }
-    throw new MyGraceError(CBM_ERROR_CODES.toolError, message, {
-      exitCode: EXIT.FINDINGS,
-      hint: hint ?? defaultToolErrorHint(),
-    });
-  }
+  const failure = classifyCodeMemoryOutcome(outcome, { bin, timeoutMs: status.timeoutMs });
+  if (failure !== null) throw failure;
   return parseCodeMemoryEnvelope(outcome.stdout);
 }
 

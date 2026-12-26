@@ -1,6 +1,6 @@
 ---
 name: mygrace-cli
-description: "Reference for the mygrace CLI (20 commands) and MCP server (23 tools): quality gate, trust, index reads, verification and JSON envelopes. Use when you need the exact command/flag/tool for a MyGRACE operation."
+description: "Reference for the mygrace CLI (21 commands) and MCP server (23 tools): quality gate, trust, index reads, verification and JSON envelopes. Use when you need the exact command/flag/tool for a MyGRACE operation."
 whenToUse: "You need a concrete CLI command or MCP tool — flags, exit codes, trust behaviour or JSON output."
 ---
 

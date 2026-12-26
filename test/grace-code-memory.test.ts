@@ -23,6 +23,7 @@ import {
   CBM_OUTPUT_MAX_BYTES,
   CBM_READ_ONLY_TOOLS,
   buildCodeMemoryInvocation,
+  classifyCodeMemoryOutcome,
   codeMemoryStatus,
   parseCodeMemoryEnvelope,
   queryCodeMemory,
@@ -546,6 +547,71 @@ describe("parseCodeMemoryEnvelope", () => {
     const oversize = thrownBy(() => parseCodeMemoryEnvelope("x".repeat(CBM_OUTPUT_MAX_BYTES + 1)));
     expect(oversize.code).toBe(CBM_ERROR_CODES.invalidOutput);
     expect(oversize.message).toContain("exceeded");
+  });
+});
+
+// ─── killReason precedence (timeout/output-cap race) ───────────────────
+
+describe("classifyCodeMemoryOutcome (killReason precedence)", () => {
+  const baseOutcome = {
+    stdout: "",
+    stderr: "",
+    exitCode: null,
+    timedOut: false,
+    outputTooLarge: false,
+    killReason: null,
+  } as const;
+  const bin = "/opt/cbm/codebase-memory-mcp";
+
+  test("when timeout and output-cap flags are both true, killReason decides the error", () => {
+    const outputFirst = classifyCodeMemoryOutcome(
+      { ...baseOutcome, timedOut: true, outputTooLarge: true, killReason: "output" },
+      { bin, timeoutMs: 150 }
+    );
+    expect(outputFirst).not.toBeNull();
+    expect(outputFirst?.code).toBe(CBM_ERROR_CODES.invalidOutput);
+    expect(outputFirst?.exitCode).toBe(EXIT.FINDINGS);
+    expect(outputFirst?.message).toContain(`${CBM_OUTPUT_MAX_BYTES}-byte limit`);
+    expect(outputFirst?.message).not.toContain("150 ms");
+
+    const timeoutFirst = classifyCodeMemoryOutcome(
+      { ...baseOutcome, timedOut: true, outputTooLarge: true, killReason: "timeout" },
+      { bin, timeoutMs: 150 }
+    );
+    expect(timeoutFirst).not.toBeNull();
+    expect(timeoutFirst?.code).toBe(CBM_ERROR_CODES.timeout);
+    expect(timeoutFirst?.exitCode).toBe(EXIT.FINDINGS);
+    expect(timeoutFirst?.message).toContain("150 ms");
+    expect(timeoutFirst?.message).not.toContain("exceeded");
+  });
+
+  test("a clean exit returns null; launch and nonzero failures keep their codes", () => {
+    expect(
+      classifyCodeMemoryOutcome(
+        { ...baseOutcome, exitCode: 0, stdout: '{"isError":false,"content":[{"type":"text","text":"ok"}]}' },
+        { bin, timeoutMs: 150 }
+      )
+    ).toBeNull();
+
+    const launchError = Object.assign(new Error("spawn ENOENT"), {
+      code: "ENOENT",
+    }) as NodeJS.ErrnoException;
+    const launch = classifyCodeMemoryOutcome(
+      { ...baseOutcome, exitCode: 127, launchError },
+      { bin, timeoutMs: 150 }
+    );
+    expect(launch?.code).toBe(CBM_ERROR_CODES.unavailable);
+    expect(launch?.exitCode).toBe(EXIT.USAGE);
+    expect(launch?.message).toContain(bin);
+
+    const failed = classifyCodeMemoryOutcome(
+      { ...baseOutcome, exitCode: 2, stderr: "fake crash" },
+      { bin, timeoutMs: 150 }
+    );
+    expect(failed?.code).toBe(CBM_ERROR_CODES.toolError);
+    expect(failed?.exitCode).toBe(EXIT.FINDINGS);
+    expect(failed?.message).toContain("exit code 2");
+    expect(failed?.message).toContain("fake crash");
   });
 });
 

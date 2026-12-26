@@ -10,4 +10,5 @@
   <Phase-8 name="Archify 3.4.0 full optional integration" status="done" steps="6" />
   <Phase-9 name="External skill packs, cross-family review and security self-audit" status="done" steps="4" />
   <Phase-10 name="codebase-memory pilot and adapter" status="done" steps="3" />
+  <Phase-11 name="Final Qwen4/Octocode/upstream evidence" status="pending" steps="3" />
 </PlanIndex>

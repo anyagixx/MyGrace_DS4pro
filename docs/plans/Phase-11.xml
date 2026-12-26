@@ -1,0 +1,59 @@
+<!-- Phase-11 plan: Qwen4 final static review, Octocode comparison and upstream CBM verification. Target 50-200 lines. -->
+<Phase-11 name="Final Qwen4/Octocode/upstream evidence" status="pending">
+  <description>
+    Follow-up to Phase-10 requested by the operator: run Qwen4 Max round 5 after fixes
+    (Variant C; static review only; human pentest deferred), compare the read-only
+    codebase-memory-mcp adapter with pinned Octocode 0.29.2 on real tasks, verify
+    upstream CBM v0.13.0 release attestations with cosign/gh (VirusTotal/benchmark
+    claims remain unverified where no key/harness is available), and record accepted
+    or deferred limits: Linux-amd64-only for now, dynamic human pentest deferred,
+    external adoption gap accepted, adapter residual risks accepted with container/
+    least-privilege guidance. Requirement UC-022. No binaries or runtime dependencies
+    ship; no auto-install/auto-index/hooks/daemon/write tools; static Qwen4 review is
+    never recorded as satisfying --require-independent/Phase-6.
+  </description>
+
+  <operator-decisions>
+    <item-1>Human pentest not available now; Qwen4 static Variant C only; dynamic independent review/pen-test deferred to better times, explicitly NOT PERFORMED.</item-1>
+    <item-2>Octocode comparison approved; temporary pinned 0.29.2 download/install in /tmp, checksum verified, never bundled.</item-2>
+    <item-3>Upstream CBM verification approved: cosign/gh attestations, checksums; VirusTotal only if key available; benchmark claims not treated as verified.</item-3>
+    <item-4>Other OS/architectures deferred: Linux amd64 only for now; Windows/macOS/arm64 stay explicitly unverified.</item-4>
+    <item-5>External adoption remains a gap (Phase-6, 0 external users); accepted for now.</item-5>
+    <item-6>Adapter residual risks accepted/documented: setsid/double-fork descendants need container/least privilege, query_graph read-only relies on upstream, CBM cache sensitivity; no auto-write/hooks/daemon.</item-6>
+  </operator-decisions>
+
+  <step-1 module="M-CODE-MEMORY" description="Run Qwen4 Max round-5 static cross-family review on the current head (prompt includes updated diff/full docs and prior round-4 blockers/fixes); record response verbatim under docs/reviews/Phase-10-qwen4-independent-review.md (pass only if Qwen4 says pass; static-only limits; not counted for --require-independent). Add permanent validator negative-fixture tests (export matcher/count helpers or CLI fixture; wrapped blockquote, Cyrillic function-matrix, stale CLI counts) in test/validate-docs.test.ts and a killReason timeout/output-cap race or precedence test in test/grace-code-memory.test.ts; update module/V-M notes and limitations. Status pending." />
+  <step-2 module="M-CODE-GRAPH" description="Octocode comparison (operator-approved): download pinned Octocode 0.29.2 x86_64-unknown-linux-musl archive in /tmp, verify its .sha256, warm/inspect MCP if needed; run MyGRACE impact --code-graph and trace --code with MYGRACE_OCTOCODE_BIN against CBM code-memory queries on MyGRACE, examples/demo-store and the synthetic IaC fixture; compare import/symbol/architecture/impact/trace coverage, time, setup cost and limitations; write docs/codebase-memory-octocode-comparison.md; no binary bundled/no runtime dep; update M-CODE-GRAPH/V-M. Status pending." />
+  <step-3 module="M-SUPPLY" description="Upstream CBM evidence: verify v0.13.0 archive SHA-256 against checksums.txt and verify .bundle/attestations with cosign and/or gh installed manually in /tmp (record tool versions/commands/exit codes); attempt VirusTotal check only if an API key is available (otherwise record unverified); assess upstream benchmark claims without claiming independent replication; write docs/cbm-upstream-verification.md; no package/supply-chain changes, no CBM binary shipped; update M-SUPPLY/V-M and SECURITY/bridge limits (Linux-only, pentest deferred, adoption gap, residual acceptance). Status pending." />
+
+  <acceptance-gates>
+    <item-1>Qwen4 Max round-5 response recorded with head, model/family, verdict, independent flag and static-only limitations; no implementer upgrade; Qwen provider/account/access check documented without secrets.</item-1>
+    <item-2>Permanent tests prove validator stale/count patterns fire on wrapped/blockquote, Cyrillic function-matrix and old CLI/MCP/skill count forms; killReason precedence test (or documented deterministic fake race) passes; full tests/coverage green.</item-2>
+    <item-3>Octocode comparison report contains real commands/timings/observed outputs on the three targets, honest coverage/failure notes (e.g., model download/first-start cost), and a clear recommendation (keep Octocode, keep both, or narrow CBM); Octocode stays /tmp-only.</item-3>
+    <item-4>Upstream CBM verification report records checksum match, cosign/gh command+result (or failure), VirusTotal status, benchmark-claim status and no overclaim; no CBM binary in package.</item-4>
+    <item-5>Docs explicitly state Linux-amd64-only for now, human/dynamic pentest deferred NOT PERFORMED, external adoption gap, and accepted residual risks; Qwen4 static review not counted for --require-independent.</item-5>
+    <item-6>Trust/verify/ci/release v4.32.0/local install green; Phase-11 closed/frozen; no new runtime deps; CLI 21, MCP 23, core skills 17, modules 42, phases 11 (10 done, 1 pending Phase-6).</item-6>
+  </acceptance-gates>
+
+  <verification-surface>
+    <item-1>V-M-CODE-MEMORY: scenarios 1–5; checks test/grace-code-memory.test.ts + test/validate-docs.test.ts; evidence records Qwen4 round 5, test counts and residual limits.</item-1>
+    <item-2>V-M-CODE-GRAPH: scenarios 1–5; Octocode comparison evidence in docs/codebase-memory-octocode-comparison.md; no production adapter behavior changed.</item-2>
+    <item-3>V-M-SUPPLY: scenarios 1–8; upstream CBM evidence in docs/cbm-upstream-verification.md; package contents unchanged.</item-3>
+  </verification-surface>
+
+  <deliverables>
+    <item-1>docs/reviews/Phase-10-qwen4-independent-review.md round-5 response (pass only if Qwen4 says pass); link from reviews/decisions/V-M/scorecard/adoption.</item-1>
+    <item-2>test/validate-docs.test.ts permanent negative fixtures; killReason precedence test; full suite green.</item-2>
+    <item-3>docs/codebase-memory-octocode-comparison.md with real commands/measurements and recommendation.</item-3>
+    <item-4>docs/cbm-upstream-verification.md with checksum/cosign/gh/VirusTotal/benchmark status.</item-4>
+    <item-5>Updated docs limits (Linux-only, deferred pentest/adoption, accepted adapter residual risks), Phase-11 decisions/reviews/freeze, release v4.32.0 and local install.</item-5>
+  </deliverables>
+
+  <risks>
+    <item-1>Qwen4 may still return partial after round 5; record honestly and do not claim pass; no infinite review loop.</item-1>
+    <item-2>Octocode first start may download a large embedding model (upstream notes ~612 MB) or fail in this environment; document failure/time and fall back to a smaller model or static comparison, never fabricate measurements.</item-2>
+    <item-3>cosign/gh may be unavailable or attestation verification may require GitHub authentication/network policy; record actual command outcomes; no fake verification.</item-3>
+    <item-4>VirusTotal requires an API key; absent key means unverified, not clean.</item-4>
+    <item-5>New tests/module/V-M edits make human trust stale before release; operator must run mygrace trust; no self-trust.</item-5>
+  </risks>
+</Phase-11>

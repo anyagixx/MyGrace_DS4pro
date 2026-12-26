@@ -26,14 +26,14 @@ import {
 
 // ─── options ────────────────────────────────────────────────────────────
 
-interface Options {
+export interface ValidateDocsOptions {
   root: string;
   json: boolean;
   all: boolean;
 }
 
-function parseOptions(argv: readonly string[]): Options {
-  const options: Options = {
+function parseOptions(argv: readonly string[]): ValidateDocsOptions {
+  const options: ValidateDocsOptions = {
     root: resolve(process.env.MYGRACE_VALIDATE_ROOT ?? join(import.meta.dirname, "..")),
     json: false,
     all: false,
@@ -64,7 +64,7 @@ function parseOptions(argv: readonly string[]): Options {
 
 // ─── findings ───────────────────────────────────────────────────────────
 
-interface DocError {
+export interface DocError {
   message: string;
   file: string;
   line: number;
@@ -142,9 +142,15 @@ function collectSources(root: string, includeAll: boolean): DocSource[] {
 
 // ─── checks ─────────────────────────────────────────────────────────────
 
+export interface CountClaim {
+  value: number;
+  line: number;
+  text: string;
+}
+
 /** Numeric claims that must match reality ("16 skills", "Skills (16, ...)", "21 MCP tools"). */
-function countClaims(content: string, pattern: RegExp): Array<{ value: number; line: number; text: string }> {
-  const claims: Array<{ value: number; line: number; text: string }> = [];
+export function countClaims(content: string, pattern: RegExp): CountClaim[] {
+  const claims: CountClaim[] = [];
   content.split("\n").forEach((line, index) => {
     const flags = pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`;
     const regex = new RegExp(pattern.source, flags);
@@ -156,22 +162,28 @@ function countClaims(content: string, pattern: RegExp): Array<{ value: number; l
   return claims;
 }
 
-/** Normalize blockquote markers/markdown emphasis and line wrapping for count checks. */
-function normalizedCountContent(content: string): string {
+/** Normalize blockquote markers/markdown emphasis and line wrapping for claim checks. */
+export function normalizeClaimText(content: string): string {
   return content.replace(/^>\s?/gm, "").replace(/[*_`]/g, "").replace(/\s+/g, " ");
 }
 
-function countClaimsNormalized(content: string, pattern: RegExp): Array<{ value: number; line: number; text: string }> {
-  return countClaims(normalizedCountContent(content), pattern).map((claim) => ({ ...claim, line: 1 }));
+export function countClaimsNormalized(content: string, pattern: RegExp): CountClaim[] {
+  return countClaims(normalizeClaimText(content), pattern).map((claim) => ({ ...claim, line: 1 }));
 }
 
-const STALE_CLAIM_PATTERNS: Array<{ pattern: RegExp; hint: string }> = [
+export interface StaleClaimPattern {
+  pattern: RegExp;
+  hint: string;
+}
+
+export const STALE_CLAIM_PATTERNS: ReadonlyArray<StaleClaimPattern> = [
   { pattern: /\b(?:18|19) skills\b/i, hint: "the repository ships 17 skills; update the claim" },
   { pattern: /96[-–]97%/, hint: "superseded by the honest line+proxy metric (see scripts/measure-context.ts)" },
   { pattern: /\b(?:7|8) MCP tools?\b/i, hint: "the MCP catalogue exposes the full tool set; count again from code" },
   { pattern: /\b17 tools\b/i, hint: "the MCP catalogue has 23 tools; update the count" },
   { pattern: /\b(?:18|19|20) top-level commands\b/i, hint: "the CLI exposes 21 top-level commands; update the snapshot" },
   { pattern: /\bCLI \(20 команд\)/i, hint: "the CLI exposes 21 commands; update the claim" },
+  { pattern: /\bCLI \(20 commands?\)/i, hint: "the CLI exposes 21 commands; update the claim" },
   { pattern: /\b28 modules\b/i, hint: "the repository now has 42 modules; update the snapshot" },
   { pattern: /\b639 tests\b/i, hint: "update the test count from the current suite" },
   { pattern: /\bpending Wave-1 CLI wiring\b/i, hint: "trust is wired into the CLI; remove the stale pending note" },
@@ -179,6 +191,95 @@ const STALE_CLAIM_PATTERNS: Array<{ pattern: RegExp; hint: string }> = [
   { pattern: /\bmygrace test\b/i, hint: "the old test command was merged into `mygrace verify`" },
   { pattern: /\b1\.0\.x\b/i, hint: "supported versions are the current 4.x line; update the support table" },
 ];
+
+export interface StaleClaim {
+  hint: string;
+  line: number;
+  /** Physical line text, or the normalized document text when only the wrapped form matched. */
+  text: string;
+  /** True when the claim was only detectable after whitespace/markdown normalization. */
+  normalized: boolean;
+}
+
+/**
+ * Find known-stale marketing claims on each physical line first, then in a
+ * whitespace/markdown-normalized view so a phrase split across wrapped lines
+ * or blockquote markers cannot hide. Each stale hint is reported once.
+ */
+export function findStaleClaims(content: string): StaleClaim[] {
+  const found: StaleClaim[] = [];
+  content.split("\n").forEach((text, index) => {
+    for (const stale of STALE_CLAIM_PATTERNS) {
+      if (stale.pattern.test(text)) {
+        found.push({ hint: stale.hint, line: index + 1, text: text.trim(), normalized: false });
+      }
+    }
+  });
+  const normalized = normalizeClaimText(content);
+  for (const stale of STALE_CLAIM_PATTERNS) {
+    if (!stale.pattern.test(normalized)) continue;
+    if (found.some((claim) => claim.hint === stale.hint)) continue;
+    found.push({ hint: stale.hint, line: 1, text: normalized.trim(), normalized: true });
+  }
+  return found;
+}
+
+export interface ExpectedDocCounts {
+  skills: number;
+  mcpTools: number;
+}
+
+export interface CountClaimSources {
+  skills: CountClaim[];
+  mcpTools: CountClaim[];
+}
+
+/** Positive count claims for skills and MCP tools, physical and normalized. */
+export function collectCountClaims(content: string): CountClaimSources {
+  return {
+    skills: [
+      ...countClaims(content, /Skills \((\d+)/i),
+      ...countClaims(content, /(\d+)\s+skills\b/i),
+      ...countClaimsNormalized(content, /Skills \((\d+)\)/i),
+      ...countClaimsNormalized(content, /Навыки\s*\((\d+)\)/i),
+      ...countClaimsNormalized(content, /(\d+)\s+skills\b/i),
+    ],
+    mcpTools: [
+      ...countClaims(content, /(\d+)\s+MCP tools?\b/i),
+      ...countClaims(content, /MCP tools \((\d+)/i),
+      ...countClaimsNormalized(content, /(\d+)\s+MCP tools?\b/i),
+      ...countClaimsNormalized(content, /MCP tools \((\d+)\)/i),
+      ...countClaimsNormalized(content, /MCP-инструменты\s*\((\d+)\)/i),
+      ...countClaimsNormalized(content, /MCP \((\d+)\s+инструмент/i),
+      ...countClaimsNormalized(content, /MCP server \((\d+)\s+tools?\)/i),
+    ],
+  };
+}
+
+/** Mismatched positive skills/MCP count claims as validator errors. */
+export function findCountClaimErrors(content: string, file: string, expected: ExpectedDocCounts): DocError[] {
+  const errors: DocError[] = [];
+  const claims = collectCountClaims(content);
+  for (const claim of claims.skills) {
+    if (claim.value !== expected.skills) {
+      errors.push({
+        message: `Claims ${claim.value} skills ("${claim.text}") but filesystem has ${expected.skills}`,
+        file,
+        line: claim.line,
+      });
+    }
+  }
+  for (const claim of claims.mcpTools) {
+    if (claim.value !== expected.mcpTools) {
+      errors.push({
+        message: `Claims ${claim.value} MCP tools ("${claim.text}") but catalogue has ${expected.mcpTools}`,
+        file,
+        line: claim.line,
+      });
+    }
+  }
+  return errors;
+}
 
 /** Package names that look like `mygrace-*` but are not skills. */
 const NON_SKILL_MYGRACE_NAMES = new Set(["mygrace-status-panel", "mygrace-dsh"]);
@@ -223,13 +324,14 @@ function mcpSectionToolDuplicates(content: string): Array<{ name: string; line: 
   return duplicates;
 }
 
-function validateDocumentation(options: Options): DocError[] {
+export function validateDocumentation(options: ValidateDocsOptions): DocError[] {
   const errors: DocError[] = [];
   const tree = loadCommandTree();
   const toolNames = new Set<string>(TOOL_NAMES);
   const diskSkills = skillNamesFromDisk(options.root);
   const diskSkillSet = new Set(diskSkills);
   const sources = collectSources(options.root, options.all);
+  const expectedCounts: ExpectedDocCounts = { skills: diskSkills.length, mcpTools: TOOL_NAMES.length };
 
   if (diskSkills.length === 0) {
     errors.push({ message: "No skills found under skills/mygrace (cannot validate skill claims)", file: "skills/mygrace", line: 1 });
@@ -278,38 +380,7 @@ function validateDocumentation(options: Options): DocError[] {
     }
 
     // 4. Numeric claims must match the code/filesystem.
-    for (const claim of [
-      ...countClaims(source.content, /Skills \((\d+)/i),
-      ...countClaims(source.content, /(\d+)\s+skills\b/i),
-      ...countClaimsNormalized(source.content, /Skills \((\d+)\)/i),
-      ...countClaimsNormalized(source.content, /Навыки\s*\((\d+)\)/i),
-      ...countClaimsNormalized(source.content, /(\d+)\s+skills\b/i),
-    ]) {
-      if (claim.value !== diskSkills.length) {
-        errors.push({
-          message: `Claims ${claim.value} skills ("${claim.text}") but filesystem has ${diskSkills.length}`,
-          file: source.relative,
-          line: claim.line,
-        });
-      }
-    }
-    for (const claim of [
-      ...countClaims(source.content, /(\d+)\s+MCP tools?\b/i),
-      ...countClaims(source.content, /MCP tools \((\d+)/i),
-      ...countClaimsNormalized(source.content, /(\d+)\s+MCP tools?\b/i),
-      ...countClaimsNormalized(source.content, /MCP tools \((\d+)\)/i),
-      ...countClaimsNormalized(source.content, /MCP-инструменты\s*\((\d+)\)/i),
-      ...countClaimsNormalized(source.content, /MCP \((\d+)\s+инструмент/i),
-      ...countClaimsNormalized(source.content, /MCP server \((\d+)\s+tools?\)/i),
-    ]) {
-      if (claim.value !== TOOL_NAMES.length) {
-        errors.push({
-          message: `Claims ${claim.value} MCP tools ("${claim.text}") but catalogue has ${TOOL_NAMES.length}`,
-          file: source.relative,
-          line: claim.line,
-        });
-      }
-    }
+    errors.push(...findCountClaimErrors(source.content, source.relative, expectedCounts));
     for (const duplicate of mcpSectionToolDuplicates(source.content)) {
       errors.push({
         message: `MCP tools section repeats "${duplicate.name}" (first seen earlier in the section)`,
@@ -322,31 +393,14 @@ function validateDocumentation(options: Options): DocError[] {
     // line first, then a whitespace/markdown-normalized view so a phrase split
     // across wrapped lines or blockquote markers (`**20\n> top-level commands**`)
     // cannot hide; function-matrix is part of the scanned sources.
-    source.content.split("\n").forEach((text, index) => {
-      for (const stale of STALE_CLAIM_PATTERNS) {
-        if (stale.pattern.test(text)) {
-          errors.push({
-            message: `Stale documented claim "${text.trim()}": ${stale.hint}`,
-            file: source.relative,
-            line: index + 1,
-          });
-        }
-      }
-    });
-    const normalized = source.content
-      .replace(/^>\s?/gm, "")
-      .replace(/[*_`]/g, "")
-      .replace(/\s+/g, " ");
-    for (const stale of STALE_CLAIM_PATTERNS) {
-      if (!stale.pattern.test(normalized)) continue;
-      const alreadyReported = errors.some((error) => error.file === source.relative && error.message.includes(stale.hint));
-      if (!alreadyReported) {
-        errors.push({
-          message: `Stale documented claim (wrapped/normalized): ${stale.hint}`,
-          file: source.relative,
-          line: 1,
-        });
-      }
+    for (const stale of findStaleClaims(source.content)) {
+      errors.push({
+        message: stale.normalized
+          ? `Stale documented claim (wrapped/normalized): ${stale.hint}`
+          : `Stale documented claim "${stale.text}": ${stale.hint}`,
+        file: source.relative,
+        line: stale.line,
+      });
     }
   }
 
@@ -416,9 +470,11 @@ function main(): void {
   process.exit(errors.length === 0 ? 0 : 1);
 }
 
-try {
-  main();
-} catch (error) {
-  console.error(`validate-docs: internal error: ${error instanceof Error ? error.message : String(error)}`);
-  process.exit(3);
+if (import.meta.main) {
+  try {
+    main();
+  } catch (error) {
+    console.error(`validate-docs: internal error: ${error instanceof Error ? error.message : String(error)}`);
+    process.exit(3);
+  }
 }

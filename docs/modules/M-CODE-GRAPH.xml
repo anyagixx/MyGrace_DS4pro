@@ -39,6 +39,7 @@
   <CrossLink to="M-CODE-MEMORY" relation="optional read-only codebase-memory-mcp adapter; not wired into impact/trace in v4.30.0" />
 
   <notes>
+    <note-7>v4.32.0/Phase-11: Octocode 0.29.2 vs CBM comparison recorded in docs/codebase-memory-octocode-comparison.md (author-run, /tmp-only). Warm Octocode init ~1.1 s; MyGRACE impact 3.69 s vs CBM ~1 s; trace M-CODE-MEMORY found 4/10 vs CBM 10/10; Octocode import edges real but IaC unsupported (CBM IaC 48/51). Recommendation: keep both optional; Octocode for wired import/symbol checks, CBM for code/IaC architecture/search; no auto-wiring.</note-7>
     <note-1>Read-only MCP tools only; no semantic index, no LLM calls. Octocode does initialize its local FastEmbed embedding model before answering MCP `initialize`, so the first run may download model files (see note-3).</note-1>
     <note-2>Session lifecycle: spawn octocode mcp --path &lt;root&gt;, initialize, optional tools/list sanity check, calls, close in finally; one session per command invocation. Startup timeout is config.integrations.octocode.timeoutMs; pre-warm models once for predictable latency.</note-2>
     <note-3>v1.7.1 root cause fixed: the pinned 0.29.2 binary starts FastEmbed before answering `initialize`; the default Jina code model is 612 MB and downloads before the handshake, which looked like a hang. With a pre-warmed cache (or smaller FastEmbed models) the session starts in ~2 s and `impact --code-graph` / `trace --code` were verified against the real binary (see analysis/octocode-startup.md).</note-3>

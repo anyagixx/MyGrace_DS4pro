@@ -37,6 +37,7 @@
   </contract>
 
   <notes>
+    <note-7>v4.32.0/Phase-11: upstream CBM v0.13.0 evidence verified in docs/cbm-upstream-verification.md (author-run): archive SHA-256 matches release API/checksums/SLSA subject; cosign v3.1.7 verify-blob archive+checksums Verified OK with explicit identity/issuer; gh 2.108.0 offline SLSA/SPDX attestation verify exit 0; VirusTotal independent scan NOT PERFORMED (no API key; upstream-reported only); upstream benchmark/Smart CI claims upstream-only. No CBM binary/assets enter MyGRACE package.</note-7>
     <note-1>Phase-5 step-34: scripts/gen-sbom.ts, test/supply-chain.test.ts, package.json sbom/sbom:check scripts, CI/release workflow updates, SBOM release asset and README/release docs; no new runtime dependency.</note-1>
     <note-2>Production closure includes direct and transitive production packages from bun.lock, excludes devDependencies; SBOM is attached to the GitHub Release with SHA256SUMS and provenance; packed CLI contents stay unchanged.</note-2>
     <note-3>Workflow pin policy covers all .github/workflows/*.yml uses: entries; SHA resolution is verified against upstream tags at implementation time and recorded in tests/comments.</note-3>

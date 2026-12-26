@@ -216,6 +216,18 @@
       <RelatedModules>M-CODE-MEMORY,M-INTEGRATIONS,M-CONFIG,M-CLI</RelatedModules>
     </UC-021>
 
+
+    <UC-022>
+      <Title>Final Qwen4 static review, Octocode comparison and upstream CBM verification</Title>
+      <Actor>Maintainer with operator-approved network access and an available qwen.ai subscription</Actor>
+      <Action>Runs a final Qwen4 Max static cross-family review after fixes (Variant C), compares the read-only CBM adapter with pinned Octocode on real tasks, verifies upstream CBM release attestations, and records accepted/deferred limits (dynamic human pentest, non-Linux OS, external adoption).</Action>
+      <Goal>Close what can be closed without a human pentester (Qwen4 static pass if earned, Octocode comparison, upstream attestation evidence), make deferred limits explicit, and keep MyGRACE's read-only/optional boundaries and truthful records.</Goal>
+      <Preconditions>Qwen4 access validated (direct qwen4-max call via installed DSH Qwen plugin); user approval for Octocode temp install and upstream cosign/gh network verification; pinned CBM v0.13.0 binary/cache; Linux amd64 only; no ChatGPT/human pentest available; no secrets in prompts or docs.</Preconditions>
+      <AcceptanceCriteria>Qwen4 Max round-5 static review is recorded verbatim with head/verdict/independent flag (pass only if Qwen4 says pass; never upgraded by implementer) and remains explicitly static, not counted for --require-independent/Phase-6; permanent negative-fixture tests cover validate-docs stale/count patterns (including wrapped/Cyrillic/function-matrix) and killReason first-cause precedence; Octocode 0.29.2 is manually downloaded with checksum verification into /tmp only and benchmarked against CBM on MyGRACE + demo-store + synthetic IaC fixture (imports/symbols/architecture/impact/trace, time, accuracy, limitations) with a committed comparison report; upstream CBM release checksums/attestations are verified with cosign and/or gh (or tool/API failures documented) and VirusTotal/benchmark claims are recorded as unverified without API key/replication; docs explicitly accept Linux-only for now, defer human pentest/external adoption, accept adapter residual risks with container/least-privilege guidance; no Octocode/CBM binary or runtime dependency ships; no auto-install/hooks/daemon/write tools; verify/ci/release green after human trust; release v4.32.0 and local install.</AcceptanceCriteria>
+      <Priority>high</Priority>
+      <RelatedModules>M-CODE-MEMORY,M-CODE-GRAPH,M-SUPPLY</RelatedModules>
+    </UC-022>
+
   </UseCases>
 
   <NonGoals>

@@ -9,6 +9,29 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.32.0] — 2026-12-27
+
+### Added
+
+- **Octocode 0.29.2 vs CBM comparison:** author-run report
+  `docs/codebase-memory-octocode-comparison.md` (pinned Octocode in /tmp only;
+  warm init ~1.1 s; MyGRACE impact 3.69 s vs CBM ~1 s; trace M-CODE-MEMORY 4/10
+  vs CBM 10/10; IaC unsupported in Octocode vs CBM 48/51; upstream .sha256
+  anomaly documented; recommendation: keep both optional, no auto-wiring).
+- **Upstream CBM v0.13.0 verification:** `docs/cbm-upstream-verification.md` —
+  archive SHA-256 matches release API/checksums/SLSA subject; cosign v3.1.7
+  `verify-blob` archive+checksums Verified OK with explicit identity/issuer; gh
+  2.108.0 offline SLSA/SPDX attestations exit 0; VirusTotal NOT PERFORMED (no
+  API key; upstream-only), benchmark/Smart CI claims upstream-only.
+- **Permanent truth-gate fixtures:** `test/validate-docs.test.ts` (wrapped/
+  blockquote, Cyrillic/English/backticked stale and count forms; false-positive
+  guards); `classifyCodeMemoryOutcome` + killReason precedence tests; full suite
+  1147 tests / 52 files, coverage 91.36% functions / 86.63% lines.
+- **Accepted/deferred limits:** Linux-amd64 only for now; dynamic human pentest
+  and external adoption deferred (Phase-6 still pending); adapter residual risks
+  accepted with container/least-privilege guidance; Qwen4 static review remains
+  static only and not counted for `--require-independent`.
+
 ## [4.31.0] — 2026-12-26
 
 ### Added
