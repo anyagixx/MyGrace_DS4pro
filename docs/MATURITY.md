@@ -4,7 +4,7 @@ MyGRACE is a young project. This page states plainly which surfaces are core,
 which are optional, and which are experimental, so users can decide what to
 depend on. It is the canonical tier list; `mygrace doctor` prints a summary row.
 
-Last reviewed: **v4.30.0** (2026-12-26).
+Last reviewed: **v4.30.1** (2026-12-26).
 
 ## Tiers
 

@@ -9,6 +9,18 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.30.1] — 2026-12-26
+
+### Fixed
+
+- **macOS CI flake/bug:** `selectRadarRelease` now validates an explicit
+  `--version`/`version` with `normalizeRadarTag` **before** fetching GitHub
+  tags. Invalid versions consistently return `USAGE` even when the tags request
+  fails (the macOS job returned `RADAR_INSTALL_NETWORK` before this fix).
+  v4.30.0 CI failed only on macOS; release v4.30.0 succeeded and v4.30.1 is the
+  cross-platform fix. No product feature change; test/verification commands
+  unchanged.
+
 ## [4.30.0] — 2026-12-26
 
 ### Added

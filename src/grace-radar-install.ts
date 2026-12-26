@@ -366,13 +366,15 @@ export async function selectRadarRelease(
 ): Promise<RadarRelease> {
   const deps = options.deps ?? {};
   const settings = config.integrations.trendradar;
+  // Validate an explicit version before any network access: invalid input is
+  // a usage error regardless of connectivity/rate limits (macOS CI exposed this).
+  const requested = options.version === undefined ? null : normalizeRadarTag(options.version);
   const tags = await fetchTags(deps);
   if (tags.length === 0) {
     fail("RADAR_INSTALL_NETWORK", "No semver tags were found for TrendRadar.", {
       hint: "Check the upstream repository, or install a specific version with `mygrace radar install --version <tag>`.",
     });
   }
-  const requested = options.version === undefined ? null : normalizeRadarTag(options.version);
   const candidates = requested === null ? tags : tags.filter((item) => item.tag === requested);
   if (candidates.length === 0) {
     fail("RADAR_VERSION_NOT_FOUND", `TrendRadar tag ${requested ?? "(requested)"} was not found.`, {
