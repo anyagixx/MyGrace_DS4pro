@@ -113,7 +113,7 @@ interface DocSource {
 
 function collectSources(root: string, includeAll: boolean): DocSource[] {
   const files: string[] = [];
-  for (const filename of ["README.md", "AGENTS.md", "SECURITY.md", join("docs", "architecture.md")]) {
+  for (const filename of ["README.md", "AGENTS.md", "SECURITY.md", join("docs", "architecture.md"), join("docs", "function-matrix.md")]) {
     const full = join(root, filename);
     if (existsSync(full)) files.push(full);
   }
@@ -301,7 +301,10 @@ function validateDocumentation(options: Options): DocError[] {
       });
     }
 
-    // 5. Known-stale marketing claims are hard failures.
+    // 5. Known-stale marketing claims are hard failures. Check each physical
+    // line first, then a whitespace/markdown-normalized view so a phrase split
+    // across wrapped lines or blockquote markers (`**20\n> top-level commands**`)
+    // cannot hide; function-matrix is part of the scanned sources.
     source.content.split("\n").forEach((text, index) => {
       for (const stale of STALE_CLAIM_PATTERNS) {
         if (stale.pattern.test(text)) {
@@ -313,6 +316,21 @@ function validateDocumentation(options: Options): DocError[] {
         }
       }
     });
+    const normalized = source.content
+      .replace(/^>\s?/gm, "")
+      .replace(/[*_`]/g, "")
+      .replace(/\s+/g, " ");
+    for (const stale of STALE_CLAIM_PATTERNS) {
+      if (!stale.pattern.test(normalized)) continue;
+      const alreadyReported = errors.some((error) => error.file === source.relative && error.message.includes(stale.hint));
+      if (!alreadyReported) {
+        errors.push({
+          message: `Stale documented claim (wrapped/normalized): ${stale.hint}`,
+          file: source.relative,
+          line: 1,
+        });
+      }
+    }
   }
 
   // 6. README CLI Commands table must document every top-level command in the

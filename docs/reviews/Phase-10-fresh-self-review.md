@@ -25,7 +25,7 @@
 - Targeted tests/typescript/lint/validators passed before the review's doc edits; tag `v4.30.1` at `9f03617`; no CBM binary tracked/shipped.
 - Not verified by the reviewer: trust/verify/ci, release assets, other OS/arch, upstream CBM security/SLSA/benchmarks, cross-repo failure/YAML IaC details, daemon/write-tool flows (inspected artifacts only); Windows `.cmd` execution remains unproven (existing POSIX-gated pattern).
 
-Qwen4 cross-family review status and its findings: see [Phase-10-qwen4-independent-review.md](Phase-10-qwen4-independent-review.md) (Qwen4 static cross-family review; current recorded verdict partial at round 2; dynamic/pen-test NOT PERFORMED). The packet was subsequently updated to `516c10d` (v4.30.3).
+Qwen4 cross-family review status and its findings: see [Phase-10-qwen4-independent-review.md](Phase-10-qwen4-independent-review.md) (Qwen4 static cross-family review; current recorded verdict partial at round 3; dynamic/pen-test NOT PERFORMED). The packet was subsequently updated to `516c10d` (v4.30.3).
 
 ## Bottom line
 

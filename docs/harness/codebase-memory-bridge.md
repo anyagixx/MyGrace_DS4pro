@@ -36,7 +36,7 @@ upstream — внешние свидетельства, независимо MyG
 
 ## Trusted operator configuration
 
-`integrations.*.bin` (включая `codebaseMemory.bin`) — это **доверенная конфигурация оператора**, а не данные, которым можно доверять в незнакомом checkout: `integrations status`, `doctor` и `code-memory status` запускают `--version` по этому пути без trust-gate (существующий паттерн ADR-9). В недоверенных репозиториях не задавай project-relative `bin` в `mygrace.config.json`; используй абсолютный путь или `MYGRACE_CODEBASE_MEMORY_BIN`. Подробнее — [SECURITY.md](../../SECURITY.md#optional-codebase-memory-mcp-adapter-v4300).
+`integrations.*.bin` (включая `codebaseMemory.bin`) — это **доверенная конфигурация оператора**, а не данные, которым можно доверять в незнакомом checkout: `integrations status`, `doctor`, `code-memory status` и `code-memory query` разрешают/запускают этот путь без trust-gate (`--version` probing, затем query-spawn) (существующий паттерн ADR-9). В недоверенных репозиториях не задавай project-relative `bin` в `mygrace.config.json`; используй абсолютный путь или `MYGRACE_CODEBASE_MEMORY_BIN`. Подробнее — [SECURITY.md](../../SECURITY.md#optional-codebase-memory-mcp-adapter-v4300).
 
 ## Ручная установка и проверка (без auto-install)
 

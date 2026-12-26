@@ -276,7 +276,7 @@
 | `bun run capsule:validate` | Валидация определений capsules. | CI |
 | `bun run node:check` | Сборка Node-бандлов + MCP/CLI smoke на Node. | CI |
 | `bun run audit:prod` | Аудит production-зависимостей (high+). | CI |
-| `bun run sbom` | Детерминированный CycloneDX 1.5 SBOM production-зависимостей в `dist/mygrace-sbom.cdx.json` (102 компонента на v4.30.3 (проверено по release SBOM)); `sbom:check` ловит дрейф (`SBOM_DRIFT`). | CI / H / релиз |
+| `bun run sbom` | Детерминированный CycloneDX 1.5 SBOM production-зависимостей в `dist/mygrace-sbom.cdx.json` (102 компонента; release SBOM v4.30.3 / dist/mygrace-sbom.cdx.json, deps не менялись с v4.29.0); `sbom:check` ловит дрейф (`SBOM_DRIFT`). | CI / H / релиз |
 | `bun run check` | `mygrace ci --path . --frozen` (включает проверку freeze и lint/status). | CI / H |
 | `bun run pack:smoke` | Упаковка tarball и smoke установленного CLI. | CI |
 | `bun run publish:dry` | Релизный артефакт: pack, import completeness, offline install, CLI smoke. | H / CI |

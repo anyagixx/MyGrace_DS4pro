@@ -3,13 +3,13 @@
 - **Date:** 2026-12-26
 - **Implementer family:** deepseek
 - **Reviewer:** deepseek self-review (same family; assistant lead), **not independent**; plus cross-family **static** review by Qwen4 Max (`qwen4-max`, qwen family), independent of implementer
-- **Independent:** static cross-family review: **yes (Qwen4 Max, verdict partial round 2; final round pending/see Qwen review)**; dynamic independent verification/pen-test: **no / NOT PERFORMED**
+- **Independent:** static cross-family review: **yes (Qwen4 Max, verdict partial round 3; final round pending/see Qwen review)**; dynamic independent verification/pen-test: **no / NOT PERFORMED**
 - **Scope:** Phase-10 (UC-021) optional codebase-memory-mcp detection, read-only adapter, CLI `code-memory`, docs/pilot, release v4.30.0.
 - **Verdict:** pass for technical acceptance gates (internal self-review); independent/external evidence remains in Phase-6.
 
 ## Independent cross-review status
 
-**Independent cross-family static review: PERFORMED by Qwen4 Max (qwen family, direct qwen.ai subscription call, no shared context) — see [`Phase-10-qwen4-independent-review.md`](Phase-10-qwen4-independent-review.md).** Current recorded verdict is **partial** (round 2 blockers were fixed for round 3); Qwen4 did not execute commands, and this static review is **not** recorded as satisfying `--require-independent` or Phase-6 dynamic verification. Dynamic independent verification/pen-test remains **NOT PERFORMED**. The pilot is author-run on one repo/platform; its results do not claim independent validation.
+**Independent cross-family static review: PERFORMED by Qwen4 Max (qwen family, direct qwen.ai subscription call, no shared context) — see [`Phase-10-qwen4-independent-review.md`](Phase-10-qwen4-independent-review.md).** Current recorded verdict is **partial** at round 3 (blockers fixed for round 4); Qwen4 did not execute commands, and this static review is **not** recorded as satisfying `--require-independent` or Phase-6 dynamic verification. Dynamic independent verification/pen-test remains **NOT PERFORMED**. The pilot is author-run on one repo/platform; its results do not claim independent validation.
 
 ## Findings
 
@@ -24,8 +24,8 @@
 
 ## Second-family availability
 
-- **Available:** no
-- **If no:** same-family self-review only; residual risk recorded in `docs/decisions/Phase-10.md` and scorecard. Phase-6 step-2 requires a real independent reviewer before claiming independent evidence.
+- **Available:** yes for static cross-family review (Qwen4 Max, qwen family); no for dynamic independent verification/human pen-test.
+- **If no dynamic:** static cross-family review recorded separately; dynamic verification/pen-test and external adoption remain Phase-6. Static review is not recorded as satisfying `--require-independent`.
 
 ## Limitations
 

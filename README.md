@@ -988,7 +988,7 @@ CLI adapter:
 ```bash
 mygrace integrations status                 # detects codebaseMemory (config/env/PATH)
 mygrace code-memory status                  # advisory: version + indexed projects
-mygrace code-memory query search_graph --project mygrace --args '{"query":"resolveIntegration","format":"json"}'
+mygrace code-memory query search_graph --project mygrace --args '{"name_pattern":"^resolveIntegration$","format":"json"}'
 ```
 
 Only 13 read-only CBM tools are allowed; `index_repository`, `delete_project`,

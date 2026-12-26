@@ -44,5 +44,5 @@
   <M-SUPPLY NAME="Release supply chain and SBOM" TYPE="UTILITY" STATUS="done" PATH="scripts/gen-sbom.ts" DEPENDS="" VERIFICATION_REF="V-M-SUPPLY" />
   <M-ARCHIFY-PACK NAME="Archify companion pack" TYPE="INTEGRATION" STATUS="done" PATH="src/grace-archify-pack.ts" DEPENDS="M-ERRORS" VERIFICATION_REF="V-M-ARCHIFY-PACK" />
   <M-SKILL-PACK NAME="External skill knowledge packs" TYPE="INTEGRATION" STATUS="done" PATH="src/grace-skill-pack.ts" DEPENDS="M-ERRORS" VERIFICATION_REF="V-M-SKILL-PACK" />
-  <M-CODE-MEMORY NAME="codebase-memory-mcp read-only adapter" TYPE="INTEGRATION" STATUS="done" PATH="src/grace-code-memory.ts" DEPENDS="M-INTEGRATIONS,M-CONFIG,M-ERRORS,M-TEST" VERIFICATION_REF="V-M-CODE-MEMORY" />
+  <M-CODE-MEMORY NAME="codebase-memory-mcp read-only adapter" TYPE="INTEGRATION" STATUS="done" PATH="src/grace-code-memory.ts" DEPENDS="M-INTEGRATIONS,M-CONFIG,M-COMMON,M-ERRORS,M-TEST" VERIFICATION_REF="V-M-CODE-MEMORY" />
 </GraphIndex>

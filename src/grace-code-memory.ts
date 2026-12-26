@@ -464,6 +464,8 @@ interface CodeMemoryExecOutcome {
   exitCode: number | null;
   timedOut: boolean;
   outputTooLarge: boolean;
+  /** First reason a kill was requested; avoids timeout/cap priority ambiguity. */
+  killReason: "timeout" | "output" | null;
   launchError?: NodeJS.ErrnoException;
 }
 
@@ -496,6 +498,7 @@ function executeCodeMemory(
         exitCode: 127,
         timedOut: false,
         outputTooLarge: false,
+        killReason: null,
         launchError: error as NodeJS.ErrnoException,
       });
       return;
@@ -507,6 +510,7 @@ function executeCodeMemory(
     let stderrBytes = 0;
     let timedOut = false;
     let outputTooLarge = false;
+    let killReason: "timeout" | "output" | null = null;
     let launchError: NodeJS.ErrnoException | undefined;
     let settled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -532,6 +536,7 @@ function executeCodeMemory(
         exitCode,
         timedOut,
         outputTooLarge,
+        killReason,
         ...(launchError === undefined ? {} : { launchError }),
       });
     };
@@ -571,6 +576,7 @@ function executeCodeMemory(
         if (remaining > 0) stdoutChunks.push(buffer.subarray(0, remaining));
         stdoutBytes = CBM_OUTPUT_MAX_BYTES + 1;
         outputTooLarge = true;
+        if (killReason === null) killReason = "output";
         killChild();
         settleAfterKill();
         return;
@@ -602,6 +608,7 @@ function executeCodeMemory(
     });
     timer = setTimeout(() => {
       timedOut = true;
+      if (killReason === null) killReason = "timeout";
       killChild();
       settleAfterKill();
     }, Math.max(1, options.timeoutMs));
@@ -681,9 +688,9 @@ async function runCodeMemoryInvocation(
       }
     );
   }
-  // Report the output cap before timeout when both flags race: a cap kill is a
-  // deterministic output-size refusal, not a slow query.
-  if (outcome.outputTooLarge) {
+  // Report the first kill reason (timeout vs output cap) deterministically even
+  // when the other condition becomes true during the 250 ms settle window.
+  if (outcome.killReason === "output") {
     throw new MyGraceError(
       CBM_ERROR_CODES.invalidOutput,
       `codebase-memory-mcp output exceeded the ${CBM_OUTPUT_MAX_BYTES}-byte limit.`,
@@ -693,7 +700,7 @@ async function runCodeMemoryInvocation(
       }
     );
   }
-  if (outcome.timedOut) {
+  if (outcome.killReason === "timeout") {
     throw new MyGraceError(CBM_ERROR_CODES.timeout, `codebase-memory-mcp did not finish within ${status.timeoutMs} ms.`, {
       exitCode: EXIT.FINDINGS,
       hint: "Increase integrations.codebaseMemory.timeoutMs, narrow the query, or run CBM manually; do not retry in a loop.",

@@ -226,7 +226,7 @@ upgrades, enables hooks/daemon/watcher/Lens, auto-indexes or writes
 `.codebase-memory` persistence. The adapter allowlists 13 read-only tools and
 refuses `index_repository`, `delete_project`, `manage_adr` and `ingest_traces`
 before spawn; it uses argv-only spawn with a scrubbed env, timeout and 8 MiB
-output cap. CBM output is untrusted reference evidence, not verification proof.
+output cap; `code-memory query` also resolves and spawns this binary (after the same read-only allowlist). CBM output is untrusted reference evidence, not verification proof.
 CBM's cache may hold sensitive source/docs; protect `~/.cache/codebase-memory-mcp/`
 and any `.codebase-memory/` artifact. DSH is not an official CBM client; do not
 run upstream installers (which may configure hooks/clients) or add a manual MCP row

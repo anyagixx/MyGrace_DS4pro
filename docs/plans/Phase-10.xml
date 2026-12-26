@@ -19,9 +19,9 @@
     Real v0.13.0 linux-amd64 pilot on MyGRACE (manual download, checksum verified, cache-only index): 2.26 s index, 449 files, 8,110 nodes, 19,111 edges, 22 MB local cache, no .codebase-memory in the repo; 14 best-effort XML parse partials; DSH is not in CBM's 46 supported client surfaces. This baseline motivates a read-only adapter + manual pinned install instead of bundling or auto-configuring the tool.
   </pilot-baseline>
 
-  <pilot-baseline>
+  <release-lineage>
     Current release lineage: v4.30.0 (feature), v4.30.1 (radar validation ordering / macOS), v4.30.2 (fresh same-family review fixes), v4.30.3 (Windows guidance cleanup); current measurements are at v4.30.3 / 516c10d. Independent Qwen4 static review is recorded in docs/reviews/Phase-10-qwen4-independent-review.md (dynamic independent verification/pen-test remains NOT PERFORMED).
-  </pilot-baseline>
+  </release-lineage>
 
   <outcome>
     <item-1>Operators can detect a manually installed pinned CBM binary and query its read-only graph tools through `mygrace code-memory`; write tools are refused before spawn.</item-1>

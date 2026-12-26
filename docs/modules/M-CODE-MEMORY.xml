@@ -2,7 +2,7 @@
 <M-CODE-MEMORY NAME="codebase-memory-mcp read-only adapter" TYPE="INTEGRATION" STATUS="done">
   <purpose>Give agents and operators governed, read-only access to an externally installed pinned codebase-memory-mcp CLI (v0.13.x) for code/IaC architecture, search, impact and trace queries, without bundling the ~50 MB native binary, auto-installing tools/hooks/daemons, or exposing CBM write tools.</purpose>
   <path>src/grace-code-memory.ts</path>
-  <depends>M-INTEGRATIONS,M-CONFIG,M-ERRORS,M-TEST</depends>
+  <depends>M-INTEGRATIONS,M-CONFIG,M-COMMON,M-ERRORS,M-TEST</depends>
   <verification-ref>V-M-CODE-MEMORY</verification-ref>
 
   <annotations>

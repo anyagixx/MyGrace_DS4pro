@@ -18,7 +18,7 @@ trust boundary lives in [`SECURITY.md`](../SECURITY.md).
 > (42 modules, 10 phases with 9 done and 1 pending, 42 verifications, 1140 tests / 51
 > files, lint 0/0) and the suite is **1140 tests across 51 files** (plus 18 demo tests / 3 files). The opt-in DSH
 > status panel is LIVE (workspace-aware; live GUI confirmation on 2026-12-17), and
-> distribution is tag-driven GitHub Releases (no npm). The CLI exposes **20
+> distribution is tag-driven GitHub Releases (no npm). The CLI exposes **21
 > top-level commands**; the MCP server exposes **23 tools**. The enforcement
 > table in §6 states the current truth for every invariant — update it whenever a
 > wave lands.
@@ -107,7 +107,7 @@ Dependency rules:
 | `src/grace-install-fs.ts` | Atomic writes/backups extracted from the installer (v3.6.0); installer re-exports. | `grace-errors`, `node:fs`, `node:path` |
 | `src/grace-lint-git.ts` | Changed-scope resolver extracted from lint (v3.6.0): git/--files, path safety; lint re-exports. | `grace-errors`, `grace-paths`, `node:child_process` |
 | `src/grace-guidance.ts` | ADR-12 guidance packs: local manifest search/retrieve, trust-gated CLI pack protocol, path-safe reads; `context guidance` command. | `grace-config`, `grace-common`, `grace-errors`, `grace-test` |
-| `src/grace-code-memory.ts` | Optional read-only codebase-memory-mcp adapter: 13-tool allowlist, 4 write tools refused, JSON args via stdin, argv-only spawn with scrubbed env/timeout/output cap, advisory status + indexed projects, defensive envelope parsing; no binary bundling/auto-install/hooks/daemon/auto-index. | `grace-integrations`, `grace-config`, `grace-errors`, `grace-test`, `node:child_process` |
+| `src/grace-code-memory.ts` | Optional read-only codebase-memory-mcp adapter: 13-tool allowlist, 4 write tools refused, JSON args via stdin, argv-only spawn with scrubbed env/timeout/output cap, advisory status + indexed projects, defensive envelope parsing; no binary bundling/auto-install/hooks/daemon/auto-index. | `grace-integrations`, `grace-config`, `grace-common`, `grace-errors`, `grace-test`, `node:child_process` |
 | `src/grace-code-graph.ts` | Octocode adapter: one short-lived read-only MCP session (`graphrag` get-relationships + search, JSON), defensive parsers, deduped import edges and per-file symbols; missing/broken/out-of-range tools degrade to notes, never exceptions. | `grace-integrations`, MCP SDK |
 | `src/grace-diagram.ts` | Diagram exporter: deterministic Archify IR from the docs graph — architecture (components/boundaries/primary-dependency backbone), tree (capability hierarchy) and workflow schema_version 2 (plan phases → lanes) — plus Mermaid fallback, optional `archify validate`/`deliver` with a machine receipt, `--check` IR gate and `--check-artifacts` local HTML/receipt freshness check. | `grace-integrations`, `grace-shard`, `grace-lint`, `grace-xml` |
 | `src/grace-skill-pack.ts` | Pinned optional external skill packs (dev-skills 0.25.0, DevOps-Security 2.0.0): SHA-256/safe tar, full pack extraction, `MYGRACE_PACK_PIN.json`, one router skill per pack with rewritten path, dry-run/idempotent, unmanaged/wrong-version refusal, managed-only uninstall; no network/auto-install/auto-run. | `grace-errors`, `node:fs`, `node:path`, `node:crypto`, `node:child_process` |
