@@ -1,6 +1,6 @@
 # codebase-memory-mcp pilot — v0.13.0 на репозитории MyGRACE
 
-**Дата:** 2026-12-26. **Статус:** author-run pilot; независимый review **не проводился**. Результаты относятся к одному репозиторию, одной платформе (linux-amd64) и одному дню.
+**Дата:** 2026-12-26. **Статус:** author-run pilot; независимый динамический review **не проводился**; Qwen4 static cross-family review адаптера записан отдельно (partial; см. [Qwen review](reviews/Phase-10-qwen4-independent-review.md)). Результаты относятся к одному репозиторию, одной платформе (linux-amd64) и одному дню.
 
 Цель — проверить полезность [DeusData/codebase-memory-mcp](https://github.com/DeusData/codebase-memory-mcp) (CBM) для MyGRACE на реальном бинарнике v0.13.0. Связанные документы:
 [bridge](harness/codebase-memory-bridge.md), [M-CODE-MEMORY](modules/M-CODE-MEMORY.xml), [V-M-CODE-MEMORY](verification/V-M-CODE-MEMORY.xml), [Phase-10](plans/Phase-10.xml).

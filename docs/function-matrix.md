@@ -1,6 +1,6 @@
 # MyGRACE — матрица функций: что делает, как вызывать, кому
 
-**Версия:** v4.30.3 · **Актуальный справочник:** [README — Complete tool and feature catalog](../README.md#complete-tool-and-feature-catalog)
+**Версия:** v4.31.0 · **Актуальный справочник:** [README — Complete tool and feature catalog](../README.md#complete-tool-and-feature-catalog)
 
 Это практическая карта всех поверхностей MyGRACE: CLI (21 команда), MCP (23 инструмента),
 17 навыков (skills), git/DSH/CI guardrails, опциональные интеграции и служебные
@@ -134,13 +134,13 @@
 | **`capsule list` / `show` / `validate`** | Просмотр и валидация allowlisted-рутин (capsules) и их qualification. | `mygrace capsule list --path .`<br>`mygrace capsule show <name> --path .`<br>`mygrace capsule validate --path .`<br>MCP: `mygrace_capsule_list` | Capsules отключены по умолчанию (`integrations.capsules.enabled=false`); read-only allowlist; schema/allowlist/bindings проверяются. | **B / A** |
 | **`capsule qualify` / `run` / `continue`** | Квалифицирует капсулу на fixture, запускает квалифицированную рутину, останавливается на judgment-шаге и продолжает по run-id. | `mygrace capsule qualify daily-check --fixture <path> --path .`<br>`mygrace capsule run daily-check --module M-LINT --path .`<br>`mygrace capsule continue <run-id> --path .`<br>MCP: `mygrace_capsule_run` | Экспериментально; `--allow-unqualified` только для разработки. Run останавливается на решении и печатает команду продолжения; не мутирующие программы по умолчанию. | **A** (эксперим.), **H** (включает) |
 | **`radar`** | Опциональный внешний read-only доступ к TrendRadar MCP: новости/тренды/RSS/сохранённый web-search/аналитика. 23 режима + `call`. Плюс явные CLI-only действия `install`/`update`/`uninstall` и `status --check-updates`. | `mygrace radar status --path .`<br>`mygrace radar status --check-updates --path .`<br>`mygrace radar install --path .`<br>`mygrace radar update --check --path .`<br>`mygrace radar update --path .`<br>`mygrace radar news-by-date --range 2025-12-27 --path .`<br>MCP: `mygrace_radar` (только read-only запросы/статус) | **Внешний GPL-3.0 TrendRadar** (не входит в MyGRACE); `integrations.trendradar.installDir` (по умолчанию `~/.mygrace/integrations/trendradar`, root определяется автоматически) или `root`/`bin`; pinned `6.12.x`/`4.2.x`. `install/update` скачивают только совместимый тег из официального репо, проверяют `version`/`version_mcp`, запускают `uv sync`, сохраняют `config/`/`output/`/`.env`, делают backup и атомарную замену; `update --check` ничего не пишет; MCP и обычные запросы **никогда не скачивают и не обновляют**. Нет/несовместим — exit 2 для запросов, `status` advisory exit 0. См. [ADR-18](adr/ADR-18-trendradar-external-integration.md). | **B / A** (опционально) |
-| **`skills` (16)** | Готовые процессы для агента: init, plan, verification, execute, multiagent-execute, refactor, reviewer, fix, status, ask, cli, explainer, grilling, domain-modeling, show-me, radar. | DSH: инструмент `skill` с именем `mygrace-*` | Агент загружает подходящий навык до работы; `mygrace-show-me` — по запросу человека. См. таблицу навыков ниже. | **A** |
+| **`skills` (17)** | Готовые процессы для агента: init, plan, verification, execute, multiagent-execute, refactor, reviewer, fix, status, ask, cli, explainer, grilling, domain-modeling, show-me, radar, reach. | DSH: инструмент `skill` с именем `mygrace-*` | Агент загружает подходящий навык до работы; `mygrace-show-me` — по запросу человека. См. таблицу навыков ниже. | **A** |
 | **MCP server (23 tools)** | Стандартный stdio MCP-доступ к функциям MyGRACE; аргументы валидируются схемой, CLI-ошибки сохраняются. | DSH: `mcp__mygrace__<tool>`; настройка — `setup install` | Используй MCP в DSH-агенте; `path` — абсолютный корень; trust-gated verify/ci соблюдают те же правила; `mygrace_trust` read-only. | **A** |
 | **Плагины/расширения DSH** | Пакет `packages/dsh-skill-mygrace`, status panel (`--panel`) и guard (`setup guard`) — preview/opt-in. | `mygrace setup install --panel`; `mygrace setup guard install` | Статус-панель — LIVE, opt-in/private; bundle `mygrace-dsh` — unpublished preview. Проверяй `setup doctor`. | **H** (ставит) |
 
 ---
 
-## 6. MCP-инструменты (22): что соответствует CLI и кому
+## 6. MCP-инструменты (23): что соответствует CLI и кому
 
 | MCP tool | CLI-эквивалент | Назначение / работа | Кому |
 |---|---|---|---|
@@ -166,12 +166,13 @@
 | `mygrace_capsule_list` | `capsule list` / `validate` | Список/валидация capsules. | A |
 | `mygrace_capsule_run` | `capsule run <name>` | Run квалифицированной капсулы; остановка на решении. | A |
 | `mygrace_radar` | `radar <mode>` | Опциональный внешний TrendRadar (read-only; установка/обновление только явной CLI-командой). | A |
+| `mygrace_reach` | `reach status|tools|read|call` | Опциональный live Agent-Reach (read-only allowlist; управление/логин/установка отклоняются). | A |
 
 **Важно:** MCP не заменяет человеческие checkpoints. `mygrace_trust` только проверяет; `verify`/`ci --tests` требуют trust, записанный человеком (или `allowCommands`). MCP-схемы `verify`/`ci` не имеют `allowUnsafeCommands`.
 
 ---
 
-## 7. Навыки (16)
+## 7. Навыки (17)
 
 | Skill | Когда применять | Что делает | Кому |
 |---|---|---|---|
@@ -191,6 +192,7 @@
 | `mygrace-domain-modeling` | Терминология/границы/ADR | Глоссарий + разреженные ADR. | A |
 | `mygrace-show-me` | Визуальные объяснения | Деревья вызовов/компонентов, Mermaid, diff, HTML (user-invoked). | A (по запросу H) |
 | `mygrace-radar` | TrendRadar: тренды/новости/RSS/сохранённый web-search | MCP-first (`mygrace_radar`), CLI-fallback (`mygrace radar`); lifecycle только по явной просьбе. | A / H |
+| `mygrace-reach` | Agent-Reach: live read-only поиск/чтение | MCP-first (`mygrace_reach`), CLI-fallback (`mygrace reach`); login/setup/update вне MyGRACE. | A / H |
 
 ---
 
@@ -268,7 +270,6 @@
 | `bun run test:demo` | Интеграционные тесты `examples/demo-store`. | H / CI |
 | `bun run coverage:check` | Coverage gate (90% functions / 85% lines). | CI |
 | `bun run lint:demo` | Lint демо-проекта (`--strict`). | CI / H |
-| `bun run check` | `mygrace ci --path .` по самому репозиторию. | CI / H |
 | `bun run validate:docs` | Проверка документации: команды, флаги, MCP-имена, счётчики. | CI / H |
 | `bun run validate:skills` | Проверка 17 skills: frontmatter, каталог, CLI-ссылки, DSH bundle. | CI |
 | `bun run check:generated` | Синхронность example и DSH skill bundle с исходниками. | CI |

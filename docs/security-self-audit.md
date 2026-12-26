@@ -139,7 +139,7 @@ pinned `codebase-memory-mcp` 0.13.x binary. Controls: strict 13-tool allowlist,
 and 8 MiB output cap, no network/auto-install/auto-index/hooks/daemon/persistence
 and no binary in the release. Residual risks: upstream binary/cache are
 third-party and unaudited; `integrations.*.bin` is trusted operator
-configuration and is probed by status/doctor and resolved/spawned by code-memory query without a trust gate (ADR-9
+configuration and is probed/executed by `integrations status`, `doctor`, `code-memory status` and `code-memory query` without a trust gate (ADR-9
 pattern); CBM output is untrusted reference and not verification evidence.
 Cross-family **static** review by Qwen4 Max was performed for the Phase-10 adapter (see `reviews/Phase-10-qwen4-independent-review.md`); dynamic independent review/pen-test remains NOT PERFORMED; see
 [`docs/harness/codebase-memory-bridge.md`](harness/codebase-memory-bridge.md) and

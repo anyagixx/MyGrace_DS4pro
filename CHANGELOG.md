@@ -9,6 +9,35 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.31.0] — 2026-12-26
+
+### Added
+
+- **Independent cross-family static review (Qwen4 Max):** direct Qwen4 Max access
+  was verified via the installed DSH Qwen subscription plugin (`QWEN4_ACCESS_OK`);
+  the reviewer (qwen family, different from implementer deepseek, no shared
+  context) reviewed Phase-10 in four static rounds without executing commands.
+  Recorded verdict is **partial** (round 4; remaining items were doc/validator
+  truth nits and are fixed post-review; no pass is claimed). The static review is
+  **not** recorded as satisfying `--require-independent` or Phase-6 dynamic
+  verification; penetration test/dynamic independent verification remains NOT
+  PERFORMED. Full record: `docs/reviews/Phase-10-qwen4-independent-review.md`.
+- **Truth-gate hardening:** `validate-docs` now normalizes blockquote/markdown
+  wrapping for stale-claim checks, scans `docs/function-matrix.md`, and checks
+  normalized positive counts (skills/MCP, Cyrillic/wrapped forms); stale hints
+  updated. Function-matrix stale reach/22/16 counts, duplicate `bun run check`
+  row, architecture enforcement rows (ten-code ladder, malformed validator row,
+  duplicate tool row), and SECURITY/bridge/pilot wording reconciled.
+- **CBM adapter precedence:** `executeCodeMemory` records a first `killReason`
+  (timeout vs output cap) so race outcomes are deterministic; low residual
+  untested racing fake mode is disclosed.
+
+### Changed
+
+- Version 4.31.0; suite 1140 tests / 51 files, coverage 91.35% functions /
+  87.12% lines; CLI 21, MCP 23, core skills 17; no new runtime dependency or CBM
+  binary. Phase-10 refrozen; human trust required after module/V-M changes.
+
 ## [4.30.3] — 2026-12-26
 
 ### Fixed

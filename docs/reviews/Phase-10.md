@@ -3,13 +3,13 @@
 - **Date:** 2026-12-26
 - **Implementer family:** deepseek
 - **Reviewer:** deepseek self-review (same family; assistant lead), **not independent**; plus cross-family **static** review by Qwen4 Max (`qwen4-max`, qwen family), independent of implementer
-- **Independent:** static cross-family review: **yes (Qwen4 Max, verdict partial round 3; final round pending/see Qwen review)**; dynamic independent verification/pen-test: **no / NOT PERFORMED**
+- **Independent:** static cross-family review: **yes (Qwen4 Max, verdict partial round 4; final round pending/see Qwen review)**; dynamic independent verification/pen-test: **no / NOT PERFORMED**
 - **Scope:** Phase-10 (UC-021) optional codebase-memory-mcp detection, read-only adapter, CLI `code-memory`, docs/pilot, release v4.30.0.
 - **Verdict:** pass for technical acceptance gates (internal self-review); independent/external evidence remains in Phase-6.
 
 ## Independent cross-review status
 
-**Independent cross-family static review: PERFORMED by Qwen4 Max (qwen family, direct qwen.ai subscription call, no shared context) — see [`Phase-10-qwen4-independent-review.md`](Phase-10-qwen4-independent-review.md).** Current recorded verdict is **partial** at round 3 (blockers fixed for round 4); Qwen4 did not execute commands, and this static review is **not** recorded as satisfying `--require-independent` or Phase-6 dynamic verification. Dynamic independent verification/pen-test remains **NOT PERFORMED**. The pilot is author-run on one repo/platform; its results do not claim independent validation.
+**Independent cross-family static review: PERFORMED by Qwen4 Max (qwen family, direct qwen.ai subscription call, no shared context) — see [`Phase-10-qwen4-independent-review.md`](Phase-10-qwen4-independent-review.md).** Current recorded verdict is **partial** at round 4 (blockers fixed for round 4); Qwen4 did not execute commands, and this static review is **not** recorded as satisfying `--require-independent` or Phase-6 dynamic verification. Dynamic independent verification/pen-test remains **NOT PERFORMED**. The pilot is author-run on one repo/platform; its results do not claim independent validation.
 
 ## Findings
 
@@ -20,7 +20,7 @@
 | R3 | medium | DSH is not an official CBM client; upstream installer configures hooks/clients and MCP config exposes write tools. | Documented honestly in bridge/SECURITY/pilot; no auto-config/install; prefer CLI adapter; manual MCP row requires review. |
 | R4 | medium | Pilot is narrow: single repo/platform/day, no Octocode comparison, no IaC/cross-repo, no Lens/hooks/daemon/write-tool test; upstream benchmark/security claims unverified. | Pilot "not measured" list and decisions record gaps; no overclaim; future-provider criteria require independent evaluation. |
 | R5 | low | Writer docs task-51 ran `/tmp/cbm/codebase-memory-mcp install -n --dry-run` while inspecting installer behavior (outside its allowed read-only command list), though it made no file changes (verified no binary/config/mtime changes). | Recorded transparently; no repo/system side effect observed; process reminder: no install/dry-run installer invocations without explicit approval. |
-| R6 | medium | New config key/CLI command touch docs/validators/trust; stale counts (20 CLI, 41 modules, 1088 tests) could drift. | Updated README/AGENTS/MATURITY/architecture/scorecard/function-matrix/adoption/CHANGELOG to 21 CLI, 42 modules, 10 phases, 42 verifications, 1140 tests/51 files, coverage 91.35/87.12 (measured at v4.30.3/516c10d; initial review at 9f03617), Phase-10 freeze; validators pass. |
+| R6 | medium | New config key/CLI command touch docs/validators/trust; stale counts (20 CLI, 41 modules, 1088 tests) could drift. | Updated README/AGENTS/MATURITY/architecture/scorecard/function-matrix/adoption/CHANGELOG to 21 CLI, 42 modules, 10 phases, 42 verifications, 1140 tests/51 files, coverage 91.35/87.12 (measured at v4.30.3 (code head 7b8bb3b; initial 516c10d); initial review at 9f03617), Phase-10 freeze; validators pass. |
 
 ## Second-family availability
 

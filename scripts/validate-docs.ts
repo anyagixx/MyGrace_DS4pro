@@ -156,6 +156,15 @@ function countClaims(content: string, pattern: RegExp): Array<{ value: number; l
   return claims;
 }
 
+/** Normalize blockquote markers/markdown emphasis and line wrapping for count checks. */
+function normalizedCountContent(content: string): string {
+  return content.replace(/^>\s?/gm, "").replace(/[*_`]/g, "").replace(/\s+/g, " ");
+}
+
+function countClaimsNormalized(content: string, pattern: RegExp): Array<{ value: number; line: number; text: string }> {
+  return countClaims(normalizedCountContent(content), pattern).map((claim) => ({ ...claim, line: 1 }));
+}
+
 const STALE_CLAIM_PATTERNS: Array<{ pattern: RegExp; hint: string }> = [
   { pattern: /\b(?:18|19) skills\b/i, hint: "the repository ships 17 skills; update the claim" },
   { pattern: /96[-–]97%/, hint: "superseded by the honest line+proxy metric (see scripts/measure-context.ts)" },
@@ -163,7 +172,7 @@ const STALE_CLAIM_PATTERNS: Array<{ pattern: RegExp; hint: string }> = [
   { pattern: /\b17 tools\b/i, hint: "the MCP catalogue has 23 tools; update the count" },
   { pattern: /\b(?:18|19|20) top-level commands\b/i, hint: "the CLI exposes 21 top-level commands; update the snapshot" },
   { pattern: /\bCLI \(20 команд\)/i, hint: "the CLI exposes 21 commands; update the claim" },
-  { pattern: /\b28 modules\b/i, hint: "the repository now has 33 modules; update the snapshot" },
+  { pattern: /\b28 modules\b/i, hint: "the repository now has 42 modules; update the snapshot" },
   { pattern: /\b639 tests\b/i, hint: "update the test count from the current suite" },
   { pattern: /\bpending Wave-1 CLI wiring\b/i, hint: "trust is wired into the CLI; remove the stale pending note" },
   { pattern: /\bmygrace (?:init-dsh|install-dsh|context-cost|packet|focus)\b/i, hint: "use the current command surface (setup init, setup install, context cost/packet/focus)" },
@@ -272,6 +281,9 @@ function validateDocumentation(options: Options): DocError[] {
     for (const claim of [
       ...countClaims(source.content, /Skills \((\d+)/i),
       ...countClaims(source.content, /(\d+)\s+skills\b/i),
+      ...countClaimsNormalized(source.content, /Skills \((\d+)\)/i),
+      ...countClaimsNormalized(source.content, /Навыки\s*\((\d+)\)/i),
+      ...countClaimsNormalized(source.content, /(\d+)\s+skills\b/i),
     ]) {
       if (claim.value !== diskSkills.length) {
         errors.push({
@@ -284,6 +296,11 @@ function validateDocumentation(options: Options): DocError[] {
     for (const claim of [
       ...countClaims(source.content, /(\d+)\s+MCP tools?\b/i),
       ...countClaims(source.content, /MCP tools \((\d+)/i),
+      ...countClaimsNormalized(source.content, /(\d+)\s+MCP tools?\b/i),
+      ...countClaimsNormalized(source.content, /MCP tools \((\d+)\)/i),
+      ...countClaimsNormalized(source.content, /MCP-инструменты\s*\((\d+)\)/i),
+      ...countClaimsNormalized(source.content, /MCP \((\d+)\s+инструмент/i),
+      ...countClaimsNormalized(source.content, /MCP server \((\d+)\s+tools?\)/i),
     ]) {
       if (claim.value !== TOOL_NAMES.length) {
         errors.push({
@@ -334,7 +351,7 @@ function validateDocumentation(options: Options): DocError[] {
   }
 
   // 6. README CLI Commands table must document every top-level command in the
-  //    imported citty tree (20 top-level commands in v4.22.0).
+  //    imported citty tree (21 top-level commands).
   const readmeCommands = readText(join(options.root, "README.md"));
   if (readmeCommands !== undefined) {
     const documentedRoots = new Set<string>();

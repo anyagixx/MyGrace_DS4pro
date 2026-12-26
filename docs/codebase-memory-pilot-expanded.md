@@ -1,6 +1,6 @@
 # codebase-memory-mcp: расширенный ad-hoc пилот (v0.13.0)
 
-**Дата:** 2026-12-26. **Статус:** author-run follow-up к [основному пилоту](codebase-memory-pilot.md); независимый review **не проводился**.
+**Дата:** 2026-12-26. **Статус:** author-run follow-up к [основному пилоту](codebase-memory-pilot.md); независимый динамический review **не проводился**; Qwen4 static cross-family review адаптера записан отдельно (partial; см. [Qwen review](reviews/Phase-10-qwen4-independent-review.md)).
 **Артефакт:** тот же pinned `v0.13.0` (linux-amd64 archive 50 931 535 B, SHA-256 `599b1acb…d20b89`); исходный отчёт и границы — в [pilot](codebase-memory-pilot.md), адаптер — в [bridge](harness/codebase-memory-bridge.md).
 
 Цель — частично закрыть ограничения основного пилота: один репозиторий/одна платформа/один день; IaC, cross-repo, Lens/daemon, write-tools, hooks и upstream security/benchmarks.

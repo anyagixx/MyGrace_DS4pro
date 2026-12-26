@@ -149,12 +149,12 @@ mygrace code-memory query query_graph --project mygrace --args '{"query":"MATCH 
 - Бинарник крупный: архив ~50 MB, распакованный ~352 MB; кэш ~22 MB на этом репозитории и содержит данные кода. Это не «лёгкая» зависимость.
 - 510 открытых issues upstream на 2026-12-25: проект активен, но стабильность не гарантирована; статический анализ бывает неполным/устаревшим (в пилоте — 14 XML parse partials и 122
   unresolved calls).
-- Нет автоматической интеграции в `impact` / `trace`, provider-режима, CBM Lens и write-tools; нет независимого review. Upstream-заявления о 10x token reduction / 2.1x fewer calls и
+- Нет автоматической интеграции в `impact` / `trace`, provider-режима, CBM Lens и write-tools; нет динамического независимого review (Qwen4 static cross-family review записан отдельно; partial). Upstream-заявления о 10x token reduction / 2.1x fewer calls и
   Smart CI (экспериментальный, только C/C++) MyGRACE не проверял. Версия вне `>=0.13 <0.14` не используется; MyGRACE не устанавливает и не обновляет CBM.
 
 ## Независимый review
 
-Свежий same-family review (не независимый): [fresh self-review](../reviews/Phase-10-fresh-self-review.md). Пакет для человеческого/другой-семьи review: [`docs/reviews/Phase-10-independent-review-packet.md`](../reviews/Phase-10-independent-review-packet.md). Пока он не заполнен реальным reviewer-ом, статус — `Independent cross-review: NOT PERFORMED`.
+Свежий same-family review (не независимый): [fresh self-review](../reviews/Phase-10-fresh-self-review.md). Пакет для человеческого/другой-семьи review: [`docs/reviews/Phase-10-independent-review-packet.md`](../reviews/Phase-10-independent-review-packet.md). Статический cross-family review Qwen4 Max записан в [Phase-10-qwen4-independent-review.md](../reviews/Phase-10-qwen4-independent-review.md) (current verdict partial; static only). Динамический независимый review/пентест — `Independent cross-review: NOT PERFORMED`; пакет остаётся для human/other-family dynamic review.
 
 ## Решение Phase-10
 
