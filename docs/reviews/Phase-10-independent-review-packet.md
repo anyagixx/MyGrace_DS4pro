@@ -1,18 +1,18 @@
-# Phase-10 independent review packet (v4.30.3)
+# Phase-10 independent review packet (v4.32.0)
 
 - **Кому:** независимому human-reviewer или модели другой семьи (не deepseek).
-- **Что ревьюится:** Phase-10 — optional codebase-memory-mcp detection + read-only adapter (`M-CODE-MEMORY`), `integrations.codebaseMemory`, `mygrace code-memory`, tests, bridge/pilot docs, release v4.30.0–v4.30.3.
-- **Ревизия:** `7b8bb3b` (code head, docs-only commits after it allowed); feature-коммит Phase-10 — `ba544c0` (`v4.30.0`), поверх `d70fdea` (`v4.29.1`); далее `9f03617` (v4.30.1 radar ordering), `eb84134` (v4.30.2 durable review fixes), `516c10d` (v4.30.3 Windows cleanup), `7b8bb3b` (Qwen4 round-3 fixes: killReason precedence, validator normalization/function-matrix, M-COMMON dependency, docs).
-- **Статус:** Qwen4 Max static cross-family review already performed (see `docs/reviews/Phase-10-qwen4-independent-review.md`; current recorded verdict partial at round 3); this packet remains for a human/other-family **dynamic** review. Independent dynamic verification/pen-test remains NOT PERFORMED; do not record a static review as satisfying `--require-independent`.
+- **Что ревьюится:** Phase-10 — optional codebase-memory-mcp detection + read-only adapter (`M-CODE-MEMORY`), `integrations.codebaseMemory`, `mygrace code-memory`, tests, bridge/pilot docs, release v4.30.0–v4.32.0.
+- **Ревизия:** `ebdae04` (code head, docs-only commits after it allowed); feature-коммит Phase-10 — `ba544c0` (`v4.30.0`), поверх `d70fdea` (`v4.29.1`); далее `9f03617` (v4.30.1 radar ordering), `eb84134` (v4.30.2 durable review fixes), `516c10d` (v4.30.3 Windows cleanup), `7b8bb3b` (Qwen4 round-3 fixes), `ebdae04` (v4.32.0: classifyCodeMemoryOutcome, test/validate-docs.test.ts, Phase-11 comparison/upstream evidence).
+- **Статус:** Qwen4 Max static cross-family review already performed (see `docs/reviews/Phase-10-qwen4-independent-review.md`; current recorded verdict partial at round 5 (round 6 requested)); this packet remains for a human/other-family **dynamic** review. Independent dynamic verification/pen-test remains NOT PERFORMED; do not record a static review as satisfying `--require-independent`.
 
 ## 1. Как проверить
 
-Требуются Bun, репозиторий на `7b8bb3b` (или документально эквивалентный head), текущий human trust для project-declared команд (`mygrace trust --check` должен быть current).
+Требуются Bun, репозиторий на `ebdae04` (или документально эквивалентный head), текущий human trust для project-declared команд (`mygrace trust --check` должен быть current).
 CBM-бинарник для ручного smoke — pinned v0.13.0; в тестах он **не нужен** (используются fake-бинарники).
 
 ```bash
 cd /home/putopelatudo/Downloads/MyGrace_DS4pro-main
-git rev-parse HEAD                                # 7b8bb3b...; docs-only commits after review are allowed (`git diff 7b8bb3b -- src test` empty)
+git rev-parse HEAD                                # ebdae04...; docs-only commits after review are allowed (`git diff ebdae04 -- src test` empty)
 mygrace trust --check --path .                    # должно быть current (иначе попроси владельца записать trust)
 bun test test/grace-code-memory.test.ts test/grace-config.test.ts test/grace-integrations.test.ts test/grace-doctor.test.ts
 bun test
@@ -44,7 +44,7 @@ SHA-256 `599b1acb8330842e7a696265e33fbf00b9a251a52feb7e95fbb8fc84c9d20b89`; не
 | Контракт/верификация | `docs/modules/M-CODE-MEMORY.xml`, `V-M-CODE-MEMORY.xml`, `V-M-INTEGRATIONS.xml`, `M-CLI.xml`, `M-CONFIG.xml` |
 | Docs/pilot | `docs/harness/codebase-memory-bridge.md`, `docs/codebase-memory-pilot.md`, `docs/codebase-memory-pilot-expanded.md`, `docs/security-self-audit.md`, `SECURITY.md` |
 | Evidence/решения | `docs/decisions/Phase-10.md`, `docs/reviews/Phase-10.md`, `docs/plans/Phase-10.xml`, `docs/requirements.xml` (UC-021) |
-| Release | `package.json` 4.30.3, `CHANGELOG.md`, тег `v4.30.3`; CBM-бинарник в tarball отсутствует |
+| Release | `package.json` 4.32.0, `CHANGELOG.md`, тег `v4.30.3`; CBM-бинарник в tarball отсутствует |
 
 ## 3. Модель угроз и чек-лист
 
@@ -82,7 +82,7 @@ SHA-256 `599b1acb8330842e7a696265e33fbf00b9a251a52feb7e95fbb8fc84c9d20b89`; не
 Reviewer: <имя/организация или модель+семья>
 Relationship to implementer: <independent human / other model family / none>
 Date (UTC):
-Head: 7b8bb3b5f8e245d210df557bd7e4d2f99fa48ad2
+Head: ebdae04c7708ecfe5ce7467abdc255e0b1423971
 Verdict: pass | fail | partial
 Independent: yes | no
 Findings:

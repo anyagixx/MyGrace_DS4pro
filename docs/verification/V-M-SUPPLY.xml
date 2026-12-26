@@ -27,7 +27,6 @@
     <counterexample scenario="scenario-3" baseline="fail" evidence="test/supply-chain.test.ts: 'malformed input exits 1 with SBOM_INPUT_INVALID and no partial write' and 'rejects missing or malformed package.json and bun.lock inputs' assert coded failure and no partial write" />
     <counterexample scenario="scenario-4" baseline="fail" evidence="test/supply-chain.test.ts: 'allows 40-hex SHA pins and local ./ actions, rejects floating refs', 'checkWorkflowText flags only floating uses: entries' and 'reports invalid workflow YAML instead of silently passing' assert ACTION_NOT_PINNED/WORKFLOW_YAML_INVALID" />
     <counterexample scenario="scenario-6" baseline="fail" evidence="test/supply-chain.test.ts: 'archive exists...', 'pin metadata and legal files match...', 'tar listing is safe...', 'CI archify-smoke job is pinned...' and 'release workflow runs the real Archify smoke...' assert asset/hash/pin/legal and workflow ordering" />
-    <counterexample scenario="scenario-8" baseline="fail" evidence="docs/cbm-upstream-verification.md: archive sha256sum -c OK; cosign v3.1.7 verify-blob with explicit identity/issuer Verified OK for archive+checksums; gh 2.108.0 offline SLSA/SPDX attestations exit 0; VirusTotal no API key NOT PERFORMED; benchmarks upstream-only; no package/supply change" />
     <counterexample scenario="scenario-7" baseline="fail" evidence="test/supply-chain.test.ts: bundled external skill packs tests assert archive sizes/hashes/pins/licenses/safe tar counts (10/163 SKILL.md) and package/router inclusion; pack-smoke verifies shipped archives" />
   </counterexamples>
 
@@ -38,6 +37,7 @@
 
 
   <notes>
+    <note-6>v4.32.0/Phase-11 scenario-8 is an author-run documentation/report check with no executable negative fixture; no counterexample is claimed (the earlier success-evidence counterexample was removed). VirusTotal remains NOT PERFORMED without an API key; upstream benchmarks remain upstream-only.</note-6>
     <note-5>v4.32.0/Phase-11: upstream CBM v0.13.0 evidence report docs/cbm-upstream-verification.md; no package/supply-chain changes, no CBM binary shipped; dynamic independent/human verification still NOT PERFORMED.</note-5>
     <note-1>No new runtime dependency. Tests use temp dirs and fixture locks/workflows; network is not used by tests.</note-1>
     <note-2>SBOM is a release artifact (not committed, not inside the packed tarball); pinned action SHAs are recorded in workflow comments and validated by tests. The optional Archify pack asset IS shipped in the tarball and is not an npm dependency/SBOM component.</note-2>
