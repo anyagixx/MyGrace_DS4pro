@@ -73,7 +73,7 @@ factor policy and how to become a reviewer.
 
 ## External validation status
 
-As of v4.8.0 there is **no external production user or independent audit**.
+As of v4.32.0 there is **no external production user and no independent dynamic audit/pen-test**; a static cross-family review is recorded (see docs/reviews/Phase-10-qwen4-independent-review.md).
 Internal measurements, the `pallets/click` author-run evaluation and the
 tokenizer-library measurement are not market validation; see
 `docs/adoption-kit.md` for the protocol and what would count as external

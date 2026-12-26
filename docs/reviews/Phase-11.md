@@ -5,7 +5,7 @@
 ## Verdict
 
 - **Author-run evidence:** pass for the narrow claims (comparison/upstream reports honest, tests/validators green, no binary shipped).
-- **Qwen4 Max static review:** rounds 1–5 recorded; current verdict **partial** at round 6 (no code/security blocker; documentation/provenance fixes made; round 7 requested). Static-only; not counted for `--require-independent` or Phase-6.
+- **Qwen4 Max static review:** rounds 1–7 recorded; current verdict **partial** at round 7 (no code/security blocker; documentation/provenance fixes made; round 8 requested). Static-only; not counted for `--require-independent` or Phase-6.
 - **Dynamic independent review/pen-test:** **NOT PERFORMED** (deferred; no human pentester; Qwen4 static only).
 - **External adoption:** **NOT PERFORMED** (Phase-6 gap; 0 external users).
 
@@ -17,7 +17,7 @@
 | R2 | medium | MATURITY prematurely claimed Phase-11 frozen. | Corrected; Phase-11 is now closed/frozen; statement matches freeze. |
 | R3 | medium | Scorecard row 5 attributed v4.32.0 numbers to old code head. | Attributed to v4.32.0/ebdae04; v4.31.0 historical numbers labelled. |
 | R4 | low | Historical labels in R6/decisions/adoption/function-matrix. | Historical vs current separated; function-matrix footer v4.32.0. |
-| R5 | low | Forward-dated round-5 record. | Round 5 appended verbatim before final wording; round 6 pending. |
+| R5 | low | Forward-dated round-5 record. | Round 5 appended verbatim before final wording; round 8 pending. |
 | R6 | low | V-M-SUPPLY scenario-8 success evidence as counterexample; scenario order/evidence split; SECURITY list mismatch; packet stale; validator dedup/line mapping; count-class coverage. | Counterexample removed + note-6; scenario ordering/evidence split/counts fixed (150 direct); SECURITY lists all four; packet pinned ebdae04/v4.32.0; validator dedup/count-class follow-up documented. |
 
 ## Verification surface

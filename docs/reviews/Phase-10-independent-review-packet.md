@@ -3,7 +3,7 @@
 - **Кому:** независимому human-reviewer или модели другой семьи (не deepseek).
 - **Что ревьюится:** Phase-10 — optional codebase-memory-mcp detection + read-only adapter (`M-CODE-MEMORY`), `integrations.codebaseMemory`, `mygrace code-memory`, tests, bridge/pilot docs, release v4.30.0–v4.32.0.
 - **Ревизия:** `ebdae04` (code head, docs-only commits after it allowed); feature-коммит Phase-10 — `ba544c0` (`v4.30.0`), поверх `d70fdea` (`v4.29.1`); далее `9f03617` (v4.30.1 radar ordering), `eb84134` (v4.30.2 durable review fixes), `516c10d` (v4.30.3 Windows cleanup), `7b8bb3b` (Qwen4 round-3 fixes), `ebdae04` (v4.32.0: classifyCodeMemoryOutcome, test/validate-docs.test.ts, Phase-11 comparison/upstream evidence).
-- **Статус:** Qwen4 Max static cross-family review already performed (see `docs/reviews/Phase-10-qwen4-independent-review.md`; current recorded verdict partial at round 6 (round 7 requested)); this packet remains for a human/other-family **dynamic** review. Independent dynamic verification/pen-test remains NOT PERFORMED; do not record a static review as satisfying `--require-independent`.
+- **Статус:** Qwen4 Max static cross-family review already performed (see `docs/reviews/Phase-10-qwen4-independent-review.md`; current recorded verdict partial at round 7 (round 8 requested)); this packet remains for a human/other-family **dynamic** review. Independent dynamic verification/pen-test remains NOT PERFORMED; do not record a static review as satisfying `--require-independent`.
 
 ## 1. Как проверить
 
@@ -44,7 +44,7 @@ SHA-256 `599b1acb8330842e7a696265e33fbf00b9a251a52feb7e95fbb8fc84c9d20b89`; не
 | Контракт/верификация | `docs/modules/M-CODE-MEMORY.xml`, `V-M-CODE-MEMORY.xml`, `V-M-INTEGRATIONS.xml`, `M-CLI.xml`, `M-CONFIG.xml` |
 | Docs/pilot | `docs/harness/codebase-memory-bridge.md`, `docs/codebase-memory-pilot.md`, `docs/codebase-memory-pilot-expanded.md`, `docs/security-self-audit.md`, `SECURITY.md` |
 | Evidence/решения | `docs/decisions/Phase-10.md`, `docs/reviews/Phase-10.md`, `docs/plans/Phase-10.xml`, `docs/requirements.xml` (UC-021) |
-| Release | `package.json` 4.32.0, `CHANGELOG.md`, тег `v4.30.3`; CBM-бинарник в tarball отсутствует |
+| Release | `package.json` 4.32.0, `CHANGELOG.md`, тег `v4.32.0` (публикация после human trust; ранее `v4.31.0`); CBM-бинарник в tarball отсутствует |
 
 ## 3. Модель угроз и чек-лист
 
@@ -69,8 +69,8 @@ SHA-256 `599b1acb8330842e7a696265e33fbf00b9a251a52feb7e95fbb8fc84c9d20b89`; не
 
 ### D. Tests и документация
 - [ ] Тесты fake-only, без сети и без реального 50 MB бинарника; Windows-safe (execution cases are POSIX-gated and skipped on win32; tick n/a there); покрывают success/status/query, allowlist/blocked/unknown, args, env, timeout, invalid output, exit codes.
-- [ ] Bridge/pilot честны: DSH не официальный клиент; write-tools/hook/daemon/50 MB/352 MB/510 issues отмечены; Octocode comparison/other OS/cross-repo/Lens/hooks/upstream SLSA/benchmarks — NOT tested; no independent review claim; Qwen/CBM claims не преувеличены.
-- [ ] CLI 21, MCP 23, core skills 17; Phase-10 frozen; release assets/SBOM/checksums v4.30.3 проверяемы; CBM binary не входит в tarball.
+- [ ] Bridge/pilot честны: DSH не официальный клиент; write-tools/hook/daemon/50 MB/352 MB/510 issues отмечены; Octocode comparison (выполнено в Phase-11; повторная проверка опциональна)/other OS/cross-repo/Lens/hooks/upstream SLSA/benchmarks — NOT tested; no independent review claim; Qwen/CBM claims не преувеличены.
+- [ ] CLI 21, MCP 23, core skills 17; Phase-10 frozen; release assets/SBOM/checksums v4.32.0 проверяемы; CBM binary не входит в tarball.
 
 ### E. Независимость
 - [ ] Я — не член команды реализации deepseek и не действовал(а) только по этому же контексту; я не получал(а) готовый вердикт от implementer.
@@ -98,5 +98,5 @@ Signature/confirmation: <optional>
 
 ## 5. Вне scope этого review
 
-Полный аудит upstream CBM-бинарника, его C-кода, SLSA/VirusTotal/бенчмарков; пентест ОС/DSH; Octocode comparison; другие ОС;
+Полный аудит upstream CBM-бинарника, его C-кода, SLSA/VirusTotal/бенчмарков; пентест ОС/DSH; Octocode comparison (выполнено в Phase-11; повторная проверка опциональна); другие ОС;
 реальные IaC/cross-repo/Lens/model/hooks/write-tools (расширенный пилот — отдельно в `docs/codebase-memory-pilot-expanded.md`).
