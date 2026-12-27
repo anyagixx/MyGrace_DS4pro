@@ -270,6 +270,30 @@ describe("checkTrust invalidation", () => {
     }
   });
 
+  test("planned status still invalidates trust when the test path is already in the command argv", () => {
+    const root = makeProject();
+    try {
+      writeFileSync(
+        join(root, "docs", "verification", "V-M-A.xml"),
+        `<V-M-A><test-files><file>x.test.ts</file></test-files><module-checks><check-1>true x.test.ts</check-1></module-checks></V-M-A>`
+      );
+      writeTrustRecord(root);
+      // The effective argv is unchanged by dedupe ("true x.test.ts"), but the declaration changed.
+      expect(loadTrustRecord(root)?.commands).toEqual({
+        "docs/verification/V-M-A.xml": ["true x.test.ts"],
+      });
+      writeFileSync(
+        join(root, "docs", "verification", "V-M-A.xml"),
+        `<V-M-A><test-files><file planned="true">x.test.ts</file></test-files><module-checks><check-1>true x.test.ts</check-1></module-checks></V-M-A>`
+      );
+      const check = checkTrust(root);
+      expect(check.trusted).toBe(false);
+      expect(check.stale).toEqual(["docs/verification/V-M-A.xml"]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   test("trust --diff shows was/now command changes and exits 1", async () => {
     const root = makeProject();
     try {
@@ -526,24 +550,52 @@ describe("trustCommand", () => {
     }
   });
 
+  test("trust review and --diff do not duplicate test files already present in the declared command", async () => {
+    const root = makeProject();
+    try {
+      const verification = (testFile: string): string =>
+        `<V-M-A><test-files><file>test/a.test.ts</file><file>./test/b.test.ts</file><file>${testFile}</file></test-files><module-checks><check-1>bun test ./test/a.test.ts</check-1></module-checks></V-M-A>`;
+      writeFileSync(join(root, "docs", "verification", "V-M-A.xml"), verification("test/c.test.ts"));
+      const written = await capture(() => trustCommand.run!({ args: { path: root } } as never));
+      expect(written.exit).toBe(0);
+      expect(written.stdout).toContain(
+        "docs/verification/V-M-A.xml — M-A: bun test ./test/a.test.ts ./test/b.test.ts test/c.test.ts"
+      );
+      expect(loadTrustRecord(root)?.commands).toEqual({
+        "docs/verification/V-M-A.xml": ["bun test ./test/a.test.ts ./test/b.test.ts test/c.test.ts"],
+      });
+
+      writeFileSync(join(root, "docs", "verification", "V-M-A.xml"), verification("test/d.test.ts"));
+      const { stdout, exit } = await capture(() => trustCommand.run!({ args: { path: root, diff: true } } as never));
+      expect(exit).toBe(1);
+      expect(stdout).toContain("- bun test ./test/a.test.ts ./test/b.test.ts test/c.test.ts");
+      expect(stdout).toContain("+ bun test ./test/a.test.ts ./test/b.test.ts test/d.test.ts");
+      expect(stdout).not.toContain("test/a.test.ts test/a.test.ts");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   test("module fallback review appends the paired verification test files", async () => {
     const root = makeProject();
     try {
       writeFileSync(
         join(root, "docs", "modules", "M-A.xml"),
-        `<M-A NAME="A" TYPE="T" STATUS="done"><module-checks><check-1>true</check-1></module-checks></M-A>`
+        `<M-A NAME="A" TYPE="T" STATUS="done"><module-checks><check-1>true src/a.test.ts</check-1></module-checks></M-A>`
       );
       writeFileSync(
         join(root, "docs", "verification", "V-M-A.xml"),
-        `<V-M-A><test-files><file>src/a.test.ts</file></test-files></V-M-A>`
+        `<V-M-A><test-files><file>src/a.test.ts</file><file>src/b.test.ts</file></test-files></V-M-A>`
       );
       const { stdout, exit } = await capture(() => trustCommand.run!({ args: { path: root } } as never));
       expect(exit).toBe(0);
-      expect(stdout).toContain("docs/modules/M-A.xml — M-A: true src/a.test.ts  [module file (deprecated location)]");
+      expect(stdout).toContain(
+        "docs/modules/M-A.xml — M-A: true src/a.test.ts src/b.test.ts  [module file (deprecated location)]"
+      );
 
       writeFileSync(
         join(root, "docs", "verification", "V-M-A.xml"),
-        `<V-M-A><test-files><file>src/b.test.ts</file></test-files></V-M-A>`
+        `<V-M-A><test-files><file>src/c.test.ts</file></test-files></V-M-A>`
       );
       expect(checkTrust(root).stale).toEqual(["docs/verification/V-M-A.xml"]);
     } finally {
@@ -552,16 +604,16 @@ describe("trustCommand", () => {
   });
 
   test("config fallback review shows verification test files appended to testRunner", async () => {
-    const root = makeProject({ config: { testRunner: "bun test" } });
+    const root = makeProject({ config: { testRunner: "bun test x.test.ts" } });
     try {
       writeFileSync(
         join(root, "docs", "verification", "V-M-A.xml"),
-        `<V-M-A><test-files><file>x.test.ts</file></test-files></V-M-A>`
+        `<V-M-A><test-files><file>x.test.ts</file><file>y.test.ts</file></test-files></V-M-A>`
       );
       const { stdout, exit } = await capture(() => trustCommand.run!({ args: { path: root } } as never));
       expect(exit).toBe(0);
-      expect(stdout).toContain("docs/verification/V-M-A.xml — M-A: bun test x.test.ts  [config]");
-      expect(stdout).toContain("mygrace.config.json — config: bun test  [config]");
+      expect(stdout).toContain("docs/verification/V-M-A.xml — M-A: bun test x.test.ts y.test.ts  [config]");
+      expect(stdout).toContain("mygrace.config.json — config: bun test x.test.ts  [config]");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

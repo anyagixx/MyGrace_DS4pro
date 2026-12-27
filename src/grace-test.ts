@@ -53,7 +53,7 @@ import { defineCommand } from "citty";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, relative, sep } from "node:path";
+import { basename, dirname, join, posix, relative, sep } from "node:path";
 import { findProjectRoot, readFileOrNull, readIndexFileSafe, walkFiles } from "./grace-common";
 import { loadGraphIndexStrict } from "./grace-shard";
 import { ConfigError, EXIT, MyGraceError, TrustError, UsageError, XmlError, createEnvelope, finding, isMyGraceError, printJson } from "./grace-errors";
@@ -603,7 +603,7 @@ export interface ModulePlan {
   source: CheckSource;
   /** First declared command (kept for backwards-compatible callers). */
   command: string;
-  /** Full argv of the first check (= executable + declared args + validated <file> entries). */
+  /** Full argv of the first check (= executable + declared args + validated <file> entries not already present). */
   argv: string[];
   /** Every <check-N> in declaration order; verification runs them all. */
   commands: PlannedCheck[];
@@ -647,6 +647,31 @@ export function validateTestFileEntry(entry: string): string {
     );
   }
   return safe;
+}
+
+/**
+ * Normalize a path token for duplicate-argv comparison only (never for execution):
+ * both separators and `.` segments collapse to one project-relative spelling.
+ */
+function comparableTestFilePath(value: string): string {
+  return posix.normalize(value.replace(/\\/g, "/")).replace(/^\.\//, "");
+}
+
+/**
+ * Append active test files unless the same normalized path is already an argv
+ * token (the declared <module-checks> command may already list it). Duplicate
+ * <test-files> entries are skipped as well; the original spelling is kept.
+ */
+function appendTestFilesToArgv(argv: readonly string[], testFiles: readonly string[]): string[] {
+  const result = [...argv];
+  const seen = new Set(result.map(comparableTestFilePath));
+  for (const file of testFiles) {
+    const key = comparableTestFilePath(file);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(file);
+  }
+  return result;
 }
 
 /**
@@ -731,8 +756,9 @@ export function planModuleTest(root: string, moduleId: string, config: MyGraceCo
 
   const markers = markersOfDocument(verificationDocument);
   // Canonical: all <check-N> in the verification file; deprecated fallback: module file;
-  // last: config.testRunner. The first check gets <test-files> appended for compatibility;
-  // later checks run exactly as declared (so `bun run typecheck` is not polluted with test paths).
+  // last: config.testRunner. The first check gets <test-files> appended for compatibility
+  // unless that normalized path is already in its argv; later checks run exactly as declared
+  // (so `bun run typecheck` is not polluted with test paths).
   const resolved = resolveCommandsFromDocuments(verificationDocument, moduleDocument, config);
   const source = resolved.source;
   const planned: PlannedCheck[] = [];
@@ -757,7 +783,7 @@ export function planModuleTest(root: string, moduleId: string, config: MyGraceCo
     const policy = inspectCheckCommand(command);
     planned.push({
       command,
-      argv: [...argv, ...(index === 0 ? validatedFiles : [])],
+      argv: index === 0 ? appendTestFilesToArgv(argv, validatedFiles) : argv,
       requiresShellOptIn: policy.requiresShellOptIn,
       ...(policy.reason === undefined ? {} : { optInReason: policy.reason }),
     });
@@ -1837,8 +1863,10 @@ export interface DeclaredCommand {
   command: string;
   /**
    * Review argv: tokenized command plus the <test-files> entries that
-   * planModuleTest appends to the first check (F-36b7191e09). Invalid entries
-   * are shown for review; plan validation still refuses them before execution.
+   * planModuleTest appends to the first check (F-36b7191e09), skipping paths
+   * already present in the declared argv (normalized `/` / `./` / `\`).
+   * Invalid entries are shown for review; plan validation still refuses them
+   * before execution.
    */
   argv: string[];
   source: "verification" | "module" | "config";
@@ -1946,10 +1974,10 @@ function collectDeclarations(root: string): { commands: DeclaredCommand[]; findi
         ? []
         : (pairedVerification?.testFiles ?? []);
     for (const [index, command] of source.commands.entries()) {
-      const argv = tokenizedOrRaw(command);
-      if (index === 0 && !verificationCommandsShadowed) {
-        argv.push(...activeTestFilePaths(effectiveTestFiles));
-      }
+      const baseArgv = tokenizedOrRaw(command);
+      const argv = index === 0 && !verificationCommandsShadowed
+        ? appendTestFilesToArgv(baseArgv, activeTestFilePaths(effectiveTestFiles))
+        : baseArgv;
       source.rows.push({
         file: source.relativePath,
         module: source.moduleId,
@@ -1973,7 +2001,7 @@ function collectDeclarations(root: string): { commands: DeclaredCommand[]; findi
       file: source.relativePath,
       module: source.moduleId,
       command: fallbackRunner,
-      argv: [...tokenizedOrRaw(fallbackRunner), ...activeTestFilePaths(source.testFiles)],
+      argv: appendTestFilesToArgv(tokenizedOrRaw(fallbackRunner), activeTestFilePaths(source.testFiles)),
       source: "config",
       testFiles: copyEntries(source.testFiles),
     });

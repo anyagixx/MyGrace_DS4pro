@@ -77,9 +77,9 @@ agent skills are in [Skills](#skills-17-shared-from-skillsmygrace).
 | **Context and token control** | `context packet/focus/cost`, measured context model, 17 skills, 23 MCP tools, evidence/report digests | [Skills](#skills-17-shared-from-skillsmygrace), [Measured context](#measured-context-tokenizer--linebyte-model) |
 | **Optional external extensions** | Octocode code graph, **Archify 3.4.0 skill pack + diagrams** (`setup install --archify`), **optional dev-skills and DevOps-Security knowledge packs** (`setup install --dev-skills` / `--devops-security`; one router each), **optional read-only codebase-memory-mcp adapter** (`code-memory`; manual pinned install), Modern Web Guidance, **TrendRadar local trend intel + explicit CLI-only live/crawl** (external GPL-3.0 MCP, managed installer/update), **Agent-Reach live search/read** (external MIT CLI, read-only allowlist), **optional Oracles/Playwright verification templates**, trust-gated lint providers, guidance packs (lock/sign/registry), capsules, sharded indexes, monorepo projects, Node bundles, workspace-aware status panel, DSH skill bundle | [Optional integrations](#optional-integrations-adr-9), [Archify bridge](docs/harness/archify-bridge.md), [TrendRadar](#optional-trendradar-integration-external-gpl-30), [Agent-Reach](#optional-agent-reach-integration-external-mit-live-reads), [Oracles/Playwright](#optional-oracles-and-browser-e2e-templates) |
 | **Distribution and release** | Bun/Node runtime, packed tarball, SHA-256 + build-provenance attestation, deterministic production SBOM, SHA-pinned GitHub Actions, GitHub Releases, MCP stdio server, DSH skills, plugin manifests, README/docs/scorecard/visuals/case studies | [Install](#install), [Release engineering](#release-engineering-and-distribution), [`docs/scorecard.md`](docs/scorecard.md) |
-| **Project truth and release gates** | 1189-test suite + demo tests + OS matrix CI, requirement/scenario integrity, SBOM + SHA-pinned workflows, `validate:docs`, `validate:skills`, `check:generated`, `diagram:check`, `capsule:validate`, `pack:smoke`, `node:check`, `audit:prod`, `release:check`, `publish:dry`, frozen self-check | [Development](#development), [Release engineering](#release-engineering-and-distribution) |
+| **Project truth and release gates** | 1194-test suite + demo tests + OS matrix CI, requirement/scenario integrity, SBOM + SHA-pinned workflows, `validate:docs`, `validate:skills`, `check:generated`, `diagram:check`, `capsule:validate`, `pack:smoke`, `node:check`, `audit:prod`, `release:check`, `publish:dry`, frozen self-check | [Development](#development), [Release engineering](#release-engineering-and-distribution) |
 
-**At a glance:** 21 CLI commands, 23 MCP tools, 17 core skills (optional packs add external routers), 42 modules / 12 phases / 42 verifications in this repository, 1189 tests / 53 files (plus 18 demo tests / 3 files); the release tarball and
+**At a glance:** 21 CLI commands, 23 MCP tools, 17 core skills (optional packs add external routers), 42 modules / 12 phases / 42 verifications in this repository, 1194 tests / 53 files (plus 18 demo tests / 3 files); the release tarball and
 packed CLI are checked by `pack:smoke`. Limits and honest evidence status are in
 [`docs/MATURITY.md`](docs/MATURITY.md) and [`docs/scorecard.md`](docs/scorecard.md).
 
@@ -93,7 +93,7 @@ refuse to execute it unless one of these holds:
 - you created `.mygrace/trust.json` with `mygrace trust` after reviewing the
   printed commands (sha256 of canonical executable declarations — normalized
   `<module-checks>` plus verification `<test-files>`/planned status — is recorded;
-  editing notes/scenarios does not invalidate it, changing a command or test-file entry does);
+  editing notes/scenarios does not invalidate it, changing a command or test-file entry does; appended test-file argv is deduplicated against the declared command);
 - the project config sets `"allowCommands": true`;
 - the invocation passes `--allow-commands`.
 
@@ -1226,7 +1226,7 @@ index entry.
 
 ```bash
 bun run typecheck               # tsc --noEmit (strict)
-bun test                        # unit/integration tests (1189 tests / 53 files); use test:scoped for test/ only
+bun test                        # unit/integration tests (1194 tests / 53 files); use test:scoped for test/ only
 bun run test:demo               # demo-store integration tests (18 tests / 3 files)
 bun run test:integrations:trendradar  # optional real TrendRadar smoke (needs MYGRACE_TRENDRADAR_ROOT)
 bun run lint:demo               # lint the checked-in demo (must be 0/0)
@@ -1246,7 +1246,7 @@ bun run release:check           # release:check == ci (what a tag must pass befo
 bun run ci                      # all of the above (release gate)
 
 # repo self-check (dogfooding): the project's own docs/ graph
-# (42 modules, 12 phases, 42 verifications, 1189 tests / 53 files + 18 demo; PASS)
+# (42 modules, 12 phases, 42 verifications, 1194 tests / 53 files + 18 demo; PASS)
 bun run src/grace.ts ci --path . --frozen
 ```
 

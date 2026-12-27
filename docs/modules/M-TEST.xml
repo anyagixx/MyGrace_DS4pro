@@ -46,6 +46,7 @@
   </contract>
 
   <notes>
+    <note-10>v4.33.0: appended &lt;test-files&gt; entries are deduplicated against declared argv (path `/`, `./`, `\` normalization); hashing still covers all declared entries/planned status.</note-10>
     <note-1>No shell interpolation: argv-only spawnSync with shell false. Defense in depth: a token-aware deny policy refuses dangerous executables/flags even behind a valid trust record; path components are not commands. Explicit `--allow-unsafe-commands` is required to override.</note-1>
     <note-2>Trust hashes canonical executable declarations: normalized `&lt;module-checks&gt;` commands plus verification `&lt;test-files&gt;` entries/planned status (config testRunner raw bytes; malformed XML raw fallback). Editing notes/scenarios keeps trust; changing a command or test-file entry/planned status invalidates it. Trust review/`--diff` show effective argv incl. appended test files.</note-2>
     <note-4>v4.0/v4.33.0: MCP cannot write trust or pass --allow-commands/--allow-unsafe-commands; both remain human CLI actions. Trust is command-level, not a sandbox; scripts/tests are not hashed.</note-4>

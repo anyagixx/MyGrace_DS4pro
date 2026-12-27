@@ -9,11 +9,13 @@ import {
   inspectUnsafeCommand,
   parseCheckCommand,
   parseTestFiles,
+  planModuleTest,
   runModuleTests,
   tokenizeCommand,
   writeTrustRecord,
   checkTrust,
 } from "../src/grace-test";
+import { loadConfig } from "../src/grace-config";
 import { UsageError } from "../src/grace-errors";
 
 const GRAPH_INDEX = `<GraphIndex project="T" version="1.0.0">\n  <M-A NAME="A" TYPE="T" STATUS="done" />\n</GraphIndex>\n`;
@@ -65,6 +67,69 @@ describe("parseCheckCommand", () => {
   });
   test("does not execute anything from the XML (pure data extraction)", () => {
     expect(parseCheckCommand('<module-checks><check-1>sh -c "touch /tmp/x"</check-1></module-checks>')).toBe('sh -c "touch /tmp/x"');
+  });
+});
+
+describe("planModuleTest argv dedupe", () => {
+  test("skips test files already present in the declared command argv (separator and ./ normalized)", () => {
+    const root = makeProject(
+      MODULE,
+      `<V-M-A><test-files><file>test/a.test.ts</file><file>./test/b.test.ts</file><file>test\\c.test.ts</file><file>test/d.test.ts</file></test-files><module-checks><check-1>bun test test/a.test.ts ./test/b.test.ts 'test\\c.test.ts'</check-1></module-checks></V-M-A>`
+    );
+    try {
+      const plan = planModuleTest(root, "M-A", loadConfig(root).config);
+      expect(plan.status).toBe("ready");
+      expect(plan.argv).toEqual([
+        "bun",
+        "test",
+        "test/a.test.ts",
+        "./test/b.test.ts",
+        "test\\c.test.ts",
+        "test/d.test.ts",
+      ]);
+      // The declared test scope stays complete/reviewable even when argv already had the path.
+      expect(plan.files).toEqual([
+        "test/a.test.ts",
+        "./test/b.test.ts",
+        "test\\c.test.ts",
+        "test/d.test.ts",
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("recognizes ./ and backslash spellings in either the command or <test-files>", () => {
+    const root = makeProject(
+      MODULE,
+      `<V-M-A><test-files><file>tests/a.test.ts</file><file>tests\\b.test.ts</file><file>tests/c.test.ts</file></test-files><module-checks><check-1>bun test ./tests/a.test.ts 'tests\\b.test.ts'</check-1></module-checks></V-M-A>`
+    );
+    try {
+      const plan = planModuleTest(root, "M-A", loadConfig(root).config);
+      expect(plan.argv).toEqual([
+        "bun",
+        "test",
+        "./tests/a.test.ts",
+        "tests\\b.test.ts",
+        "tests/c.test.ts",
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("deduplicates repeated <test-files> entries before appending", () => {
+    const root = makeProject(
+      MODULE,
+      `<V-M-A><test-files><file>test/a.test.ts</file><file>./test/a.test.ts</file><file>test\\a.test.ts</file></test-files><module-checks><check-1>true</check-1></module-checks></V-M-A>`
+    );
+    try {
+      const plan = planModuleTest(root, "M-A", loadConfig(root).config);
+      expect(plan.argv).toEqual(["true", "test/a.test.ts"]);
+      expect(plan.files).toEqual(["test/a.test.ts", "./test/a.test.ts", "test\\a.test.ts"]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 

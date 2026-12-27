@@ -20,7 +20,7 @@ Operator approved all security-audit proposals: write a threat model in the Clou
 ## What was checked
 - Scoped unit review + second check (Qwen4 Max, different family, read-only; no target execution): 23 initial candidates → 16 confirmed, 1 primitive, 1 refuted, 3 not-security, 2 unclear; 4 high, 8 medium, 6 low categories in the final report. Raw report private.
 - Not run: cross-unit, dependency check/parsers, lifecycle, history lens, variant search, chain step, six-phase sandbox reproduction (partial scoped audit; shallow clone history noted).
-- Author tests: 1189 tests / 53 files, 9746 expects, coverage 91.48% functions / 86.76% lines; typecheck; lint/validators.
+- Author tests: 1194 tests / 53 files, 9762 expects, coverage 91.48% functions / 86.77% lines; typecheck; lint/validators.
 - Triage: 4 high fixed; 7 medium fixed; 1 medium accepted (upstream DNS/redirect); 4 low confirmed fixed; 1 low accepted local-operator; 1 primitive fixed; 1 refuted (provider output cap added anyway); 2 unclear fixed; 2 not-security accepted.
 
 ## Accepted risks
