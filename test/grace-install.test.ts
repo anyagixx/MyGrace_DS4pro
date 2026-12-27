@@ -264,6 +264,23 @@ describe("CI workflow generator (setup ci)", () => {
     expect(content).toContain("mygrace:ci");
     expect(content).toContain("dist/grace.mjs ci --path");
     expect(content).toContain("MYGRACE_VERSION:");
+    // Supply-chain hardening: immutable action pins and fail-closed checksum verification.
+    expect(content).toContain("uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0");
+    expect(content).toContain("uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0");
+    expect(content).not.toMatch(/uses:\s+actions\/(checkout|setup-node)@v\d/);
+    const parsed = YAML.parse(content) as {
+      jobs?: { mygrace?: { steps?: Array<{ uses?: string; run?: string }> } };
+    };
+    const steps = parsed.jobs?.mygrace?.steps ?? [];
+    expect(steps[0]?.uses).toBe("actions/checkout@11d5960a326750d5838078e36cf38b85af677262");
+    expect(steps[1]?.uses).toBe("actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020");
+    const run = steps[2]?.run ?? "";
+    expect(run).toContain("/SHA256SUMS");
+    expect(run).toContain('grep -F "  mygrace-cli-${MYGRACE_VERSION}.tgz" SHA256SUMS | sha256sum --check --strict -');
+    const verifyIndex = run.indexOf("sha256sum --check");
+    const extractIndex = run.indexOf("tar -xzf");
+    expect(verifyIndex).toBeGreaterThan(-1);
+    expect(extractIndex).toBeGreaterThan(verifyIndex);
     expect(readFileSync(join("package.json"), "utf-8")).toBeDefined();
     expect(ciWorkflowStatus(root).lines.join("\n")).toContain("installed (managed)");
     // Unmanaged workflow: refuse, keep content, force creates backup.

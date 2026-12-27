@@ -1065,7 +1065,40 @@ export async function enrichTraceWithCodeSymbols(
       findings: [],
     };
   }
-  const sourceFile = join(result.root, result.module.path);
+  let modulePath: string;
+  let sourceFile: string;
+  try {
+    const safe = assertSafeRelativePath(result.module.path, "module PATH")
+      .split("\\")
+      .join("/")
+      .replace(/^\.\/+/, "");
+    if (safe === "" || safe === ".") throw new Error("module PATH must name a source file inside the project root");
+    modulePath = safe;
+    sourceFile = resolveWithin(result.root, modulePath, "module PATH");
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    const alreadyReported = result.findings.some(
+      (item) => item.severity === "error" && item.code === TRACE_FINDING_CODES.modulePathMissing
+    );
+    return {
+      symbols: {
+        available: false,
+        version: null,
+        entries: [],
+        notes: [`Module PATH "${result.module.path}" is not a safe project-relative path: ${message}`],
+      },
+      findings: alreadyReported
+        ? []
+        : [
+            finding(
+              "error",
+              TRACE_FINDING_CODES.modulePathMissing,
+              `${result.module.id} declares PATH "${result.module.path}" which escapes the project root.`,
+              { file: "docs/graph-index.xml", hint: "PATH must be a project-relative path inside the repository." }
+            ),
+          ],
+    };
+  }
   const names = parseModuleMapNames(moduleMapRawOf(sourceFile));
   if (names.length === 0) {
     return {
@@ -1077,7 +1110,7 @@ export async function enrichTraceWithCodeSymbols(
   const collected = await collectFileSymbols({
     root: result.root,
     config,
-    files: [result.module.path],
+    files: [modulePath],
     ...(options.env === undefined ? {} : { env: options.env }),
   });
   if (!collected.available) {
@@ -1100,7 +1133,7 @@ export async function enrichTraceWithCodeSymbols(
     };
   }
 
-  const fileSymbols = collected.files[result.module.path] ?? [];
+  const fileSymbols = collected.files[modulePath] ?? [];
   const byName = new Map(fileSymbols.map((symbol) => [symbol.name, symbol]));
   const entries: TraceSymbolEntry[] = names.map((name) => {
     const symbol = byName.get(name);

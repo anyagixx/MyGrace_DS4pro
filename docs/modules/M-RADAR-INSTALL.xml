@@ -54,6 +54,7 @@
   </contract>
 
   <notes>
+    <note-9>v4.33.0: archive extraction rejects link/device/FIFO members via verbose tar listing and post-extract lstat/realpath containment before copy/sync/state writes.</note-9>
     <note-1>Network is explicit only: `radar install/update [--check]` and `status --check-updates` (GitHub API/raw/codeload; uv sync to PyPI). Normal queries and MCP mygrace_radar never download or update; no automatic per-call update.</note-1>
     <note-2>Managed layout: installDir is the TrendRadar root for the read-only adapter; state.json records schema/tag/version/mcpVersion/commit/source/installedAt/installedBy. Backups `.trendradar-backup-*` stay next to installDir; config/, output/ and .env survive install/update.</note-2>
     <note-3>Version policy: only tags whose version/version_mcp satisfy settings.versionRange/mcpVersionRange; newest such tag is selected. Newer incompatible releases require a MyGRACE release with updated tested ranges, not silent execution.</note-3>

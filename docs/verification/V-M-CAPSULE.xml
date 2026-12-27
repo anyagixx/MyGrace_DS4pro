@@ -21,7 +21,7 @@
   </required-log-markers>
 
   <notes>
-    <note-1>Covered by test/grace-capsule.test.ts (17 tests) with a fake MYGRACE_BIN so the suite needs no real project runs.</note-1>
+    <note-1>Covered by test/grace-capsule.test.ts (18 tests) with a fake MYGRACE_BIN so the suite needs no real project runs.</note-1>
     <note-2>Shipped capsules (daily-check, after-change, module-onboarding) are dogfooded manually: qualify on examples/demo-store, run on this repository, judgment/continue and bindings verified.</note-2>
     <note-3>Trust model: capsule files are repo input, so run requires a local replay record matching the current sha256; no arbitrary command can be smuggled into a capsule.</note-3>
   </notes>

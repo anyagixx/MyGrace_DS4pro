@@ -35,6 +35,7 @@ import { findProjectRoot, listEntityFiles, readIndexFileSafe } from "./grace-com
 import { loadGraphIndex } from "./grace-shard";
 import { createEnvelope, finding } from "./grace-errors";
 import type { Finding } from "./grace-errors";
+import { assertEntityId, resolveWithin } from "./grace-paths";
 import { configPath, loadConfig } from "./grace-config";
 import type { IndexCaps, MyGraceConfig } from "./grace-config";
 import { parseOutputFormat, runCommandOutcome } from "./grace-test";
@@ -82,6 +83,31 @@ function linesOfDir(dirPath: string, prefix: string, errors: ContextIndexError[]
   return listEntityFiles(dirPath, prefix).reduce((sum, file) => sum + linesOf(join(dirPath, file), errors), 0);
 }
 
+/**
+ * Pick the sample entity file from an index tag only when the tag matches the
+ * documented entity-id grammar and stays inside its docs directory; malformed
+ * repository index text falls back to the directory listing.
+ */
+function indexedEntityFile(
+  tag: string | undefined,
+  kind: "module" | "phase",
+  dir: string,
+  prefix: string,
+  fallback: string
+): string {
+  if (tag !== undefined) {
+    try {
+      const id = assertEntityId(kind, tag);
+      const file = `${id}.xml`;
+      resolveWithin(dir, file, `${kind} sample path`);
+      return file;
+    } catch {
+      // Ignore malformed index tags and use the directory listing below.
+    }
+  }
+  return listEntityFiles(dir, prefix)[0] ?? fallback;
+}
+
 function indexLines(
   root: string,
   name: "graph-index.xml" | "plan-index.xml" | "verification-index.xml",
@@ -112,17 +138,11 @@ export function buildContextTable(root: string, config?: MyGraceConfig): Context
   const verDir = join(root, "docs", "verification");
 
   const indexedModule = loadGraphIndex(root).entries.find((entry) => entry.tag.startsWith("M-"));
-  const sampleModule =
-    indexedModule !== undefined
-      ? `${indexedModule.tag}.xml`
-      : (listEntityFiles(modulesDir, "M-")[0] ?? "M-XXX.xml");
+  const sampleModule = indexedEntityFile(indexedModule?.tag, "module", modulesDir, "M-", "M-XXX.xml");
   const indexedPhase = readIndexFileSafe(join(root, "docs", "plan-index.xml")).entries.find((entry) =>
     entry.tag.startsWith("Phase-")
   );
-  const samplePhase =
-    indexedPhase !== undefined
-      ? `${indexedPhase.tag}.xml`
-      : (listEntityFiles(plansDir, "Phase-")[0] ?? "Phase-1.xml");
+  const samplePhase = indexedEntityFile(indexedPhase?.tag, "phase", plansDir, "Phase-", "Phase-1.xml");
 
   const moduleLines = linesOf(join(modulesDir, sampleModule), errors);
   const phaseLines = linesOf(join(plansDir, samplePhase), errors);

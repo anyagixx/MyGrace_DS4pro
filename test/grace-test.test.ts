@@ -242,6 +242,24 @@ describe("runModuleTests — canonical contract + trust gate", () => {
     }
   });
 
+  test("changing a <test-files> entry after trust invalidates the record (refused, no execution)", () => {
+    const root = makeProject(MODULE, VERIFICATION);
+    try {
+      writeTrustRecord(root);
+      writeFileSync(
+        join(root, "docs", "verification", "V-M-A.xml"),
+        `<V-M-A><test-files><file>hidden.test.ts</file></test-files><module-checks><check-1>true</check-1></module-checks></V-M-A>`
+      );
+      const result = runModuleTests(root, "M-A");
+      expect(result.ok).toBe(false);
+      expect(result.refused).toBe(true);
+      expect(result.error?.code).toBe("UNTRUSTED_PROJECT");
+      expect(result.output).toContain("stale");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   test("config.allowCommands:true authorizes execution without a trust record", () => {
     const root = makeProject(MODULE, VERIFICATION, { allowCommands: true });
     try {

@@ -812,8 +812,9 @@ export interface TrustRecord {
   generatedAt: string;
   /**
    * Project-relative path -> sha256 of the *command declaration*:
-   * normalized <module-checks> commands for XML sources, raw bytes for config.
-   * Editing a scenario or note no longer invalidates the record.
+   * normalized <module-checks> commands plus <test-files> entries/planned
+   * status for verification sources; raw bytes for the config file and XML that
+   * cannot be parsed. Editing a scenario or note does not invalidate it.
    */
   files: Record<string, string>;
   /** Human-readable command lists captured with the record (for `trust --diff`). */
@@ -896,8 +897,22 @@ function sha256Bytes(content: string | Uint8Array): string {
   return createHash("sha256").update(content).digest("hex");
 }
 
-/** Declared <module-checks> commands for one XML command source; null means "hash bytes". */
-function commandsForSource(projectRoot: string, relativePath: string): string[] | null {
+interface SourceDeclaration {
+  /** Declared <module-checks> command text in numeric check order. */
+  commands: string[];
+  /** <test-files> entries (path + planned status) for verification sources; [] elsewhere. */
+  testFiles: TestFileEntry[];
+}
+
+function isVerificationSource(relativePath: string): boolean {
+  return relativePath.split("\\").join("/").startsWith(`${VERIFICATION_DIR.split(sep).join("/")}/`);
+}
+
+/**
+ * Executable declaration for one XML command source; `null` means "hash bytes"
+ * (config file, unreadable file, or malformed XML — the conservative fallback).
+ */
+function sourceDeclaration(projectRoot: string, relativePath: string): SourceDeclaration | null {
   if (relativePath === configRelativePath()) return null;
   let content: string;
   try {
@@ -905,24 +920,49 @@ function commandsForSource(projectRoot: string, relativePath: string): string[] 
   } catch {
     return null;
   }
+  let document: XmlDocument;
   try {
-    return parseCheckCommands(content);
+    document = parseXml(content, relativePath);
   } catch {
     return null; // malformed XML: preserve conservative byte hashing
   }
+  return {
+    commands: checkCommandsOfDocument(document),
+    // Only verification files feed <test-files> into an executed argv.
+    testFiles: isVerificationSource(relativePath) ? testFileEntriesOfDocument(document) : [],
+  };
 }
 
 /**
- * Hash the command declaration, not the whole file.
+ * Canonical declaration covered by the trust hash.
  *
- * This is the v3.9.0 trust granularity fix: editing <scenarios>, a note or a
- * purpose no longer forces `mygrace trust`; changing/adding/removing a check
- * command still does. Files without commands keep byte hashing.
+ * Every repository-controlled component of an executed argv is included:
+ * normalized <module-checks> commands AND the <test-files> entries (+ planned
+ * status) that planModuleTest appends to the first check of a verification
+ * file. JSON keeps command newlines/quotes unambiguous. Notes, scenarios and
+ * other prose are deliberately excluded.
+ */
+function canonicalDeclaration(declaration: SourceDeclaration): string {
+  return JSON.stringify({
+    moduleChecks: declaration.commands.map((command) => command.trim()),
+    testFiles: declaration.testFiles.map((entry) => ({ path: entry.path, planned: entry.planned })),
+  });
+}
+
+/**
+ * Hash the executable declaration, not the whole file.
+ *
+ * Command-level trust granularity: editing <scenarios>, a note or a purpose
+ * does not force `mygrace trust`; changing/adding/removing a check command, a
+ * <test-files> entry or a planned flag does (the finding F-32061ae8e5 fix:
+ * <test-files> entries become argv components). Files without executable
+ * declarations still hash their (empty) declaration; only unparseable XML and
+ * the config file keep conservative byte hashing.
  */
 function commandSourceHash(projectRoot: string, relativePath: string): string {
-  const commands = commandsForSource(projectRoot, relativePath);
-  if (commands !== null && commands.length > 0) {
-    return sha256Bytes(`module-checks\n${commands.map((command) => command.trim()).join("\n")}\n`);
+  const declaration = sourceDeclaration(projectRoot, relativePath);
+  if (declaration !== null) {
+    return sha256Bytes(`declaration\n${canonicalDeclaration(declaration)}\n`);
   }
   return sha256Bytes(readFileSync(join(projectRoot, relativePath)));
 }
@@ -939,9 +979,9 @@ export function computeTrustHashes(projectRoot: string): Record<string, string> 
 /** Current declared commands grouped by source file (for trust --diff/record metadata). */
 export function computeTrustCommands(projectRoot: string): Record<string, string[]> {
   const commands: Record<string, string[]> = {};
-  for (const relativePath of commandSourceFiles(projectRoot)) {
-    const declared = commandsForSource(projectRoot, relativePath);
-    if (declared !== null && declared.length > 0) commands[relativePath] = declared;
+  for (const declared of collectDeclarations(projectRoot).commands) {
+    const rendered = renderDeclaredCommand(declared);
+    (commands[declared.file] ??= []).push(rendered);
   }
   return commands;
 }
@@ -1793,27 +1833,71 @@ export interface DeclaredCommand {
   /** Verification/module file that declares it (project-relative). */
   file: string;
   module?: string;
+  /** Declared check command text (without appended <test-files> entries). */
   command: string;
+  /**
+   * Review argv: tokenized command plus the <test-files> entries that
+   * planModuleTest appends to the first check (F-36b7191e09). Invalid entries
+   * are shown for review; plan validation still refuses them before execution.
+   */
+  argv: string[];
   source: "verification" | "module" | "config";
+  /** Paired verification <test-files> entries (path + planned status), when applicable. */
+  testFiles?: TestFileEntry[];
+}
+
+function tokenizedOrRaw(command: string): string[] {
+  try {
+    return tokenizeCommand(command);
+  } catch {
+    return [command]; // invalid tokenization makes the plan invalid; keep the review readable
+  }
+}
+
+function activeTestFilePaths(entries: readonly TestFileEntry[]): string[] {
+  return entries.filter((entry) => !entry.planned).map((entry) => entry.path);
+}
+
+/** Human-readable trust review line: effective argv + explicit planned-test-file state. */
+function renderDeclaredCommand(declared: DeclaredCommand): string {
+  const argv = declared.argv.map(quoteArg).join(" ");
+  const planned = (declared.testFiles ?? []).filter((entry) => entry.planned).map((entry) => entry.path);
+  return planned.length === 0 ? argv : `${argv} [planned: ${planned.join(", ")}]`;
 }
 
 /**
- * Review view for `mygrace trust`: every command the project declares, plus
- * findings for files that cannot be parsed (so a user never trusts blind).
+ * Internal review view in declaration order (before the stable display sort).
+ *
+ * <test-files> entries are paired with the check that actually receives them:
+ * verification check-1, the deprecated module fallback when the verification
+ * file has no checks, or the config testRunner fallback. Shadowed module
+ * commands keep their raw argv because they do not execute while the
+ * verification file declares checks.
  */
-export function collectDeclaredCommands(root: string): { commands: DeclaredCommand[]; findings: Finding[] } {
-  const commands: DeclaredCommand[] = [];
+function collectDeclarations(root: string): { commands: DeclaredCommand[]; findings: Finding[] } {
   const findings: Finding[] = [];
-  const config = tryLoadConfig(root);
-  if (!config.ok) {
+  const configResult = tryLoadConfig(root);
+  if (!configResult.ok) {
     findings.push(
-      finding("error", config.error.code, config.error.message, {
+      finding("error", configResult.error.code, configResult.error.message, {
         file: configRelativePath(),
-        ...(config.error.hint === undefined ? {} : { hint: config.error.hint }),
+        ...(configResult.error.hint === undefined ? {} : { hint: configResult.error.hint }),
       })
     );
   }
 
+  interface ParsedSource {
+    relativePath: string;
+    moduleId: string;
+    isVerification: boolean;
+    commands: string[];
+    testFiles: TestFileEntry[];
+    rows: DeclaredCommand[];
+  }
+
+  const sources: ParsedSource[] = [];
+  const verifications = new Map<string, ParsedSource>();
+  const modules = new Map<string, ParsedSource>();
   for (const relativePath of commandSourceFiles(root)) {
     if (!relativePath.startsWith(`${MODULES_DIR.split(sep).join("/")}/`) &&
         !relativePath.startsWith(`${VERIFICATION_DIR.split(sep).join("/")}/`)) {
@@ -1830,26 +1914,93 @@ export function collectDeclaredCommands(root: string): { commands: DeclaredComma
       );
       continue;
     }
-    const declared = checkCommandsOfDocument(document);
-    if (declared.length === 0) continue;
-    const isVerification = relativePath.startsWith(`${VERIFICATION_DIR.split(sep).join("/")}/`);
+    const isVerification = isVerificationSource(relativePath);
     const stem = basename(relativePath, ".xml");
-    for (const command of declared) {
-      commands.push({
-        file: relativePath,
-        module: isVerification ? stem.replace(/^V-/, "") : stem,
+    const source: ParsedSource = {
+      relativePath,
+      moduleId: isVerification ? stem.replace(/^V-/, "") : stem,
+      isVerification,
+      commands: checkCommandsOfDocument(document),
+      testFiles: isVerification ? testFileEntriesOfDocument(document) : [],
+      rows: [],
+    };
+    sources.push(source);
+    if (isVerification) verifications.set(source.moduleId, source);
+    else modules.set(source.moduleId, source);
+  }
+
+  const effectiveConfig = configResult.ok ? configResult.result.config : undefined;
+  const fallbackRunner = effectiveConfig?.testRunner ?? DEFAULT_CONFIG.testRunner;
+  const copyEntries = (entries: readonly TestFileEntry[]): TestFileEntry[] =>
+    entries.map((entry) => ({ path: entry.path, planned: entry.planned }));
+
+  for (const source of sources) {
+    if (source.commands.length === 0) continue;
+    const pairedVerification = source.isVerification ? source : verifications.get(source.moduleId);
+    const verificationCommandsShadowed = !source.isVerification &&
+      pairedVerification !== undefined &&
+      pairedVerification.commands.length > 0;
+    const effectiveTestFiles = source.isVerification
+      ? source.testFiles
+      : verificationCommandsShadowed
+        ? []
+        : (pairedVerification?.testFiles ?? []);
+    for (const [index, command] of source.commands.entries()) {
+      const argv = tokenizedOrRaw(command);
+      if (index === 0 && !verificationCommandsShadowed) {
+        argv.push(...activeTestFilePaths(effectiveTestFiles));
+      }
+      source.rows.push({
+        file: source.relativePath,
+        module: source.moduleId,
         command,
-        source: isVerification ? "verification" : "module",
+        argv,
+        source: source.isVerification ? "verification" : "module",
+        ...(effectiveTestFiles.length > 0 ? { testFiles: copyEntries(effectiveTestFiles) } : {}),
       });
     }
   }
 
-  const configResult = tryLoadConfig(root);
-  if (configResult.ok && configResult.result.raw?.testRunner !== undefined) {
-    commands.push({ file: configRelativePath(), command: configResult.result.config.testRunner, source: "config" });
+  // No check commands in the verification or module file: planModuleTest falls
+  // back to config.testRunner and still appends the verification <test-files>.
+  // Surface that effective argv (the config row below only shows the runner).
+  for (const source of sources) {
+    if (!source.isVerification) continue;
+    if (source.commands.length > 0 || source.testFiles.length === 0) continue;
+    const pairedModule = modules.get(source.moduleId);
+    if (pairedModule === undefined || pairedModule.commands.length > 0) continue;
+    source.rows.push({
+      file: source.relativePath,
+      module: source.moduleId,
+      command: fallbackRunner,
+      argv: [...tokenizedOrRaw(fallbackRunner), ...activeTestFilePaths(source.testFiles)],
+      source: "config",
+      testFiles: copyEntries(source.testFiles),
+    });
   }
-  commands.sort((a, b) => a.file.localeCompare(b.file) || a.command.localeCompare(b.command));
+
+  const commands: DeclaredCommand[] = sources.flatMap((source) => source.rows);
+  if (configResult.ok && configResult.result.raw?.testRunner !== undefined) {
+    const command = configResult.result.config.testRunner;
+    commands.push({
+      file: configRelativePath(),
+      command,
+      argv: tokenizedOrRaw(command),
+      source: "config",
+    });
+  }
   return { commands, findings };
+}
+
+/**
+ * Review view for `mygrace trust`: every command the project declares, plus
+ * findings for files that cannot be parsed (so a user never trusts blind).
+ * Each row carries the effective argv, including appended <test-files>.
+ */
+export function collectDeclaredCommands(root: string): { commands: DeclaredCommand[]; findings: Finding[] } {
+  const gathered = collectDeclarations(root);
+  gathered.commands.sort((a, b) => a.file.localeCompare(b.file) || a.command.localeCompare(b.command));
+  return gathered;
 }
 
 /** Whether `.mygrace/` is ignored by the project's `.gitignore` (ADR-1). */
@@ -2100,7 +2251,7 @@ export const trustCommand = defineCommand({
           "",
           ...(gathered.commands.length === 0
             ? ["  (no <module-checks> declared — default testRunner will be used)"]
-            : gathered.commands.map((declared) => `  ${declared.file} — ${declared.module ?? "config"}: ${declared.command}`)),
+            : gathered.commands.map((declared) => `  ${declared.file} — ${declared.module ?? "config"}: ${renderDeclaredCommand(declared)}`)),
           "",
           ...findings.map((item) => `${item.severity === "error" ? "✗" : "⚠"} [${item.code}] ${item.message}`),
         ];
@@ -2152,7 +2303,7 @@ export const trustCommand = defineCommand({
       } else {
         for (const declared of gathered.commands) {
           const where = declared.source === "module" ? "module file (deprecated location)" : declared.source;
-          lines.push(`  ${declared.file} — ${declared.module ?? "config"}: ${declared.command}  [${where}]`);
+          lines.push(`  ${declared.file} — ${declared.module ?? "config"}: ${renderDeclaredCommand(declared)}  [${where}]`);
         }
       }
       lines.push("", `Wrote ${trustFilePath(root)}`);

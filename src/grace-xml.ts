@@ -66,7 +66,16 @@ const PARSER_OPTIONS = {
   parseAttributeValue: false,
   parseTagValue: false,
   trimValues: false,
-  processEntities: true,
+  // Keep the five predefined XML entities but refuse DOCTYPE declarations
+  // (see validateXml); explicit finite limits make entity work bounded.
+  processEntities: {
+    enabled: true,
+    maxEntitySize: 10_000,
+    maxExpansionDepth: 1,
+    maxTotalExpansions: 1_000,
+    maxExpandedLength: 100_000,
+    maxEntityCount: 1,
+  },
   ignoreDeclaration: true,
   ignorePiTags: true,
 } as const;
@@ -76,8 +85,66 @@ const parser = new XMLParser(PARSER_OPTIONS);
 /** True for tags that are index entries: M-XXX, V-M-XXX, Phase-N. */
 export const INDEX_TAG_RE = /^(?:M-[A-Za-z0-9][A-Za-z0-9_-]*|V-M-[A-Za-z0-9][A-Za-z0-9_-]*|Phase-[0-9]+[A-Za-z]?)$/;
 
+const DOCTYPE_START_RE = /^<!DOCTYPE\b/i;
+
+/**
+ * Locate a DOCTYPE declaration, skipping comments, CDATA sections and
+ * processing instructions so prose that mentions DOCTYPE is not mistaken for
+ * markup. Internal entity declarations are only legal inside a DOCTYPE, so
+ * refusing DOCTYPE keeps entity decoding limited to predefined XML entities.
+ */
+function findDoctypeDeclaration(content: string): number {
+  let index = 0;
+  while (index < content.length) {
+    const open = content.indexOf("<", index);
+    if (open === -1) return -1;
+    if (content.startsWith("<!--", open)) {
+      const end = content.indexOf("-->", open + 4);
+      if (end === -1) return -1;
+      index = end + 3;
+      continue;
+    }
+    if (content.startsWith("<![CDATA[", open)) {
+      const end = content.indexOf("]]>", open + 9);
+      if (end === -1) return -1;
+      index = end + 3;
+      continue;
+    }
+    if (content.startsWith("<?", open)) {
+      const end = content.indexOf("?>", open + 2);
+      if (end === -1) return -1;
+      index = end + 2;
+      continue;
+    }
+    if (DOCTYPE_START_RE.test(content.slice(open, open + 12))) return open;
+    index = open + 1;
+  }
+  return -1;
+}
+
+function positionAt(content: string, index: number): { line: number; column: number } {
+  let line = 1;
+  let column = 1;
+  for (let i = 0; i < index && i < content.length; i += 1) {
+    if (content[i] === "\n") {
+      line += 1;
+      column = 1;
+    } else {
+      column += 1;
+    }
+  }
+  return { line, column };
+}
+
 /** Check well-formedness. Returns `null` when valid, otherwise the first issue. */
 export function validateXml(content: string): XmlIssue | null {
+  const doctypeIndex = findDoctypeDeclaration(content);
+  if (doctypeIndex !== -1) {
+    return {
+      message: "DOCTYPE declarations are not supported (internal entity expansion is disabled).",
+      ...positionAt(content, doctypeIndex),
+    };
+  }
   const result = XMLValidator.validate(content, { allowBooleanAttributes: true });
   if (result === true) return null;
   return {

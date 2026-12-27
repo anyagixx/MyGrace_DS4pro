@@ -1,0 +1,53 @@
+<!-- Phase-12 plan: threat model and scoped security audit using the Cloudflare security-audit-skill methodology. Target 50-200 lines. -->
+<Phase-12 name="Threat model and security audit" status="done">
+  <description>
+    Owner-approved security hardening follow-up to Phase-11 (UC-023). Create a
+    threat model in the Cloudflare security-audit-skill format, add a bridge doc
+    for the optional external audit skill (no core dependency), and run a scoped
+    read-only audit of src/ with Qwen4 Max as a different-family model. Raw audit
+    reports remain private (not committed) because they can contain unfixed
+    defects; only sanitized counts/triage are committed. No target code is
+    executed by the audit; no shell/write tools are given to the reviewer; no
+    human pentest, dynamic independent verification or external adoption is
+    claimed. Diff-review CI is documented as optional and not activated without
+    a model credential/harness. Linux-amd64 only.
+  </description>
+
+  <operator-decisions>
+    <item-1>Approved all proposal items: threat model draft, scoped audit, bridge doc, optional diff-review documentation, and triage of findings.</item-1>
+    <item-2>Use the Cloudflare security-audit-skill (MIT) methodology pinned at commit ff8913c; no vendoring/core dependency/auto-install.</item-2>
+    <item-3>Qwen4 Max is a different model family but a static/read-only AI reviewer; not a human pentest or independent dynamic verification, and not counted for --require-independent/Phase-6.</item-3>
+    <item-4>Raw audit output with unfixed findings is kept private under .mygrace/security-audit/ (gitignored) or /tmp; do not commit exploit details.</item-4>
+    <item-5>Do not add active diff-review CI without a validated harness/model credential; document the optional workflow and its security requirements.</item-5>
+    <item-6>Phase-6 external adoption and human pentest remain pending/NOT PERFORMED; this phase does not close them.</item-6>
+  </operator-decisions>
+
+  <step-1 module="M-CI" description="Create docs/security/threat-model.md in the skill format (principals, assets, wanted/not-wanted, validation, surfaces/invariants, explicit (assumed) owner facts; at most 250 lines), docs/harness/security-audit-skill.md (pinned source ff8913c, MIT attribution, read-only/no-execution methodology, container/credential guidance, no core dependency/no auto-install, AI findings are not V-M/trust evidence, optional diff-review template not active), and add Third-Party notice for Cloudflare MIT. Link from SECURITY.md/security-self-audit.md. Run advise.cjs and plan-units.cjs to confirm the scoped scope." />
+  <step-2 module="M-CI" description="Run the scoped src/ audit (15 units/39 files) using plan-units.cjs + read-only packets; invoke Qwen4 Max through a dedicated direct-API read-only wrapper (no shell/write/network tools; packets embed the unit files) via the skill's command harness; merge units, run second check and cross-unit where feasible; keep raw results private under .mygrace/security-audit/. Triage all findings: fix confirmed code/test/docs issues and re-run tests, or record accepted/deferred items with rationale. Do not commit raw findings/exploit details; record sanitized counts and links in docs/reviews/Phase-12.md and docs/decisions/Phase-12.md." />
+  <step-3 module="M-CI" description="Update V-M-CI scenario/evidence (no command change expected), record limitations (AI-assisted static audit only; no human pentest; diff-review CI not active; Phase-6 pending), verify tests/lint/validators, close/freeze Phase-12, bump v4.33.0, release and local install after human trust. Do not claim --require-independent/Phase-6 or dynamic verification." />
+
+  <acceptance-gates>
+    <item-1>Threat model exists in a standard recognized path, is ≤250 lines, has principals/assets/wanted/not-wanted/validation/surfaces/invariants, and marks assumed facts for owner confirmation.</item-1>
+    <item-2>Bridge doc records pinned commit, MIT attribution, read-only/no-exec method, container/model guidance, no auto-install/core dependency, and that AI review is not trust/V-M evidence or human pentest.</item-2>
+    <item-3>Scoped audit covers the 15 units/39 src files; raw reports are private; Qwen4 different-family review is recorded honestly; second check/cross-unit gaps are disclosed; all confirmed findings triaged/fixed or accepted.</item-3>
+    <item-4>Tests remain green; no shell/write/network tools are exposed to the reviewer; no raw unfixed findings or secrets are committed.</item-4>
+    <item-5>V-M-CI has scenario/evidence; no new module/CLI/MCP/runtime dependency; Phase-11 and prior guarantees unchanged.</item-5>
+    <item-6>Human pentest/dynamic independent verification and external adoption remain NOT PERFORMED; Phase-6 stays pending; release v4.33.0 after human trust.</item-6>
+  </acceptance-gates>
+
+  <verification-surface>
+    <item-1>V-M-CI scenario-7 (security audit bridge/threat model/private scoped audit) + evidence; existing test/grace-ci.test.ts unchanged; no new test files unless an audit fix requires one.</item-1>
+  </verification-surface>
+
+  <deliverables>
+    <item-1>docs/security/threat-model.md; SECURITY/security-self-audit links; docs/harness/security-audit-skill.md; THIRD_PARTY_NOTICES entry; V-M-CI update; Phase-12 decisions/reviews; private audit reports under .mygrace/security-audit/.</item-1>
+    <item-2>Sanitized audit summary with counts/triage; fixes/tests for confirmed findings or accepted-risk entries; release v4.33.0 and local install.</item-2>
+  </deliverables>
+
+  <risks>
+    <item-1>Qwen4 is a weaker/different-family model and cannot use tools; packets include files, but cross-file facts may be missed; second check/cross-unit may be partial and must be disclosed.</item-1>
+    <item-2>AI findings may be false positives/negatives; do not auto-fix without code review; raw findings must remain private.</item-2>
+    <item-3>Audit may surface real defects requiring code changes and new trust cycle; if too large, fix high/critical and record accepted/planned items rather than shipping unreviewed patches.</item-3>
+    <item-4>No human pentest or external adoption; Phase-6 remains pending; do not overclaim closure.</item-4>
+  </risks>
+</Phase-12>

@@ -3,7 +3,7 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "MyGRACE — MyGRACE",
-    "subtitle": "42 modules · 166 dependencies · 42 verifications",
+    "subtitle": "42 modules · 167 dependencies · 42 verifications",
     "output": "architecture.html",
     "quality_profile": "standard"
   },
@@ -916,8 +916,8 @@
       "dot": "cyan",
       "title": "Graph",
       "items": [
-        "42 modules · 166 declared dependencies",
-        "38 primary edges drawn · 11 phases · 42 verifications"
+        "42 modules · 167 declared dependencies",
+        "38 primary edges drawn · 12 phases · 42 verifications"
       ]
     },
     {
@@ -925,7 +925,7 @@
       "title": "Verification",
       "items": [
         "42/42 modules reference a verification file",
-        "56 declared test files"
+        "57 declared test files"
       ]
     },
     {

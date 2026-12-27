@@ -8,9 +8,9 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { cloneDefault } from "../src/grace-config";
 import type { MyGraceConfig } from "../src/grace-config";
 import { EXIT } from "../src/grace-errors";
@@ -274,6 +274,75 @@ describe("resolveIntegration", () => {
     }
   });
 
+  posixTest("repository-relative config bins are refused as unverified and never executed", () => {
+    const root = makeDir();
+    const tools = join(root, "tools");
+    mkdirSync(tools, { recursive: true });
+    const marker = join(root, "executed.txt");
+    writeFileSync(
+      join(tools, "octocode"),
+      `#!/bin/sh\necho ran > '${marker}'\necho 'octocode 0.29.2'\n`,
+      { encoding: "utf-8", mode: 0o755 }
+    );
+    try {
+      const status = resolveIntegration("octocode", configWith("./tools/octocode"), root, emptyEnv());
+      expect(status.available).toBe(false);
+      expect(status.supported).toBe(false);
+      expect(status.bin).toBeNull();
+      expect(status.source).toBeNull();
+      expect(status.version).toBeNull();
+      expect(status.hint).toContain("relative");
+      expect(status.hint).toContain("unverified");
+      expect(status.hint).toContain(INTEGRATION_ENV.octocodeBin);
+      expect(existsSync(marker)).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  posixTest("env override keeps resolving relative operator paths against the project root", () => {
+    const root = makeDir();
+    const tools = join(root, "tools");
+    mkdirSync(tools, { recursive: true });
+    writeFileSync(join(tools, "octocode"), "#!/bin/sh\necho 'octocode 0.29.2'\n", {
+      encoding: "utf-8",
+      mode: 0o755,
+    });
+    try {
+      const status = resolveIntegration(
+        "octocode",
+        cloneDefault(),
+        root,
+        emptyEnv({ [INTEGRATION_ENV.octocodeBin]: "./tools/octocode" })
+      );
+      expect(status.available).toBe(true);
+      expect(status.supported).toBe(true);
+      expect(status.source).toBe("env");
+      expect(status.version).toBe("0.29.2");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  posixTest("a refused relative config bin falls back to an operator PATH executable", () => {
+    const root = makeDir();
+    const fake = makeFakeOctocode({ version: "0.29.2" });
+    try {
+      const status = resolveIntegration(
+        "octocode",
+        configWith("./tools/missing-octocode"),
+        root,
+        emptyEnv({ PATH: dirname(fake.bin) })
+      );
+      expect(status.available).toBe(true);
+      expect(status.source).toBe("path");
+      expect(status.version).toBe("0.29.2");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      fake.cleanup();
+    }
+  });
+
   posixTest("enabled:true makes a missing tool a warning, not info", () => {
     const root = makeDir();
     try {
@@ -472,6 +541,24 @@ describe("archify integration", () => {
       rmSync(dshHome, { recursive: true, force: true });
       rmSync(root, { recursive: true, force: true });
       fake.cleanup();
+    }
+  });
+
+  test("a repository-relative archify config bin is refused as unverified", () => {
+    const root = makeDir();
+    try {
+      const config = cloneDefault();
+      config.integrations.archify.bin = "./skills/archify/bin/archify.mjs";
+      const status = resolveIntegration("archify", config, root, emptyEnv());
+      expect(status.available).toBe(false);
+      expect(status.supported).toBe(false);
+      expect(status.bin).toBeNull();
+      expect(status.source).toBeNull();
+      expect(status.hint).toContain("relative");
+      expect(status.hint).toContain("unverified");
+      expect(status.hint).toContain(INTEGRATION_ENV.archifyBin);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 

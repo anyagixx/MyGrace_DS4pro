@@ -3,10 +3,11 @@
   <test-files>
     <file>test/grace-lint-strict.test.ts</file>
     <file>test/grace-index.test.ts</file>
+    <file>test/grace-lint.test.ts</file>
   </test-files>
 
   <module-checks>
-    <check-1>bun test test/grace-lint-strict.test.ts test/grace-index.test.ts</check-1>
+    <check-1>bun test test/grace-lint-strict.test.ts test/grace-index.test.ts test/grace-lint.test.ts</check-1>
   </module-checks>
 
   <scenarios>

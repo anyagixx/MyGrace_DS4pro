@@ -66,6 +66,8 @@
 //          MODULE_CONTRACT fields or block markers (the analysis normalises line endings).
 //   Requirement integrity — duplicate <UC-...> ids in docs/requirements.xml are reported as
 //          DUPLICATE_REQUIREMENT_ID; structural XML keeps comments/other tags out.
+//   2026-12-27 — security audit: feature-map scenario paths are validated and
+//          contained inside the project root before any existence probe.
 // END_CHANGE_SUMMARY
 
 import { createHash } from "node:crypto";
@@ -1607,7 +1609,25 @@ export function lintFeatureMaps(root: string): LintIssue[] {
         }));
       } else {
         const scenarioPath = scenarioRef[1]!.trim();
-        if (!existsSync(join(root, scenarioPath))) {
+        let scenarioFile: string;
+        try {
+          scenarioFile = resolveWithin(
+            root,
+            assertSafeRelativePath(scenarioPath, "feature-map scenario path"),
+            "feature-map scenario path"
+          );
+        } catch {
+          issues.push(
+            finding(
+              "error",
+              "PATH_UNSAFE",
+              `${rel}: scenario "${scenarioPath}" is not a safe project-relative path`,
+              { file: rel, hint: "Scenario references must stay inside the project root." }
+            )
+          );
+          continue;
+        }
+        if (!existsSync(scenarioFile)) {
           issues.push(finding("error", "FEATURE_MAP_SCENARIO_MISSING", `${rel}: scenario "${scenarioPath}" does not exist`, { file: rel }));
         }
       }

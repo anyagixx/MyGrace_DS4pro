@@ -3,7 +3,7 @@
   "diagram_type": "workflow",
   "meta": {
     "title": "MyGRACE — MyGRACE delivery plan",
-    "subtitle": "11 phases · 101 steps",
+    "subtitle": "12 phases · 104 steps",
     "output": "workflow.html"
   },
   "lanes": [
@@ -20,16 +20,16 @@
       "label": "Phase-11 · Final Qwen4/Octocode/upstream evidence"
     },
     {
+      "id": "phase-12",
+      "label": "Phase-12 · Threat model and security audit"
+    },
+    {
       "id": "phase-2",
       "label": "Phase-2 · Documentation and dogfooding"
     },
     {
       "id": "phase-3",
-      "label": "Phase-3 · Scale and agent workflows"
-    },
-    {
-      "id": "phase-4",
-      "label": "6 more phases"
+      "label": "7 more phases"
     }
   ],
   "nodes": [
@@ -61,30 +61,30 @@
       "width": 300
     },
     {
+      "id": "node-phase-12",
+      "lane": "phase-12",
+      "col": 4,
+      "type": "backend",
+      "label": "Threat model and security audit",
+      "sublabel": "3 steps · done",
+      "width": 300
+    },
+    {
       "id": "node-phase-2",
       "lane": "phase-2",
-      "col": 4,
+      "col": 5,
       "type": "backend",
       "label": "Documentation and dogfooding",
       "sublabel": "5 steps · done",
       "width": 300
     },
     {
-      "id": "node-phase-3",
+      "id": "node-phase-3-more",
       "lane": "phase-3",
       "col": 5,
       "type": "backend",
-      "label": "Scale and agent workflows",
-      "sublabel": "8 steps · done",
-      "width": 300
-    },
-    {
-      "id": "node-phase-4-more",
-      "lane": "phase-4",
-      "col": 5,
-      "type": "backend",
-      "label": "6 more phases",
-      "sublabel": "Phase-4, Phase-5, Phase-6, Phase-7, Phase-8, Phase-9",
+      "label": "7 more phases",
+      "sublabel": "Phase-3, Phase-4, Phase-5, Phase-6, Phase-7, Phase-8, Phase-9",
       "width": 300
     }
   ],
@@ -106,21 +106,21 @@
     {
       "id": "edge-3",
       "from": "node-phase-11",
-      "to": "node-phase-2",
+      "to": "node-phase-12",
       "fromSide": "bottom",
       "toSide": "top"
     },
     {
       "id": "edge-4",
-      "from": "node-phase-2",
-      "to": "node-phase-3",
+      "from": "node-phase-12",
+      "to": "node-phase-2",
       "fromSide": "bottom",
       "toSide": "top"
     },
     {
       "id": "edge-5",
-      "from": "node-phase-3",
-      "to": "node-phase-4-more",
+      "from": "node-phase-2",
+      "to": "node-phase-3-more",
       "fromSide": "bottom",
       "toSide": "top"
     }
@@ -130,8 +130,8 @@
       "dot": "cyan",
       "title": "Plan",
       "items": [
-        "11 phases · 101 steps",
-        "6 phases aggregated into the last node"
+        "12 phases · 104 steps",
+        "7 phases aggregated into the last node"
       ]
     },
     {
@@ -141,6 +141,7 @@
         "Phase-1: done",
         "Phase-10: done",
         "Phase-11: done",
+        "Phase-12: done",
         "Phase-2: done",
         "Phase-3: done",
         "Phase-4: done",

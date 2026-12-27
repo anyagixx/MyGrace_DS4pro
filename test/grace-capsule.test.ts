@@ -393,6 +393,46 @@ describe("capsule lifecycle", () => {
     }
   });
 
+  test("continue rejects traversal and malformed run ids before reading state", async () => {
+    const fixture = makeFixture();
+    try {
+      const capsulesState = join(fixture.root, ".mygrace", "capsules");
+      mkdirSync(capsulesState, { recursive: true });
+      const outside = join(capsulesState, "outside.json");
+      const original = JSON.stringify({
+        schemaVersion: 1,
+        runId: "run-outside-000000",
+        capsuleName: "daily",
+        capsuleHash: "0".repeat(64),
+        root: fixture.root,
+        bindings: {},
+        nextIndex: 1,
+        status: "waiting",
+        steps: [],
+        createdAt: new Date().toISOString(),
+      });
+      writeFileSync(outside, original);
+      for (const bad of [
+        "../outside",
+        "../../outside",
+        "/etc/passwd",
+        "run-abc-12345",
+        "run-abc-1234567",
+        "run-ABC-123456",
+        "run-abc-12345g",
+      ]) {
+        const result = await runSub("continue", { runId: bad, path: fixture.root, format: "json" });
+        expect(result.exit).toBe(2);
+        const envelope = JSON.parse(result.stdout) as { error?: { code?: string } };
+        expect(envelope.error?.code).toBe("USAGE");
+      }
+      expect(existsSync(outside)).toBe(true);
+      expect(readFileSync(outside, "utf-8")).toBe(original);
+    } finally {
+      fixture.cleanup();
+    }
+  });
+
   posixTest("module binding is required and validated", async () => {
     const fixture = makeFixture({
       capsule: capsule({

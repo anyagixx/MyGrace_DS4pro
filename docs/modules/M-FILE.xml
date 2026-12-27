@@ -27,6 +27,7 @@
   </contract>
 
   <notes>
+    <note-9>v4.33.0: `inspect file show` intentionally allows any local path ("absolute paths win"); treated as local-operator capability; MCP show_file relative-path gap recorded as residual.</note-9>
     <note-1>Block pairing printed here is name-aware, matching lint exactly.</note-1>
     <note-2>Legacy === MODULE_CONTRACT === markers are still recognized for older files.</note-2>
     <note-3>Read-only: no repository mutation.</note-3>

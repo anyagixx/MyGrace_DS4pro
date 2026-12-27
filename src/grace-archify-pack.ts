@@ -31,6 +31,8 @@
 //   validation, staged atomic install with per-skill markers, legal metadata and
 //   `bin/mygrace-archify.mjs` wrapper (update checks disabled), idempotent reinstall,
 //   unmanaged/wrong-version refusal and managed-only uninstall; status helper.
+//   Security audit — reject non-regular tar entries (symlinks/hardlinks/devices/
+//   FIFOs) via verbose listing and verify extracted staging tree containment.
 // END_CHANGE_SUMMARY
 
 import { spawnSync } from "node:child_process";
@@ -39,15 +41,19 @@ import {
   copyFileSync,
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
+import type { Stats } from "node:fs";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 // START_BLOCK_CONSTANTS
 export const ARCHIFY_PACK_VERSION = "3.4.0";
@@ -283,6 +289,19 @@ function parseTarListing(stdout: string): string[] {
   return entries;
 }
 
+/** Reject non-regular/non-directory entries from a verbose `tar -tvzf` listing. */
+function validateVerboseArchiveEntries(stdout: string): string | null {
+  for (const raw of stdout.split(/\r?\n/u)) {
+    const line = raw.replace(/\r$/u, "");
+    if (line.trim() === "") continue;
+    const type = line[0] ?? "";
+    if (type !== "-" && type !== "d") {
+      return `Refusing to extract Archify archive entry with unsupported type "${type === "" ? "?" : type}" (symlinks, hardlinks, devices and FIFOs are not allowed): ${line.slice(0, 200)}`;
+    }
+  }
+  return null;
+}
+
 function unsafeArchiveEntryReason(entry: string): string | null {
   if (entry.startsWith("/") || entry.startsWith("\\") || /^[A-Za-z]:/u.test(entry)) return "absolute path";
   const segments = entry.split(/[\\/]/u);
@@ -307,6 +326,62 @@ function validateArchiveEntries(entries: readonly string[]): string | null {
   for (const required of ["archify/SKILL.md", "archify-pr/SKILL.md"]) {
     if (!entries.includes(required)) {
       return `Archify archive is missing required entry "${required}".`;
+    }
+  }
+  return null;
+}
+
+function isContainedPath(root: string, candidate: string): boolean {
+  const rel = relative(root, candidate);
+  return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+}
+
+/** Return a problem message when the extracted staging tree contains links, special files or escapes. */
+function unsafeStagedTreeReason(staging: string): string | null {
+  const root = resolve(staging);
+  let realRoot: string;
+  try {
+    realRoot = realpathSync(root);
+  } catch (error) {
+    return `Cannot inspect extracted Archify staging directory: ${errorMessage(error)}`;
+  }
+  const pending = [realRoot];
+  while (pending.length > 0) {
+    const dir = pending.pop() as string;
+    let names: string[];
+    try {
+      names = readdirSync(dir);
+    } catch (error) {
+      return `Cannot inspect extracted Archify archive: ${errorMessage(error)}`;
+    }
+    for (const name of names) {
+      const entry = join(dir, name);
+      let info: Stats;
+      try {
+        info = lstatSync(entry);
+      } catch (error) {
+        return `Cannot inspect extracted Archify archive entry "${name}": ${errorMessage(error)}`;
+      }
+      const displayPath = relative(root, entry);
+      if (info.isSymbolicLink()) {
+        return `Refusing to install extracted symlink "${displayPath}" from the Archify archive.`;
+      }
+      if (!info.isDirectory() && !info.isFile()) {
+        return `Refusing to install extracted special file "${displayPath}" from the Archify archive.`;
+      }
+      if (info.isFile() && info.nlink > 1) {
+        return `Refusing to install hard-linked file "${displayPath}" from the Archify archive.`;
+      }
+      let realEntry: string;
+      try {
+        realEntry = realpathSync(entry);
+      } catch (error) {
+        return `Cannot resolve extracted Archify path "${displayPath}": ${errorMessage(error)}`;
+      }
+      if (!isContainedPath(realRoot, realEntry)) {
+        return `Refusing to install extracted Archify path "${displayPath}" because it resolves outside the staging directory.`;
+      }
+      if (info.isDirectory()) pending.push(realEntry);
     }
   }
   return null;
@@ -340,9 +415,23 @@ function verifyArchive(archive: string, problems: ArchifyPackProblem[]): boolean
     maxBuffer: 16 * 1024 * 1024,
   });
   const listingSucceeded = listing.error === undefined && listing.status === 0;
-  const entriesProblem = listingSucceeded
+  const nameListingProblem = listingSucceeded
     ? validateArchiveEntries(parseTarListing(listing.stdout ?? ""))
     : null;
+  const typeListing = listingSucceeded
+    ? spawnSync("tar", ["-tvzf", archive], {
+        encoding: "utf-8",
+        timeout: ARCHIFY_TAR_TIMEOUT_MS,
+        windowsHide: true,
+        maxBuffer: 16 * 1024 * 1024,
+      })
+    : null;
+  const typeListingSucceeded =
+    typeListing !== null && typeListing.error === undefined && typeListing.status === 0;
+  const typeProblem = typeListingSucceeded && typeListing !== null
+    ? validateVerboseArchiveEntries(typeListing.stdout ?? "")
+    : null;
+  const entriesProblem = nameListingProblem ?? typeProblem;
 
   if (digest !== ARCHIFY_PACK_ARCHIVE_SHA256) {
     if (entriesProblem !== null) {
@@ -378,6 +467,25 @@ function verifyArchive(archive: string, problems: ArchifyPackProblem[]): boolean
       problems,
       "ARCHIFY_PACK_INVALID_ARCHIVE",
       `Cannot list Archify archive "${archive}": ${detail}.`,
+      "The archive may be corrupt; reinstall mygrace-cli or pass the pinned archive; nothing was installed."
+    );
+    return false;
+  }
+  if (typeListing !== null && typeListing.error !== undefined) {
+    pushProblem(
+      problems,
+      "ARCHIFY_PACK_EXTRACT_FAILED",
+      `Cannot run tar to inspect Archify archive entry types: ${typeListing.error.message}`,
+      "Ensure `tar` is available on PATH; no Archify files were installed."
+    );
+    return false;
+  }
+  if (typeListing !== null && typeListing.status !== 0) {
+    const detail = (typeListing.stderr ?? "").trim() || "tar failed";
+    pushProblem(
+      problems,
+      "ARCHIFY_PACK_INVALID_ARCHIVE",
+      `Cannot list Archify archive entry types "${archive}": ${detail}.`,
       "The archive may be corrupt; reinstall mygrace-cli or pass the pinned archive; nothing was installed."
     );
     return false;
@@ -528,6 +636,16 @@ export function installArchifyPack(
         "ARCHIFY_PACK_EXTRACT_FAILED",
         `Cannot extract Archify archive: ${detail}`,
         "Ensure `tar` is available and the mygrace-cli package is complete; no Archify files were installed."
+      );
+      return;
+    }
+    const unsafeTree = unsafeStagedTreeReason(staging);
+    if (unsafeTree !== null) {
+      pushProblem(
+        problems,
+        "ARCHIFY_PACK_INVALID_ARCHIVE",
+        unsafeTree,
+        "Only regular files and directories inside the pinned Archify pack are allowed; nothing was installed."
       );
       return;
     }

@@ -228,6 +228,18 @@
       <RelatedModules>M-CODE-MEMORY,M-CODE-GRAPH,M-SUPPLY</RelatedModules>
     </UC-022>
 
+
+    <UC-023>
+      <Title>Threat model and scoped AI-assisted security audit</Title>
+      <Actor>Maintainer/owner and a read-only security-audit reviewer</Actor>
+      <Action>Writes an owner-reviewable threat model in the Cloudflare security-audit-skill format, records a bridge to the optional external audit skill, and runs a scoped security audit of src/ using read-only review packets with Qwen4 Max as a different-family model; findings are triaged/fixed or accepted, raw reports stay private, and no runtime/integration dependency is added.</Action>
+      <Goal>Turn the available security-audit methodology into concrete MyGRACE security evidence without claiming human pentest, dynamic verification or external adoption.</Goal>
+      <Preconditions>Owner approval for the audit, threat model draft, Qwen4 direct access already verified, Cloudflare security-audit-skill pinned at commit ff8913c in /tmp, no target code execution, raw reports not committed, Linux-amd64 only.</Preconditions>
+      <AcceptanceCriteria>A THREAT-MODEL.md (docs/security/threat-model.md) in the skill format with principals, assets, wanted/not-wanted, validation, surfaces/invariants and explicit (assumed) owner facts; docs/harness/security-audit-skill.md records source/commit/MIT attribution, read-only methodology, container/credential guidance, no core dependency/no auto-install, and that findings are AI leads not V-M/trust evidence; scoped audit of src/ (15 units/39 files) uses the skill planner + read-only review via Qwen4 Max (different family, no shell/tool execution) with second check/cross-unit where feasible; raw report/findings kept private under .mygrace/security-audit/ or /tmp and not committed; confirmed findings triaged/fixed with tests or explicitly accepted; sanitized summary in Phase-12 review/decisions; diff-review CI is documented as optional and not activated without a model credential/harness; Qwen/Claude/other AI audits are not claimed as human pentest/independent dynamic verification/Phase-6; V-M-CI updated; lint/frozen/verify/ci green after human trust; Phase-12 closed/frozen and v4.33.0 released.</AcceptanceCriteria>
+      <Priority>high</Priority>
+      <RelatedModules>M-CI</RelatedModules>
+    </UC-023>
+
   </UseCases>
 
   <NonGoals>

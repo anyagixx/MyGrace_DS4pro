@@ -54,6 +54,55 @@ describe("validateXml()", () => {
   });
 });
 
+// ─── entity hardening ──────────────────────────────────────────────────
+
+describe("DOCTYPE and entity handling", () => {
+  test("rejects DOCTYPE declarations before internal entities can expand", () => {
+    const bomb = [
+      '<?xml version="1.0"?>',
+      "<!DOCTYPE lolz [",
+      '  <!ENTITY lol "lol">',
+      '  <!ENTITY lol1 "&lol;&lol;&lol;&lol;">',
+      '  <!ENTITY lol2 "&lol1;&lol1;&lol1;&lol1;">',
+      "]>",
+      "<GraphIndex>&lol2;</GraphIndex>",
+    ].join("\n");
+    const issue = validateXml(bomb);
+    expect(issue).not.toBeNull();
+    expect(issue?.message).toContain("DOCTYPE");
+    expect(issue?.line).toBe(2);
+    expect(issue?.column).toBe(1);
+
+    expect(() => parseXml(bomb)).toThrow(XmlError);
+    const tried = tryParseXml(bomb, "bomb.xml");
+    expect(tried.ok).toBe(false);
+    if (!tried.ok) {
+      expect(tried.issue.message).toContain("entity expansion");
+    }
+  });
+
+  test("rejects even a DOCTYPE without an internal subset", () => {
+    const issue = validateXml('<!DOCTYPE GraphIndex SYSTEM "graph.dtd">\n<GraphIndex />');
+    expect(issue?.message).toContain("DOCTYPE");
+  });
+
+  test("still decodes predefined entities and ignores DOCTYPE-like text in comments/CDATA", () => {
+    const source = [
+      '<GraphIndex project="P">',
+      '  <!-- <!DOCTYPE x [<!ENTITY y "z">]> -->',
+      "  <note><![CDATA[<!DOCTYPE y>]]></note>",
+      '  <purpose>Handle &quot;login&quot; &amp; sessions</purpose>',
+      "</GraphIndex>",
+    ].join("\n");
+    expect(validateXml(source)).toBeNull();
+    const document = parseXml(source);
+    const note = findElements(document, (element) => element.tag === "note")[0];
+    const purpose = findElements(document, (element) => element.tag === "purpose")[0];
+    expect(textOf(note!)).toBe("<!DOCTYPE y>");
+    expect(textOf(purpose!)).toBe('Handle "login" & sessions');
+  });
+});
+
 // ─── structural parsing ─────────────────────────────────────────────────
 
 describe("parseXml()", () => {

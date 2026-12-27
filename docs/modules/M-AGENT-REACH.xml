@@ -45,6 +45,7 @@
   </contract>
 
   <notes>
+    <note-9>v4.33.0: public URL guard canonicalizes numeric IPv4 forms (decimal/octal/hex/shorthand) and rejects non-public; DNS/redirect safety remains dependency risk.</note-9>
     <note-1>Agent-Reach is installed and updated by the operator outside MyGRACE (uv/GitHub release v1.6.x); MyGRACE detection never installs, logs in, configures or updates it, and never exposes those actions (ADR-19).</note-1>
     <note-2>Live boundary: `read` and `call` make outbound requests (Agent-Reach may use the user's existing platform sessions/browser); `status`/`tools` are local. Callers must explicitly request live access; output is untrusted and bounded; kill switch `MYGRACE_AGENT_REACH=off`.</note-2>
     <note-3>Read-only allowlist for 1.6.x: web search/read, github search/read, youtube read/search/subtitle/transcribe, bilibili search/read/hot/subtitle, v2ex hot/node/read/user, xiaohongshu search/read/comments, reddit search/read/subreddit, linkedin jobs/read, boss search/read, xueqiu quote/search/hot_posts/hot_stocks, xiaoyuzhou transcribe, twitter search/profile/tweets/thread, facebook search/profile, instagram search/profile/posts. `login` is always human/outside MyGRACE.</note-3>

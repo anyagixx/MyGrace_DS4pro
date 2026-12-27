@@ -12,7 +12,7 @@
  *     + trace/impact/next/projects = 21; docs are updated by the docs owner);
  *   - successful calls (status, lint, show_module) on examples/demo-store;
  *   - `mygrace_trust` is read-only and never writes trust; a disposable copy is
- *     never mutated; `mygrace_verify` has no MCP unsafe-command bypass;
+ *     never mutated; `mygrace_verify`/`mygrace_ci` expose no trust or unsafe-command bypass;
  *   - `path` omitted → server working directory; `MYGRACE_PROJECT_ROOT` fallback;
  *   - structured errors for missing/typed/enum/unknown arguments, with no
  *     `undefined` ever reaching the CLI (`docs/modules/undefined.xml` regression);
@@ -395,13 +395,34 @@ describe("MCP argument validation", () => {
     ]);
   });
 
-  test("neither mygrace_verify nor mygrace_ci exposes the unsafe-command override over MCP", () => {
+  test("neither mygrace_verify nor mygrace_ci exposes the trust or unsafe-command overrides over MCP", () => {
     const verifyTool = getToolDefinition("mygrace_verify")!;
     expect(verifyTool.inputSchema.properties.allowUnsafeCommands).toBeUndefined();
+    expect(verifyTool.inputSchema.properties.allowCommands).toBeUndefined();
     expect(buildToolCommand("mygrace_verify", { path: P, module: "M-A" })).toEqual(["verify", "--path", P, "--module", "M-A"]);
     const ciTool = getToolDefinition("mygrace_ci")!;
     expect(ciTool.inputSchema.properties.allowUnsafeCommands).toBeUndefined();
+    expect(ciTool.inputSchema.properties.allowCommands).toBeUndefined();
     expect(buildToolCommand("mygrace_ci", { path: P })).toEqual(["ci", "--path", P]);
+    expect(buildToolCommand("mygrace_ci", { path: P, tests: true })).toEqual(["ci", "--path", P, "--tests"]);
+    // Even a direct (unvalidated) builder call cannot inject the CLI-only opt-in.
+    expect(buildToolCommand("mygrace_ci", { path: P, tests: true, allowCommands: true })).toEqual([
+      "ci", "--path", P, "--tests",
+    ]);
+
+    const rejectedCi = validateToolArgs("mygrace_ci", { path: P, tests: true, allowCommands: true });
+    expect(rejectedCi.ok).toBe(false);
+    if (!rejectedCi.ok) {
+      expect(rejectedCi.issues).toContainEqual({
+        field: "allowCommands",
+        message: "unknown argument for mygrace_ci",
+      });
+    }
+    const rejectedVerify = validateToolArgs("mygrace_verify", { path: P, allowCommands: true });
+    expect(rejectedVerify.ok).toBe(false);
+    if (!rejectedVerify.ok) {
+      expect(rejectedVerify.issues.some((issue) => issue.field === "allowCommands")).toBe(true);
+    }
   });
 
   test("show_file accepts the canonical `file` and the deprecated `path` alias", () => {
@@ -1215,6 +1236,16 @@ describe("MCP in-process failure formatting", () => {
         expect(resultText(unknown)).toContain("UNKNOWN_TOOL");
         expect(unknown.structuredContent?.error?.code).toBe("UNKNOWN_TOOL");
 
+        // mygrace_ci must not accept the CLI-only trust opt-in: rejected before spawn.
+        const allowCommands = (await client.callTool({
+          name: "mygrace_ci",
+          arguments: { path: dir, tests: true, allowCommands: true },
+        })) as CapturedResult;
+        expect(allowCommands.isError).toBe(true);
+        expect(resultText(allowCommands)).toContain("INVALID_TOOL_ARGUMENTS");
+        expect(resultText(allowCommands)).toContain("allowCommands");
+        expect(allowCommands.structuredContent?.error?.code).toBe("INVALID_TOOL_ARGUMENTS");
+
         const conflict = (await client.callTool({
           name: "mygrace_show_file",
           arguments: { file: "AGENTS.md", path: "README.md", projectRoot: dir },
@@ -1224,7 +1255,7 @@ describe("MCP in-process failure formatting", () => {
         expect(text).toContain("MYGRACE_MAPPING_FAILED");
         expect(text).toContain("must match");
         expect(conflict.structuredContent?.error?.code).toBe("MYGRACE_MAPPING_FAILED");
-        for (const result of [badType, unknown, conflict]) {
+        for (const result of [badType, unknown, allowCommands, conflict]) {
           expect(resultText(result)).not.toContain("SHOULD-NOT-RUN");
         }
       });

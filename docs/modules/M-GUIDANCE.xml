@@ -33,6 +33,7 @@
   </contract>
 
   <notes>
+    <note-9>v4.33.0: local guidance pack/guide paths are realpath-contained in the real project/pack dir; symlink escapes refused.</note-9>
     <note-1>CLI packs follow the Modern Web Guidance search/retrieve protocol but are not tied to it.</note-1>
     <note-2>Local guide files are read only inside the pack directory; traversal is rejected.</note-2>
     <note-3>mygrace.guidance-lock.json records local SHA-256, CLI command hashes/versions, optional package digests and opt-in npm registry metadata; optional Ed25519 signature attests the lockfile. Enforced automatically.</note-3>

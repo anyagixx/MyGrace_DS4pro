@@ -35,6 +35,7 @@
   </contract>
 
   <notes>
+    <note-9>v4.33.0: internal-entity DOCTYPE declarations refused; finite entity expansion limits; valid XML/predefined entities unchanged.</note-9>
     <note-1>Comments, CDATA wrappers and processing instructions are not elements, so template examples never leak into results.</note-1>
     <note-2>Attribute quoting, attribute values containing &gt; or quotes, and Phase-1a names are handled by the parser, not by regexes.</note-2>
     <note-3>Every reader in MyGRACE (indexes, entities, MCP payloads) goes through this module so behaviour cannot drift.</note-3>

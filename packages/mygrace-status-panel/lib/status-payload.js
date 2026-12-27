@@ -23,9 +23,10 @@
  *     XML parsing in the panel);
  *   - `trust` mirrors ADR-1's precedence for a read-only observer:
  *     `mygrace.config.json` `allowCommands:true` → via "config", else a current
- *     `.mygrace/trust.json` (hashes of docs/modules/*.xml,
- *     docs/verification/*.xml and the config match) → via "trust", else
- *     `{authorized:false, via:null}`.
+ *     `.mygrace/trust.json` (semantic command-declaration hashes of
+ *     docs/modules/*.xml + docs/verification/*.xml and raw-byte hash of the
+ *     config match, exactly like `commandSourceHash()` in src/grace-test.ts)
+ *     → via "trust", else `{authorized:false, via:null}`.
  *
  * Pure JS (no build step, node builtins only) so DSH can load it from a
  * profile-installed package. JSDoc carries the contract.
@@ -47,6 +48,8 @@
 //   createCliRunner()           — async execFile runner with timeout/abort/ENOENT classification
 //   parseStatusOutput()         — validate/normalize `mygrace status --format json`
 //   readTrustState()            — ADR-1 observer trust: {authorized, via} | null
+//   parseXmlDocument()          — minimal validating XML reader for semantic trust hashes
+//   commandSourceHash()         — semantic declaration hash (raw bytes for config/malformed XML)
 //   buildStatusPayload()        — the pure entry point used by the host route and the tests
 // END_MODULE_MAP
 
@@ -62,6 +65,10 @@
 //   v4.22.0: workspace/worktree-aware query roots: ?path= accepts the active
 //   session cwd, walks up to the nearest docs/graph-index.xml, and reports a
 //   clear error for missing or non-MyGRACE directories (UC-012).
+//   v4.32.1: readTrustState() mirrors the semantic trust format from
+//   src/grace-test.ts (canonical <module-checks> + verification <test-files>
+//   declaration hashes; config and malformed XML stay raw bytes), so real
+//   `mygrace trust` records are recognized instead of appearing stale.
 // END_CHANGE_SUMMARY
 
 import { execFile } from "node:child_process";
@@ -519,7 +526,7 @@ function collectXmlFiles(dir) {
       files.push(...collectXmlFiles(fullPath));
       continue;
     }
-    if (entry.isFile() && entry.name.endsWith(".xml")) files.push(fullPath);
+    if (entry.isFile() && entry.name.toLowerCase().endsWith(".xml")) files.push(fullPath);
   }
   return files;
 }
@@ -552,7 +559,402 @@ function safeRelativePath(value) {
 }
 
 /**
+ * True for verification sources (`docs/verification/`), the only XML sources
+ * whose `<test-files>` entries become executed argv components.
+ * @param {string} relativePath
+ * @returns {boolean}
+ */
+function isVerificationSource(relativePath) {
+  return relativePath.split("\\").join("/").startsWith("docs/verification/");
+}
+
+// ── Pure-JS semantic declaration hashing (mirrors src/grace-test.ts) ────
+//
+// `src/grace-test.ts` does NOT hash the bytes of XML command sources. It hashes
+// the *executable declaration*: normalized `<module-checks>` commands plus the
+// verification `<test-files>` entries with their planned flag, serialized as
+// canonical JSON and prefixed with `declaration\n`. Notes, scenarios and
+// attributes outside that declaration keep trust; XML that cannot be parsed
+// (and `mygrace.config.json`, which can change the fallback `testRunner`) hashes
+// raw bytes.
+//
+// The panel ships as a dependency-free profile package, so instead of importing
+// the TypeScript `fast-xml-parser` layer it carries the small validating reader
+// below. It must agree with `fast-xml-parser` for everything that affects the
+// declaration:
+//   - elements + attributes (boolean attributes become "true"), comments and
+//     PIs are skipped, CDATA text is kept verbatim;
+//   - only the five predefined XML entities are decoded, in a single pass
+//     (numeric/unknown entities stay literal, as fast-xml-parser does here);
+//   - CRLF/CR normalize to LF; whitespace-only text nodes are dropped;
+//   - malformed XML, DOCTYPE, or a document without a root element return null
+//     so the caller falls back to hashing raw bytes (conservative, and
+//     identical to `sourceDeclaration()` returning null in src/grace-test.ts).
+
+const XML_PREDEFINED_ENTITIES = new Map([
+  ["amp", "&"],
+  ["lt", "<"],
+  ["gt", ">"],
+  ["quot", '"'],
+  ["apos", "'"],
+]);
+const XML_NAME_START = /^[A-Za-z_:\p{L}]/u;
+const XML_ENTITY_NAME = /^(?:#[0-9]+|#x[0-9A-Fa-f]+|[A-Za-z_:][A-Za-z0-9_.:-]*)$/u;
+
+/**
+ * Parse well-formed XML into the element shape used for declaration hashing.
+ *
+ * @param {string} content
+ * @returns {{elements: Array<{tag:string, attrs:Record<string,string>, children:Array<any>}>}|null}
+ *   null when the document is malformed, declares a DOCTYPE, or has no root
+ */
+function parseXmlDocument(content) {
+  const source = (content.startsWith("\uFEFF") ? content.slice(1) : content).replace(/\r\n?/gu, "\n");
+  let index = 0;
+
+  function fail() {
+    throw new SyntaxError("malformed XML");
+  }
+
+  function isWhitespace(char) {
+    return char === " " || char === "\t" || char === "\n" || char === "\r";
+  }
+
+  function skipWhitespace() {
+    let skipped = false;
+    while (index < source.length && isWhitespace(source[index])) {
+      index += 1;
+      skipped = true;
+    }
+    return skipped;
+  }
+
+  /**
+   * Decode the five predefined XML entities once.
+   *
+   * Strict mode (text nodes) rejects any `&` that is not a complete entity
+   * reference, matching XMLValidator. Attribute values are lenient like
+   * fast-xml-parser, which keeps malformed/unknown references literal.
+   */
+  function decodeEntities(raw, strict) {
+    let output = "";
+    let cursor = 0;
+    for (;;) {
+      const amp = raw.indexOf("&", cursor);
+      if (amp === -1) return output + raw.slice(cursor);
+      output += raw.slice(cursor, amp);
+      const semi = raw.indexOf(";", amp + 1);
+      const name = semi === -1 ? null : raw.slice(amp + 1, semi);
+      if (name !== null && XML_ENTITY_NAME.test(name)) {
+        const decoded = XML_PREDEFINED_ENTITIES.get(name);
+        output += decoded === undefined ? raw.slice(amp, semi + 1) : decoded;
+        cursor = semi + 1;
+        continue;
+      }
+      if (strict) fail();
+      output += "&";
+      cursor = amp + 1;
+    }
+  }
+
+  /** Tag/attribute name up to whitespace, `/`, `>` or `=`. */
+  function readName() {
+    const start = index;
+    while (index < source.length) {
+      const char = source[index];
+      if (isWhitespace(char) || char === "/" || char === ">" || char === "=") break;
+      if (char === "<" || char === "&" || char === '"' || char === "'") fail();
+      index += 1;
+    }
+    const name = source.slice(start, index);
+    if (name === "" || !XML_NAME_START.test(name)) fail();
+    return name;
+  }
+
+  function skipComment() {
+    const end = source.indexOf("-->", index + 4);
+    if (end === -1) fail();
+    index = end + 3;
+  }
+
+  function skipProcessingInstruction() {
+    const end = source.indexOf("?>", index + 2);
+    if (end === -1) fail();
+    index = end + 2;
+  }
+
+  function readCdata() {
+    const end = source.indexOf("]]>", index + 9);
+    if (end === -1) fail();
+    const raw = source.slice(index + 9, end);
+    index = end + 3;
+    return raw;
+  }
+
+  /**
+   * @returns {{element:{tag:string, attrs:Record<string,string>, children:Array<any>}, selfClosing:boolean}}
+   */
+  function parseElement() {
+    index += 1; // "<"
+    const tag = readName();
+    /** @type {Record<string,string>} */
+    const attrs = {};
+    const seen = new Set();
+    for (;;) {
+      const hadWhitespace = skipWhitespace();
+      if (index >= source.length) fail();
+      if (source.startsWith("/>", index)) {
+        index += 2;
+        return { element: { tag, attrs, children: [] }, selfClosing: true };
+      }
+      if (source[index] === ">") {
+        index += 1;
+        break;
+      }
+      if (!hadWhitespace) fail();
+      const attrName = readName();
+      if (seen.has(attrName)) fail();
+      seen.add(attrName);
+      skipWhitespace();
+      let value = "true"; // allowBooleanAttributes: String(true) === "true"
+      if (source[index] === "=") {
+        index += 1;
+        skipWhitespace();
+        const quote = source[index];
+        if (quote !== '"' && quote !== "'") fail();
+        index += 1;
+        const end = source.indexOf(quote, index);
+        if (end === -1) fail();
+        const rawValue = source.slice(index, end);
+        index = end + 1;
+        value = decodeEntities(rawValue, false);
+      }
+      attrs[attrName] = value;
+    }
+
+    /** @type {Array<any>} */
+    const children = [];
+    let buffer = "";
+    const flushText = () => {
+      if (buffer === "") return;
+      const decoded = decodeEntities(buffer, true);
+      buffer = "";
+      if (decoded.trim() !== "") children.push(decoded);
+    };
+
+    for (;;) {
+      if (index >= source.length) fail();
+      if (source.startsWith("</", index)) {
+        flushText();
+        index += 2;
+        const closing = readName();
+        skipWhitespace();
+        if (source[index] !== ">") fail();
+        index += 1;
+        if (closing !== tag) fail();
+        return { element: { tag, attrs, children }, selfClosing: false };
+      }
+      if (source.startsWith("<!--", index)) {
+        flushText();
+        skipComment();
+        continue;
+      }
+      if (source.startsWith("<![CDATA[", index)) {
+        flushText();
+        const raw = readCdata();
+        if (raw.trim() !== "") children.push(raw);
+        continue;
+      }
+      if (source.startsWith("<?", index)) {
+        flushText();
+        skipProcessingInstruction();
+        continue;
+      }
+      if (source.startsWith("<!", index)) fail();
+      if (source[index] === "<") {
+        flushText();
+        if (!XML_NAME_START.test(source[index + 1] ?? "")) fail();
+        children.push(parseElement().element);
+        continue;
+      }
+      const next = source.indexOf("<", index);
+      if (next === -1) {
+        buffer += source.slice(index);
+        index = source.length;
+        continue;
+      }
+      buffer += source.slice(index, next);
+      index = next;
+    }
+  }
+
+  try {
+    /** @type {Array<{tag:string, attrs:Record<string,string>, children:Array<any>}>} */
+    const topLevel = [];
+    // XMLValidator's reachedRoot flag: set when a non-self-closing root closes.
+    // It matters only for malformed multi-root files (see the checks below).
+    let reachedRoot = false;
+    for (;;) {
+      if (index >= source.length) break;
+      if (source[index] !== "<") {
+        const next = source.indexOf("<", index);
+        const end = next === -1 ? source.length : next;
+        const rawText = source.slice(index, end);
+        index = end;
+        if (topLevel.length === 0) {
+          // XMLValidator rejects non-whitespace text before the root element.
+          if (rawText.trim() !== "") fail();
+        } else if (reachedRoot) {
+          // After a closed root XMLValidator rejects non-whitespace text
+          // ("Extra text at the end"); entity references are allowed.
+          if (rawText.replace(/&(?:#[0-9]+|#x[0-9A-Fa-f]+|\w{1,20});/gu, "").trim() !== "") fail();
+        } else {
+          // Trailing text after a self-closing root is ignored, but validated
+          // like chardata (bare `&` etc. make the document malformed).
+          decodeEntities(rawText, true);
+        }
+        continue;
+      }
+      if (source.startsWith("<!--", index)) {
+        skipComment();
+        continue;
+      }
+      if (source.startsWith("<?", index)) {
+        skipProcessingInstruction();
+        continue;
+      }
+      if (!XML_NAME_START.test(source[index + 1] ?? "")) fail();
+      const parsed = parseElement();
+      // XMLValidator: a non-self-closing root after a closed root is
+      // "Multiple possible root nodes found" (self-closing roots slip through).
+      if (reachedRoot && !parsed.selfClosing) fail();
+      if (!parsed.selfClosing) reachedRoot = true;
+      topLevel.push(parsed.element);
+    }
+    const root = topLevel[0];
+    if (root === undefined) fail();
+    /** @type {Array<{tag:string, attrs:Record<string,string>, children:Array<any>}>} */
+    const elements = [];
+    const collect = (element) => {
+      elements.push(element);
+      for (const child of element.children) if (typeof child !== "string") collect(child);
+    };
+    collect(root);
+    return { elements };
+  } catch {
+    return null;
+  }
+}
+
+/** Direct text content of an element, trimmed (mirrors `textOf` in src/grace-xml.ts). */
+function textOfXmlElement(element) {
+  let text = "";
+  for (const child of element.children) if (typeof child === "string") text += child;
+  return text.trim();
+}
+
+/** Direct child elements (mirrors `childElements(element)`). */
+function childXmlElements(element) {
+  return element.children.filter((child) => typeof child !== "string");
+}
+
+/** Elements with the given tag anywhere in document order (mirrors `elementsWithTag`). */
+function xmlElementsWithTag(document, tag) {
+  return document.elements.filter((element) => element.tag === tag);
+}
+
+/**
+ * `<module-checks><check-N>` commands in numeric order, non-empty only
+ * (mirrors `checkCommandsOfDocument()` in src/grace-test.ts).
+ * @param {{elements: Array<any>}} document
+ * @returns {string[]}
+ */
+function checkCommandsOfXmlDocument(document) {
+  const block = xmlElementsWithTag(document, "module-checks")[0];
+  if (block === undefined) return [];
+  return childXmlElements(block)
+    .map((child, position) => ({
+      child,
+      position,
+      order: /^check-\d+$/u.test(child.tag) ? Number(child.tag.slice("check-".length)) : -1,
+    }))
+    .filter((entry) => entry.order !== -1)
+    .sort((left, right) => left.order - right.order || left.position - right.position)
+    .map((entry) => textOfXmlElement(entry.child))
+    .filter((command) => command !== "");
+}
+
+/**
+ * `<test-files><file>` entries with planned status (mirrors
+ * `testFileEntriesOfDocument()` in src/grace-test.ts).
+ * @param {{elements: Array<any>}} document
+ * @returns {Array<{path:string, planned:boolean}>}
+ */
+function testFileEntriesOfXmlDocument(document) {
+  const blocks = xmlElementsWithTag(document, "test-files");
+  const nodes =
+    blocks.length > 0
+      ? blocks.flatMap((block) => childXmlElements(block).filter((child) => child.tag === "file"))
+      : xmlElementsWithTag(document, "file");
+  /** @type {Array<{path:string, planned:boolean}>} */
+  const entries = [];
+  for (const node of nodes) {
+    const value = textOfXmlElement(node).trim();
+    if (value === "") continue;
+    const plannedAttr = String(node.attrs.planned ?? node.attrs.PLANNED ?? "").trim().toLowerCase();
+    const statusAttr = String(node.attrs.status ?? node.attrs.STATUS ?? "").trim().toLowerCase();
+    const planned = plannedAttr === "true" || plannedAttr === "yes" || plannedAttr === "1" || statusAttr === "planned";
+    entries.push({ path: value, planned });
+  }
+  return entries;
+}
+
+/**
+ * Canonical JSON for one XML command source (mirrors `canonicalDeclaration()`
+ * in src/grace-test.ts; property order is part of the hash).
+ * @param {string[]} commands
+ * @param {Array<{path:string, planned:boolean}>} testFiles
+ * @returns {string}
+ */
+function canonicalXmlDeclaration(commands, testFiles) {
+  return JSON.stringify({
+    moduleChecks: commands.map((command) => command.trim()),
+    testFiles: testFiles.map((entry) => ({ path: entry.path, planned: entry.planned })),
+  });
+}
+
+/**
+ * Hash one command-source file exactly like `commandSourceHash()` in
+ * src/grace-test.ts:
+ *   - `mygrace.config.json`: raw bytes (it can change the fallback testRunner);
+ *   - parseable XML: sha256 of `declaration\n<canonical JSON>\n`;
+ *   - malformed/unparseable XML: raw bytes (conservative fallback).
+ *
+ * @param {string} root
+ * @param {string} relativePath project-relative POSIX path
+ * @returns {string} lowercase sha256 hex digest
+ */
+function commandSourceHash(root, relativePath) {
+  const absolutePath = join(root, relativePath);
+  if (relativePath === CONFIG_FILENAME) return sha256(readFileSync(absolutePath));
+  const content = readFileSync(absolutePath, "utf-8");
+  const document = parseXmlDocument(content);
+  if (document !== null) {
+    const commands = checkCommandsOfXmlDocument(document);
+    const testFiles = isVerificationSource(relativePath) ? testFileEntriesOfXmlDocument(document) : [];
+    return sha256(`declaration\n${canonicalXmlDeclaration(commands, testFiles)}\n`);
+  }
+  return sha256(readFileSync(absolutePath));
+}
+
+/**
  * Observe ADR-1 authorization without executing anything.
+ *
+ * Mirrors `checkTrust()` in src/grace-test.ts: `mygrace.config.json`
+ * `allowCommands:true` wins; otherwise the trust record must cover every
+ * current command source with a matching hash. XML sources are compared by
+ * their semantic declaration hash (see commandSourceHash); the config file and
+ * malformed XML by raw bytes.
  *
  * @param {string} root
  * @returns {{authorized:boolean, via:"config"|"trust"|null}}
@@ -594,7 +996,7 @@ export function readTrustState(root) {
     const current = {};
     for (const relativePath of commandSourceFiles(root)) {
       const absolutePath = join(root, relativePath);
-      if (statSync(absolutePath).isFile()) current[relativePath] = sha256(readFileSync(absolutePath));
+      if (statSync(absolutePath).isFile()) current[relativePath] = commandSourceHash(root, relativePath);
     }
     const missing = Object.keys(current).filter((file) => recorded[file] === undefined);
     const stale = Object.keys(current).filter((file) => recorded[file] !== undefined && recorded[file] !== current[file]);

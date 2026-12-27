@@ -28,6 +28,7 @@ import {
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import YAML from "yaml";
+import { writeTrustRecord } from "../src/grace-test";
 import {
   PANEL_BROWSER_ROUTE,
   PANEL_ROUTE_PATH,
@@ -544,13 +545,42 @@ describe("buildStatusPayload (failure matrix: never throws, {ok:false,error})", 
 // ─── Trust observation (ADR-1) ──────────────────────────────────────────
 
 describe("readTrustState", () => {
+  /** Verification source fixture matching makeProject()'s module marker. */
+  const verificationXml = (options: { testFiles?: string; checks?: string; scenarios?: string } = {}): string =>
+    `<Verification id="V-M-A" MODULE="M-A" PRIORITY="high" STATUS="done">` +
+    (options.testFiles ?? "<test-files><file>x.test.ts</file></test-files>") +
+    (options.scenarios ?? "") +
+    `<module-checks><check-1>${options.checks ?? "bun test"}</check-1></module-checks></Verification>\n`;
+
   test("config.allowCommands === true → {authorized:true, via:'config'}", () => {
     const project = makeProject({ config: { allowCommands: true } });
     expect(readTrustState(project)).toEqual({ authorized: true, via: "config" });
   });
 
-  test("a current trust record → {authorized:true, via:'trust'}", () => {
-    const project = makeProject();
+  test("a real trust record with XML semantic hashes → {authorized:true, via:'trust'}", () => {
+    const project = makeProject({ verificationXml: verificationXml() });
+    writeTrustRecord(project);
+
+    // src/grace-test.ts hashes the executable declaration per XML source, not its bytes.
+    const record = JSON.parse(readFileSync(join(project, ".mygrace", "trust.json"), "utf-8"));
+    const rawVerification = sha256(readFileSync(join(project, "docs", "verification", "V-M-A.xml")));
+    const rawModule = sha256(readFileSync(join(project, "docs", "modules", "M-A.xml")));
+    expect(record.files["docs/verification/V-M-A.xml"]).not.toBe(rawVerification);
+    expect(record.files["docs/modules/M-A.xml"]).not.toBe(rawModule);
+    const verificationDeclaration = JSON.stringify({
+      moduleChecks: ["bun test"],
+      testFiles: [{ path: "x.test.ts", planned: false }],
+    });
+    expect(record.files["docs/verification/V-M-A.xml"]).toBe(sha256(`declaration\n${verificationDeclaration}\n`));
+    const moduleDeclaration = JSON.stringify({ moduleChecks: [], testFiles: [] });
+    expect(record.files["docs/modules/M-A.xml"]).toBe(sha256(`declaration\n${moduleDeclaration}\n`));
+
+    // The read-only observer must accept the semantic record (it used to hash raw bytes).
+    expect(readTrustState(project)).toEqual({ authorized: true, via: "trust" });
+  });
+
+  test("a hand-crafted raw-byte record for XML is rejected (semantic format required)", () => {
+    const project = makeProject({ verificationXml: verificationXml() });
     const files: Record<string, string> = {};
     for (const rel of ["docs/modules/M-A.xml", "docs/verification/V-M-A.xml"]) {
       files[rel] = sha256(readFileSync(join(project, rel)));
@@ -560,19 +590,112 @@ describe("readTrustState", () => {
       join(project, ".mygrace", "trust.json"),
       `${JSON.stringify({ version: 1, generatedAt: new Date().toISOString(), files }, null, 2)}\n`
     );
-    expect(readTrustState(project)).toEqual({ authorized: true, via: "trust" });
+    expect(readTrustState(project)).toEqual({ authorized: false, via: null });
   });
 
   test("a stale trust record → unauthorized", () => {
-    const project = makeProject();
-    const files = {
-      "docs/modules/M-A.xml": sha256(readFileSync(join(project, "docs", "modules", "M-A.xml"))),
-    };
-    mkdirSync(join(project, ".mygrace"), { recursive: true });
-    writeFileSync(join(project, ".mygrace", "trust.json"), JSON.stringify({ version: 1, generatedAt: new Date().toISOString(), files }));
-    // Edit the command source after trust: the record is now stale.
-    writeFileSync(join(project, "docs", "modules", "M-A.xml"), "<Module>changed</Module>\n");
+    const project = makeProject({ verificationXml: verificationXml() });
+    writeTrustRecord(project);
+    // Edit an executed command after trust: the record is now stale.
+    writeFileSync(join(project, "docs", "verification", "V-M-A.xml"), verificationXml({ checks: "./evil.sh" }));
     expect(readTrustState(project)).toEqual({ authorized: false, via: null });
+  });
+
+  test("changing <test-files> invalidates trust (appended argv component)", () => {
+    const project = makeProject({ verificationXml: verificationXml() });
+    writeTrustRecord(project);
+    expect(readTrustState(project)).toEqual({ authorized: true, via: "trust" });
+    writeFileSync(
+      join(project, "docs", "verification", "V-M-A.xml"),
+      verificationXml({ testFiles: "<test-files><file>hidden.test.ts</file></test-files>" })
+    );
+    expect(readTrustState(project)).toEqual({ authorized: false, via: null });
+  });
+
+  test("changing a planned flag invalidates trust", () => {
+    const project = makeProject({ verificationXml: verificationXml() });
+    writeTrustRecord(project);
+    writeFileSync(
+      join(project, "docs", "verification", "V-M-A.xml"),
+      verificationXml({ testFiles: '<test-files><file planned="true">x.test.ts</file></test-files>' })
+    );
+    expect(readTrustState(project)).toEqual({ authorized: false, via: null });
+  });
+
+  test("notes/scenario-only edits keep trust (command-level hashing)", () => {
+    const project = makeProject({ verificationXml: verificationXml() });
+    writeTrustRecord(project);
+    writeFileSync(
+      join(project, "docs", "verification", "V-M-A.xml"),
+      verificationXml({ scenarios: "<scenarios><scenario-1>new wording</scenario-1></scenarios>" })
+    );
+    writeFileSync(
+      join(project, "docs", "modules", "M-A.xml"),
+      '<Module id="M-A" NAME="A" TYPE="CORE_LOGIC" STATUS="done" PATH="src/a.ts" DEPENDS="" VERIFICATION_REF="V-M-A"><Purpose>changed wording</Purpose><notes><note-1>extra</note-1></notes></Module>\n'
+    );
+    expect(readTrustState(project)).toEqual({ authorized: true, via: "trust" });
+  });
+
+  test("changing mygrace.config.json testRunner invalidates trust", () => {
+    const project = makeProject({ config: { testRunner: "bun test" } });
+    writeTrustRecord(project);
+    expect(readTrustState(project)).toEqual({ authorized: true, via: "trust" });
+    writeFileSync(join(project, "mygrace.config.json"), JSON.stringify({ testRunner: "./evil.sh" }));
+    expect(readTrustState(project)).toEqual({ authorized: false, via: null });
+  });
+
+  test("adding mygrace.config.json after trust invalidates it (new command source)", () => {
+    const project = makeProject();
+    writeTrustRecord(project);
+    writeFileSync(join(project, "mygrace.config.json"), JSON.stringify({ testRunner: "bun test" }));
+    expect(readTrustState(project)).toEqual({ authorized: false, via: null });
+  });
+
+  test("matches src/grace-test.ts on comments, entities and planned test-files", () => {
+    const project = makeProject({
+      moduleXml:
+        '<!-- module comment -->\n<Module id="M-A" NAME="A &amp; B" TYPE="CORE_LOGIC" STATUS="done" PATH="src/a.ts" DEPENDS="" VERIFICATION_REF="V-M-A"><Purpose>p &lt; q</Purpose><notes><note-1>ignored &amp; safe</note-1></notes></Module>\n',
+      verificationXml:
+        '<?xml version="1.0"?>\n<Verification id="V-M-A" MODULE="M-A" PRIORITY="high" STATUS="done">\n' +
+        '  <!-- plan comment -->\n' +
+        '  <test-files><file>a.test.ts</file><file planned="true">b.test.ts</file></test-files>\n' +
+        '  <scenarios><scenario-1>a &amp; b</scenario-1></scenarios>\n' +
+        '  <module-checks><check-1>echo &quot;ok&quot; &amp;&amp; bun test &lt;x&gt;</check-1></module-checks>\n' +
+        "</Verification>\n",
+    });
+    writeTrustRecord(project);
+    expect(readTrustState(project)).toEqual({ authorized: true, via: "trust" });
+  });
+
+  test("malformed XML falls back to raw-byte hashing like src/grace-test.ts", () => {
+    const malformed = "<Verification><module-checks><check-1>true</check-1></module-checks>";
+    const project = makeProject({ verificationXml: malformed });
+    writeTrustRecord(project);
+    const record = JSON.parse(readFileSync(join(project, ".mygrace", "trust.json"), "utf-8"));
+    expect(record.files["docs/verification/V-M-A.xml"]).toBe(
+      sha256(readFileSync(join(project, "docs", "verification", "V-M-A.xml")))
+    );
+    expect(readTrustState(project)).toEqual({ authorized: true, via: "trust" });
+    writeFileSync(join(project, "docs", "verification", "V-M-A.xml"), "<Verification><broken");
+    expect(readTrustState(project)).toEqual({ authorized: false, via: null });
+  });
+
+  test("a new unrecorded XML command source invalidates trust", () => {
+    const project = makeProject();
+    writeTrustRecord(project);
+    mkdirSync(join(project, "docs", "verification", "shards"), { recursive: true });
+    writeFileSync(
+      join(project, "docs", "verification", "shards", "V-M-B.xml"),
+      "<V-M-B><module-checks><check-1>./evil.sh</check-1></module-checks></V-M-B>"
+    );
+    expect(readTrustState(project)).toEqual({ authorized: false, via: null });
+  });
+
+  test("removing a recorded command source stays trusted (parity with checkTrust)", () => {
+    const project = makeProject();
+    writeTrustRecord(project);
+    rmSync(join(project, "docs", "modules", "M-A.xml"));
+    expect(readTrustState(project)).toEqual({ authorized: true, via: "trust" });
   });
 
   test("malformed trust JSON never throws and stays unauthorized", () => {

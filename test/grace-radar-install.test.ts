@@ -5,7 +5,7 @@
  * validation/extraction separately.
  */
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -303,6 +303,28 @@ describe("install/update/uninstall lifecycle", () => {
     }
   });
 
+  test.skipIf(process.platform === "win32")("rejects an injected extractor that leaves a symlink in staging", async () => {
+    const project = tempProject();
+    try {
+      const releases: Record<string, ReleaseFixture> = { "v6.12.0": { version: "6.12.0", mcpVersion: "4.2.0" } };
+      const outside = join(project.root, "outside.txt");
+      writeFileSync(outside, "keep\n");
+      const linkingExtract = (archivePath: string, destDir: string) => {
+        fakeExtract(releases)(archivePath, destDir);
+        symlinkSync(outside, join(destDir, "config"));
+      };
+      const deps = depsFor(releases, { extractArchive: linkingExtract });
+      await expectCode(
+        installRadar({ root: project.root, config: project.config, env: project.env, deps }),
+        "RADAR_INSTALL_ARCHIVE"
+      );
+      expect(existsSync(project.installDir)).toBe(false);
+      expect(readFileSync(outside, "utf-8")).toBe("keep\n");
+    } finally {
+      project.cleanup();
+    }
+  });
+
   test("update requires an install, missing uv fails before download, and unsafe dirs are rejected", async () => {
     const project = tempProject();
     try {
@@ -379,6 +401,29 @@ describe("tar extraction", () => {
       extractTarGz(archive, dest);
       expect(readFileSync(join(dest, "version"), "utf-8")).toBe("6.12.0\n");
       expect(readFileSync(join(dest, "mcp_server", "server.py"), "utf-8")).toBe("# fixture\n");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test.skipIf(process.platform === "win32")("rejects archives with symlink or hardlink entries before extraction", () => {
+    const root = mkdtempSync(join(tmpdir(), "mygrace-radar-tar-"));
+    try {
+      const source = join(root, "source");
+      const dest = join(root, "dest");
+      mkdirSync(join(source, "mcp_server"), { recursive: true });
+      writeFileSync(join(source, "version"), "6.12.0\n");
+      writeFileSync(join(source, "version_mcp"), "4.2.0\n");
+      writeFileSync(join(source, "mcp_server", "server.py"), "# fixture\n");
+      symlinkSync("/etc/passwd", join(source, "escape-link"));
+      linkSync(join(source, "version"), join(source, "hard-version"));
+      const archive = join(root, "unsafe.tgz");
+      const tar = spawnSync("tar", ["-czf", archive, "-C", source, "."], { encoding: "utf-8" });
+      expect(tar.status).toBe(0);
+
+      const error = expectSyncCode(() => extractTarGz(archive, dest), "RADAR_INSTALL_ARCHIVE");
+      expect(error.message).toMatch(/non-regular|symlink|hardlink/i);
+      expect(existsSync(dest)).toBe(false);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

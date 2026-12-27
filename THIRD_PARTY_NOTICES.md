@@ -204,3 +204,15 @@ The pack preserves the upstream `LICENSE`; its 163 `SKILL.md` files are
 untrusted reference knowledge, installed only on explicit
 `mygrace setup install --devops-security`, and never auto-run. Nine of its
 skills are cited as a checklist in `docs/security-self-audit.md`.
+
+## Cloudflare security-audit-skill (MIT)
+
+Pinned reference: `cloudflare/security-audit-skill` commit `ff8913c`
+(https://github.com/cloudflare/security-audit-skill). License: MIT,
+Copyright (c) 2025-2026 Cloudflare, Inc.
+
+MyGRACE adapts the threat-model format and audit methodology as an optional
+external review workflow; it does not bundle the skill directory, its scripts or
+any runtime code. The bridge is `docs/harness/security-audit-skill.md`; the
+threat model is `docs/security/threat-model.md`.
+

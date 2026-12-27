@@ -393,6 +393,32 @@ describe("computeImpact", () => {
     }
   });
 
+  test("unsafe VERIFICATION_REF values are ignored and never read outside docs/verification", () => {
+    const root = makeProject();
+    try {
+      writeFileSync(
+        join(root, "docs", "graph-index.xml"),
+        GRAPH_INDEX.replace('VERIFICATION_REF="V-M-A"', 'VERIFICATION_REF="../outside"')
+      );
+      writeFileSync(join(root, "docs", "outside.xml"), verificationFile("M-A", "tests/leak.test.ts"));
+      const result = impactOrThrow(root, { files: "src/a/index.ts" });
+      expect(result.notes.join("\n")).toContain('ignoring unsafe VERIFICATION_REF "../outside"');
+      expect(result.directModules).toEqual(["M-A"]);
+      expect(result.verificationStatus.modulesWithoutVerification).toContain("M-A");
+      const entry = result.verificationStatus.modules.find((item) => item.module === "M-A");
+      expect(entry?.verificationRef).toBe("");
+      expect(entry?.file).toBeNull();
+      expect(entry?.fileExists).toBe(false);
+      expect(entry?.testFiles).toEqual([]);
+
+      // The escaped file must not act as a test-file owner map either.
+      const owners = impactOrThrow(root, { files: "tests/leak.test.ts" });
+      expect(owners.directModules).toEqual([]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   test("suggested commands include a trust note, a verify per affected module, and ci", () => {
     const root = makeProject();
     try {

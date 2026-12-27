@@ -144,3 +144,5 @@ pattern); CBM output is untrusted reference and not verification evidence.
 Cross-family **static** review by Qwen4 Max was performed for the Phase-10 adapter (see `reviews/Phase-10-qwen4-independent-review.md`); dynamic independent review/pen-test remains NOT PERFORMED; see
 [`docs/harness/codebase-memory-bridge.md`](harness/codebase-memory-bridge.md) and
 [`docs/codebase-memory-pilot.md`](codebase-memory-pilot.md).
+
+- **Security-audit-skill bridge (optional methodology):** [`docs/harness/security-audit-skill.md`](harness/security-audit-skill.md) records the pinned Cloudflare MIT skill (commit `ff8913c`), read-only/no-execution audit method, threat model and AI-findings-are-leads limits. Not a runtime dependency; human pentest/dynamic independent verification remains NOT PERFORMED.

@@ -33,11 +33,26 @@
 //   v4.20.0 (ADR-18) — managed install/update/uninstall with pinned compatible tags,
 //   version-file verification, config/output preservation, atomic swap + backup,
 //   update --check and status --check-updates; read-only queries stay offline.
+//   Security audit — reject non-regular archive entries (symlinks/hardlinks/
+//   devices/FIFOs) and verify extracted staging paths stay contained.
 // END_CHANGE_SUMMARY
 
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import {
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import type { Stats } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { MyGraceConfig } from "./grace-config";
 import { resolveRadarInstallDir } from "./grace-config";
 import { EXIT, MyGraceError, UsageError } from "./grace-errors";
@@ -451,6 +466,81 @@ function defaultRunUv(stagingDir: string, env: NodeJS.ProcessEnv): void {
   }
 }
 
+function isContainedPath(root: string, candidate: string): boolean {
+  const rel = relative(root, candidate);
+  return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+}
+
+/**
+ * Refuse symlinks, hard-linked files and special files in an extracted tree,
+ * and verify every entry resolves inside `stagingDir` before anything reads or
+ * writes through the staging paths.
+ */
+function assertStagingTreeSafe(stagingDir: string): void {
+  const root = resolve(stagingDir);
+  let realRoot: string;
+  try {
+    realRoot = realpathSync(root);
+  } catch (error) {
+    fail("RADAR_INSTALL_ARCHIVE", `Cannot verify extracted TrendRadar staging directory: ${error instanceof Error ? error.message : String(error)}`, {
+      hint: "Ensure `tar` is available and retry; no existing install was modified.",
+    });
+  }
+  const pending = [realRoot];
+  while (pending.length > 0) {
+    const dir = pending.pop() as string;
+    let names: string[];
+    try {
+      names = readdirSync(dir);
+    } catch (error) {
+      fail("RADAR_INSTALL_ARCHIVE", `Cannot inspect extracted TrendRadar archive: ${error instanceof Error ? error.message : String(error)}`, {
+        hint: "The downloaded archive could not be verified; no files were installed.",
+      });
+    }
+    for (const name of names) {
+      const entry = join(dir, name);
+      let info: Stats;
+      try {
+        info = lstatSync(entry);
+      } catch (error) {
+        fail("RADAR_INSTALL_ARCHIVE", `Cannot inspect extracted TrendRadar archive entry "${name}": ${error instanceof Error ? error.message : String(error)}`, {
+          hint: "The downloaded archive could not be verified; no files were installed.",
+        });
+      }
+      const displayPath = relative(root, entry);
+      if (info.isSymbolicLink()) {
+        fail("RADAR_INSTALL_ARCHIVE", `Refusing to install extracted symlink "${displayPath}" from the TrendRadar archive.`, {
+          hint: "The downloaded archive is not a normal TrendRadar tag tarball; no files were installed.",
+        });
+      }
+      if (!info.isDirectory() && !info.isFile()) {
+        fail("RADAR_INSTALL_ARCHIVE", `Refusing to install extracted special file "${displayPath}" from the TrendRadar archive.`, {
+          hint: "The downloaded archive is not a normal TrendRadar tag tarball; no files were installed.",
+        });
+      }
+      if (info.isFile() && info.nlink > 1) {
+        fail("RADAR_INSTALL_ARCHIVE", `Refusing to install hard-linked file "${displayPath}" from the TrendRadar archive.`, {
+          hint: "The downloaded archive is not a normal TrendRadar tag tarball; no files were installed.",
+        });
+      }
+      let realEntry: string;
+      try {
+        realEntry = realpathSync(entry);
+      } catch (error) {
+        fail("RADAR_INSTALL_ARCHIVE", `Cannot resolve extracted TrendRadar path "${displayPath}": ${error instanceof Error ? error.message : String(error)}`, {
+          hint: "The downloaded archive could not be verified; no files were installed.",
+        });
+      }
+      if (!isContainedPath(realRoot, realEntry)) {
+        fail("RADAR_INSTALL_ARCHIVE", `Refusing to install extracted path "${displayPath}" because it resolves outside the staging directory.`, {
+          hint: "The downloaded archive is not a normal TrendRadar tag tarball; no files were installed.",
+        });
+      }
+      if (info.isDirectory()) pending.push(realEntry);
+    }
+  }
+}
+
 /** Validate tar entries and extract with strip-components=1 (no shell). */
 export function extractTarGz(archivePath: string, destDir: string): void {
   const listed = spawnSync("tar", ["-tzf", archivePath], {
@@ -467,9 +557,35 @@ export function extractTarGz(archivePath: string, destDir: string): void {
   for (const line of (listed.stdout ?? "").split(/\r?\n/u)) {
     const entry = line.trim();
     if (entry === "") continue;
-    const segments = entry.split("/");
-    if (entry.startsWith("/") || segments.some((segment) => segment === "..")) {
+    const segments = entry.split(/[\\/]/u);
+    if (
+      entry.startsWith("/") ||
+      entry.startsWith("\\") ||
+      /^[A-Za-z]:/u.test(entry) ||
+      segments.some((segment) => segment === "..")
+    ) {
       fail("RADAR_INSTALL_ARCHIVE", `Refusing to extract unsafe archive entry "${entry}".`, {
+        hint: "The downloaded archive is not a normal TrendRadar tag tarball; no files were installed.",
+      });
+    }
+  }
+  const verbose = spawnSync("tar", ["-tvzf", archivePath], {
+    encoding: "utf-8",
+    timeout: ARCHIVE_TIMEOUT_MS,
+    shell: false,
+    maxBuffer: 32 * 1024 * 1024,
+  });
+  if (verbose.error !== undefined || verbose.status !== 0) {
+    fail("RADAR_INSTALL_ARCHIVE", `Cannot inspect TrendRadar archive entry types: ${verbose.error?.message ?? verbose.stderr?.trim() ?? "tar failed"}`, {
+      hint: "Ensure `tar` is available and retry; no existing install was modified.",
+    });
+  }
+  for (const line of (verbose.stdout ?? "").split(/\r?\n/u)) {
+    const record = line.replace(/\r$/u, "");
+    if (record.trim() === "") continue;
+    const type = record[0] ?? "";
+    if (type !== "-" && type !== "d") {
+      fail("RADAR_INSTALL_ARCHIVE", `Refusing to extract non-regular TrendRadar archive entry "${record.slice(0, 200)}" (symlinks, hardlinks, devices and FIFOs are not allowed).`, {
         hint: "The downloaded archive is not a normal TrendRadar tag tarball; no files were installed.",
       });
     }
@@ -486,6 +602,7 @@ export function extractTarGz(archivePath: string, destDir: string): void {
       hint: "Ensure `tar` is available and retry; no existing install was modified.",
     });
   }
+  assertStagingTreeSafe(destDir);
 }
 
 function copyPreserved(installDir: string, stagingDir: string): void {
@@ -547,6 +664,7 @@ async function performInstall(
     writeFileSync(archivePath, bytes);
     const extract = deps.extractArchive ?? extractTarGz;
     extract(archivePath, stagingDir);
+    assertStagingTreeSafe(stagingDir);
     assertStagedVersion(stagingDir, release);
     if (previous !== null) copyPreserved(installDir, stagingDir);
     const runUv = deps.runUv ?? ((dir: string) => defaultRunUv(dir, env));

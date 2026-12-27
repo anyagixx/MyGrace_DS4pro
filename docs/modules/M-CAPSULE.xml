@@ -42,6 +42,7 @@
   </contract>
 
   <notes>
+    <note-9>v4.33.0: capsule continue/state paths validate runId against exact generated run-id grammar (run prefix + alphanumeric id + 6 hex suffix); traversal ids refused before state access.</note-9>
     <note-1>ADR-10 safety: programs are a fixed allowlist of read-only MyGRACE commands; no shell, no arguments from env, values only from explicit CLI flags; capsule files are validated before every run.</note-1>
     <note-2>Qualification is replay + hash: `qualify --fixture &lt;project&gt;` executes every program on the fixture and records the capsule sha256; editing the capsule invalidates the record and `run` refuses again.</note-2>
     <note-3>Local-only state: `.mygrace/capsules/qualifications.json` and `state/&lt;run-id&gt;.json` are gitignored; capsules/*.json are committed. Execution is disabled by default in generated configs (`integrations.capsules.enabled=false`); this repository enables it for dogfooding.</note-3>

@@ -39,6 +39,8 @@
 //   2026-11-24 — v1.4: optional `--code-graph` enrichment (Octocode import edges, ADR-9);
 //   2026-11-22 — v1.3: git/explicit changed-file scope, PATH + dir-prefix + docs-entity mapping,
 //                transitive dependents, verification blast radius, phase mentions, suggested commands.
+//   2026-12-27 — security audit: validate VERIFICATION_REF ids and contain
+//                verification reads inside docs/verification.
 // END_CHANGE_SUMMARY
 
 import { defineCommand } from "citty";
@@ -51,7 +53,7 @@ import { loadConfig } from "./grace-config";
 import type { MyGraceConfig } from "./grace-config";
 import { createEnvelope, finding, UsageError } from "./grace-errors";
 import type { Finding } from "./grace-errors";
-import { assertSafeRelativePath } from "./grace-paths";
+import { assertSafeRelativePath, resolveWithin } from "./grace-paths";
 import { loadGraphIndexStrict } from "./grace-shard";
 import { collectImportEdges } from "./grace-code-graph";
 import {
@@ -66,6 +68,7 @@ import type { CommandOutcome } from "./grace-test";
 // START_BLOCK_CONSTANTS
 const MODULE_TAG_RE = /^M-[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const PHASE_TAG_RE = /^Phase-[0-9]+[A-Za-z]?$/;
+const VERIFICATION_REF_RE = /^V-M-[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const DOCS_INDEX_RE = /^docs\/(?:graph-index|plan-index|verification-index)\.xml$/;
 const SHARD_FILE_RE = /^docs\/modules\/shard-[^/]+\.xml$/;
 const GIT_TIMEOUT_MS = 2_000;
@@ -346,20 +349,39 @@ function splitDepends(value: string): string[] {
     .filter((entry) => entry !== "");
 }
 
-function moduleInfos(entries: readonly IndexEntry[]): ModuleInfo[] {
+function moduleInfos(entries: readonly IndexEntry[], notes: string[] = []): ModuleInfo[] {
   const modules: ModuleInfo[] = [];
   for (const entry of entries) {
     if (!MODULE_TAG_RE.test(entry.tag)) continue;
     const path = (entry.attrs.PATH ?? "").trim();
+    const rawVerificationRef = (entry.attrs.VERIFICATION_REF ?? "").trim();
+    let verificationRef = "";
+    if (rawVerificationRef !== "") {
+      if (VERIFICATION_REF_RE.test(rawVerificationRef)) {
+        verificationRef = rawVerificationRef;
+      } else {
+        notes.push(`${entry.tag}: ignoring unsafe VERIFICATION_REF "${rawVerificationRef}" (expected V-M-XXX).`);
+      }
+    }
     modules.push({
       id: entry.tag,
       path: path === "" ? "" : toPosix(path).replace(/^\.\/+/, ""),
       depends: splitDepends(entry.attrs.DEPENDS ?? ""),
-      verificationRef: (entry.attrs.VERIFICATION_REF ?? "").trim(),
+      verificationRef,
       status: (entry.attrs.STATUS ?? entry.attrs.status ?? "").toLowerCase(),
     });
   }
   return modules;
+}
+
+/** Resolve a validated verification ref to its project-contained entity file. */
+function verificationFilePath(root: string, verificationRef: string): string | null {
+  if (!VERIFICATION_REF_RE.test(verificationRef)) return null;
+  try {
+    return resolveWithin(join(root, "docs", "verification"), `${verificationRef}.xml`, "verification ref");
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -371,8 +393,9 @@ function testFileOwnersOf(root: string, modules: readonly ModuleInfo[]): Map<str
   const owners = new Map<string, string>();
   for (const module of modules) {
     if (module.verificationRef === "") continue;
-    const file = `docs/verification/${module.verificationRef}.xml`;
-    const content = readFileOrNull(join(root, file));
+    const file = verificationFilePath(root, module.verificationRef);
+    if (file === null) continue;
+    const content = readFileOrNull(file);
     if (content === null) continue;
     let declared: string[] = [];
     try {
@@ -585,8 +608,9 @@ function verificationStatusOf(
   for (const moduleId of affectedModules) {
     const info = byId.get(moduleId);
     const verificationRef = info?.verificationRef ?? "";
-    const file = verificationRef === "" ? null : `docs/verification/${verificationRef}.xml`;
-    const fileExists = file !== null && existsSync(join(root, file));
+    const absolute = verificationRef === "" ? null : verificationFilePath(root, verificationRef);
+    const file = absolute === null ? null : `docs/verification/${verificationRef}.xml`;
+    const fileExists = absolute !== null && existsSync(absolute);
     const entry: ModuleVerificationImpact = { module: moduleId, verificationRef, file, fileExists, testFiles: [] };
 
     if (file === null || !fileExists) {
@@ -595,7 +619,7 @@ function verificationStatusOf(
       continue;
     }
 
-    const content = readFileOrNull(join(root, file));
+    const content = readFileOrNull(absolute);
     if (content === null) {
       status.modulesWithoutVerification.push(moduleId);
       status.modules.push(entry);
@@ -704,7 +728,7 @@ export function computeImpact(rootInput: string, options: ChangedFileOptions = {
   if (changed.files.length === 0) notes.push("No changed files were reported for this scope.");
 
   const graph = loadGraphIndexStrict(root, config); // shard-aware module list
-  const modules = moduleInfos(graph.entries);
+  const modules = moduleInfos(graph.entries, notes);
   const testFileOwners = testFileOwnersOf(root, modules);
   const mappings = mapChangedFiles(changed.files, modules, sourceRootsOf(config));
   for (const mapping of mappings) {

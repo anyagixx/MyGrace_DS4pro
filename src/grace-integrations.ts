@@ -11,13 +11,16 @@
  *
  * Detection order (ADR-9): integrations.<id>.enabled=false / MYGRACE_INTEGRATIONS=off →
  * kill switch; then bin: config → MYGRACE_OCTOCODE_BIN / MYGRACE_ARCHIFY_BIN → PATH.
+ * Repository-relative config bins are refused as unverified repository input;
+ * config bins must be absolute paths or bare PATH names, while operator env
+ * overrides keep their existing resolution.
  * Archify then falls back to the pack installed by `mygrace setup install --archify`
  * at `$DSH_HOME/skills/archify/bin/archify.mjs` (version read from package.json).
  */
 
 // START_MODULE_CONTRACT
 //   PURPOSE: Detect, version-check and describe optional external tools (Octocode, Archify, Modern Web Guidance, TrendRadar, Agent-Reach, codebaseMemory) for the CLI, MCP and doctor surfaces.
-//   SCOPE: read-only probes — PATH scan, `<bin> --version`/`agent-reach version`, and Archify package.json reads; no project writes, no network, no execution of integration features.
+//   SCOPE: read-only probes — PATH scan, operator-owned bin `<bin> --version`/`agent-reach version`, and Archify package.json reads; repository-relative config bins are refused as unverified; no project writes, no network, no execution of integration features.
 //   DEPENDS: grace-config, grace-common, grace-errors, grace-test (output format/run outcome), node:child_process, node:fs, node:path
 //   LINKS: ROADMAP.md (ADR-9), INTEGRATION-PLAN.md (Wave 5/6)
 // END_MODULE_CONTRACT
@@ -52,6 +55,9 @@
 //   codebase-memory-mcp 0.13.x detected via config → MYGRACE_CODEBASE_MEMORY_BIN
 //   → PATH, probed with `--version`; advisory hints only, no pack fallback and
 //   no auto-install/hooks/daemon.
+//   Phase 12 (audit): repository-relative `integrations.*.bin` paths are no
+//   longer resolved or probed automatically (unverified repository input);
+//   absolute config paths, PATH names and operator env overrides keep working.
 // END_CHANGE_SUMMARY
 
 import { defineCommand } from "citty";
@@ -352,13 +358,32 @@ function isKillSwitchOn(env: NodeJS.ProcessEnv): boolean {
   return isDisabledValue(env[INTEGRATION_ENV.killSwitch]);
 }
 
-function configBinPath(candidate: string, root: string, env: NodeJS.ProcessEnv): string | null {
+/**
+ * Resolve an operator-supplied bin (env override). Relative paths are
+ * explicitly chosen by the operator, so they resolve against the project root
+ * (historical behavior); bare names are looked up on PATH.
+ */
+function operatorBinPath(candidate: string, root: string, env: NodeJS.ProcessEnv): string | null {
   if (isAbsolute(candidate)) return existsSync(candidate) ? resolve(candidate) : null;
   if (candidate.includes("/") || candidate.includes("\\")) {
     const absolute = resolve(root, candidate);
     return existsSync(absolute) ? absolute : null;
   }
   return findExecutableOnPath(candidate, env);
+}
+
+/**
+ * Resolve a repository-configured `integrations.<id>.bin`.
+ *
+ * Config is repository-controlled input: a relative path points into the
+ * checkout and must never be probed or executed automatically
+ * (F-e362c40ddf). Only operator-owned absolute paths and bare PATH names are
+ * accepted; a relative config path is reported as unverified instead.
+ */
+function configuredBinPath(candidate: string, env: NodeJS.ProcessEnv): { bin: string | null; unverified: boolean } {
+  if (isAbsolute(candidate)) return { bin: existsSync(candidate) ? resolve(candidate) : null, unverified: false };
+  if (candidate.includes("/") || candidate.includes("\\")) return { bin: null, unverified: true };
+  return { bin: findExecutableOnPath(candidate, env), unverified: false };
 }
 
 function octocodeHint(settings: IntegrationSettings, error: string | null): string {
@@ -531,6 +556,21 @@ function envBinFor(id: ProbedIntegrationId, env: NodeJS.ProcessEnv): string | un
   return env[INTEGRATION_ENV.modernWebGuidanceBin];
 }
 
+function envBinNameFor(id: ProbedIntegrationId): string {
+  if (id === "octocode") return INTEGRATION_ENV.octocodeBin;
+  if (id === "archify") return INTEGRATION_ENV.archifyBin;
+  if (id === "agentReach") return INTEGRATION_ENV.agentReachBin;
+  if (id === "codebaseMemory") return INTEGRATION_ENV.codebaseMemoryBin;
+  return INTEGRATION_ENV.modernWebGuidanceBin;
+}
+
+function unverifiedConfigBinHint(id: ProbedIntegrationId, candidate: string): string {
+  return (
+    `integrations.${id}.bin "${candidate}" is a repository-relative path; automatic probes do not execute ` +
+    `repository-controlled binaries (unverified). Use an absolute path, a PATH executable, or set ${envBinNameFor(id)}.`
+  );
+}
+
 function hintFor(id: ProbedIntegrationId, settings: IntegrationSettings, error: string | null): string {
   if (id === "octocode") return octocodeHint(settings, error);
   if (id === "archify") return archifyHint(settings);
@@ -649,14 +689,20 @@ export function resolveIntegration(
 
   let bin: string | null = null;
   let source: IntegrationSource | null = null;
+  let unverifiedConfigBin: string | null = null;
   if (settings.bin !== null && settings.bin !== "") {
-    bin = configBinPath(settings.bin, root, env);
-    source = "config";
+    const configured = configuredBinPath(settings.bin, env);
+    if (configured.unverified) {
+      unverifiedConfigBin = settings.bin;
+    } else {
+      bin = configured.bin;
+      source = "config";
+    }
   }
   if (bin === null) {
     const envBin = envBinFor(id, env);
     if (typeof envBin === "string" && envBin.trim() !== "") {
-      bin = configBinPath(envBin.trim(), root, env);
+      bin = operatorBinPath(envBin.trim(), root, env);
       source = "env";
     }
   }
@@ -694,7 +740,10 @@ export function resolveIntegration(
   if (bin === null) {
     return {
       ...base,
-      hint: hintFor(id, settings, null),
+      hint:
+        unverifiedConfigBin === null
+          ? hintFor(id, settings, null)
+          : unverifiedConfigBinHint(id, unverifiedConfigBin),
     };
   }
 
@@ -901,15 +950,21 @@ export function resolveTrendRadarIntegration(
   }
   let bin: string | null = null;
   let source: IntegrationSource | null = null;
+  let unverifiedConfigBin: string | null = null;
   const configuredBin = settings.bin;
   if (configuredBin !== null && configuredBin !== "") {
-    bin = configBinPath(configuredBin, root, env);
-    source = "config";
+    const configured = configuredBinPath(configuredBin, env);
+    if (configured.unverified) {
+      unverifiedConfigBin = configuredBin;
+    } else {
+      bin = configured.bin;
+      source = "config";
+    }
   }
   if (bin === null) {
     const envBin = env[INTEGRATION_ENV.trendradarBin]?.trim();
     if (envBin !== undefined && envBin !== "") {
-      bin = configBinPath(envBin, root, env);
+      bin = operatorBinPath(envBin, root, env);
       source = "env";
     }
   }
@@ -934,14 +989,21 @@ export function resolveTrendRadarIntegration(
   const mcp = trendradarVersionFile(resolvedRoot, "version_mcp");
   const supported = versionSatisfies(app.version, settings.versionRange) && versionSatisfies(mcp.version, settings.mcpVersionRange);
   if (bin === null) {
+    const unverifiedHint =
+      unverifiedConfigBin === null
+        ? null
+        : `integrations.trendradar.bin "${unverifiedConfigBin}" is a repository-relative path and is not executed ` +
+          `(unverified). Use an absolute path, a PATH executable, or set ${INTEGRATION_ENV.trendradarBin}.`;
     return {
       ...baseWithRoot,
       version: app.version === null ? null : app.version.join("."),
       mcpVersion: mcp.version === null ? null : mcp.version.join("."),
       supported,
       checked: "version",
-      error: "No TrendRadar launcher found (config bin, .venv python, or uv)",
-      hint: `${installHint} Run \`uv sync\` in the checkout, install uv, or set integrations.trendradar.bin.`,
+      error: unverifiedHint ?? "No TrendRadar launcher found (config bin, .venv python, or uv)",
+      hint:
+        unverifiedHint ??
+        `${installHint} Run \`uv sync\` in the checkout, install uv, or set integrations.trendradar.bin.`,
     };
   }
   return {

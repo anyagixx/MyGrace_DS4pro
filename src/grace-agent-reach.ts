@@ -34,6 +34,8 @@
 //   ADR-19 (UC-010) — introduced the live read-only Agent-Reach adapter: 14-channel
 //   allowlist, public-URL/args guards, argv-only invocation with scrubbed env,
 //   timeout/output caps, typed errors, MCP-compatible CLI modes.
+//   Security audit — classify decimal/octal/hex/shorthand numeric IPv4 host
+//   literals after WHATWG URL canonicalization and refuse non-public forms.
 // END_CHANGE_SUMMARY
 
 import { defineCommand } from "citty";
@@ -616,6 +618,21 @@ function normalizeHostname(hostname: string): string {
   return host;
 }
 
+function isNumericIpv4Label(label: string): boolean {
+  return /^(?:0x[0-9a-f]+|[0-9]+)$/i.test(label);
+}
+
+/**
+ * True when the host is an all-numeric IPv4-like literal. WHATWG URL parsing
+ * already canonicalizes decimal/octal/hex and shorthand IPv4 forms, but the
+ * labels are classified explicitly so a non-canonical numeric host can never
+ * reach the public-address guard as an ordinary hostname.
+ */
+function isNumericIpv4Host(host: string): boolean {
+  const labels = host.split(".");
+  return labels.length > 0 && labels.every((label) => isNumericIpv4Label(label));
+}
+
 function isLocalHostname(host: string): boolean {
   if (host === "") return true;
   if (host === "localhost" || host.endsWith(".localhost")) return true;
@@ -665,14 +682,18 @@ function validatePublicHttpUrl(value: unknown, label: string): string {
     }
     return trimmed;
   }
-  if (/^[0-9.]+$/.test(host)) {
+  if (isNumericIpv4Host(host)) {
     const parts = parseIpv4(host);
     if (parts === null || !isPublicIpv4(parts)) {
       throw invalidUrl(
-        `${label} must reference a public IPv4 host (not loopback, private, link-local, multicast or unspecified).`
+        `${label} must reference a public IPv4 host (decimal, octal, hex and shorthand numeric forms are normalized first; loopback, private, link-local, multicast and unspecified hosts are refused).`
       );
     }
     return trimmed;
+  }
+  const lastLabel = host.slice(host.lastIndexOf(".") + 1);
+  if (isNumericIpv4Label(lastLabel)) {
+    throw invalidUrl(`${label} must reference a public IPv4 host or a named host with a non-numeric final label.`);
   }
   if (isLocalHostname(host)) {
     throw invalidUrl(`${label} must reference a public host name (localhost, local and single-label hosts are not allowed).`);

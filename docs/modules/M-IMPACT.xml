@@ -33,6 +33,7 @@
   </contract>
 
   <notes>
+    <note-9>v4.33.0: VERIFICATION_REF validated (V-M id) and resolved inside docs/verification; unsafe refs dropped with a note.</note-9>
     <note-1>Read-only and argv-only: git is spawned without a shell, with a 2 s timeout; everything degrades gracefully outside a checkout.</note-1>
     <note-2>Direct modules are matched by exact PATH, module-directory prefix, or docs entity edits; dependents are the transitive reverse DEPENDS closure.</note-2>
     <note-3>Suggested commands include a `mygrace trust` note when the verification plan is untrusted, scoped `mygrace verify --module …` and the final `mygrace ci`.</note-3>

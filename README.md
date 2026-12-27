@@ -14,7 +14,7 @@ an MCP server (23 tools). It does not generate code, call a model, or send telem
 and external tools it launches receive telemetry-off env defaults (`DISABLE_TELEMETRY=1`,
 `DO_NOT_TRACK=1`) — it enforces traceability and context discipline for the agent you already use.
 
-Current version: `4.32.1` (v4.32.1 Windows CI fix: validator normalizes reported file paths to POSIX so the fixture test passes on Windows; v4.32.0 Phase-11: Qwen4 static cross-family reviews rounds 1–9 recorded (current verdict **pass** at round 9; no code/security blockers; static-only, not --require-independent); Octocode 0.29.2 vs CBM comparison; upstream CBM v0.13.0 cosign/gh attestation verification; validator negative fixtures and killReason precedence tests; accepted/deferred limits: Linux-only for now, human/dynamic pentest and external adoption deferred, CBM residual risks accepted with container/least-privilege guidance; prior v4.31.0 Qwen4 review/truth-gate reconciliation, v4.30.x CBM adapter; links: [Qwen review](docs/reviews/Phase-10-qwen4-independent-review.md), [Octocode comparison](docs/codebase-memory-octocode-comparison.md), [upstream verification](docs/cbm-upstream-verification.md), [codebase-memory bridge](docs/harness/codebase-memory-bridge.md), [scorecard](docs/scorecard.md))
+Current version: `4.33.0` (Phase-12: threat model + scoped Qwen4 security audit; audit high/medium path/trust/CI findings fixed; v4.32.1 Windows CI fix; v4.32.0 Phase-11: Qwen4 static cross-family reviews rounds 1–9 recorded (current verdict **pass** at round 9; no code/security blockers; static-only, not --require-independent); Octocode 0.29.2 vs CBM comparison; upstream CBM v0.13.0 cosign/gh attestation verification; validator negative fixtures and killReason precedence tests; accepted/deferred limits: Linux-only for now, human/dynamic pentest and external adoption deferred, CBM residual risks accepted with container/least-privilege guidance; prior v4.31.0 Qwen4 review/truth-gate reconciliation, v4.30.x CBM adapter; links: [Qwen review](docs/reviews/Phase-10-qwen4-independent-review.md), [Octocode comparison](docs/codebase-memory-octocode-comparison.md), [upstream verification](docs/cbm-upstream-verification.md), [codebase-memory bridge](docs/harness/codebase-memory-bridge.md), [scorecard](docs/scorecard.md))
 
 > Distribution is **GitHub Releases + source**: there is no npm publication
 > (decision 2026-11-25). `@osovv` is a third-party scope (the project's starting
@@ -77,9 +77,9 @@ agent skills are in [Skills](#skills-17-shared-from-skillsmygrace).
 | **Context and token control** | `context packet/focus/cost`, measured context model, 17 skills, 23 MCP tools, evidence/report digests | [Skills](#skills-17-shared-from-skillsmygrace), [Measured context](#measured-context-tokenizer--linebyte-model) |
 | **Optional external extensions** | Octocode code graph, **Archify 3.4.0 skill pack + diagrams** (`setup install --archify`), **optional dev-skills and DevOps-Security knowledge packs** (`setup install --dev-skills` / `--devops-security`; one router each), **optional read-only codebase-memory-mcp adapter** (`code-memory`; manual pinned install), Modern Web Guidance, **TrendRadar local trend intel + explicit CLI-only live/crawl** (external GPL-3.0 MCP, managed installer/update), **Agent-Reach live search/read** (external MIT CLI, read-only allowlist), **optional Oracles/Playwright verification templates**, trust-gated lint providers, guidance packs (lock/sign/registry), capsules, sharded indexes, monorepo projects, Node bundles, workspace-aware status panel, DSH skill bundle | [Optional integrations](#optional-integrations-adr-9), [Archify bridge](docs/harness/archify-bridge.md), [TrendRadar](#optional-trendradar-integration-external-gpl-30), [Agent-Reach](#optional-agent-reach-integration-external-mit-live-reads), [Oracles/Playwright](#optional-oracles-and-browser-e2e-templates) |
 | **Distribution and release** | Bun/Node runtime, packed tarball, SHA-256 + build-provenance attestation, deterministic production SBOM, SHA-pinned GitHub Actions, GitHub Releases, MCP stdio server, DSH skills, plugin manifests, README/docs/scorecard/visuals/case studies | [Install](#install), [Release engineering](#release-engineering-and-distribution), [`docs/scorecard.md`](docs/scorecard.md) |
-| **Project truth and release gates** | 1147-test suite + demo tests + OS matrix CI, requirement/scenario integrity, SBOM + SHA-pinned workflows, `validate:docs`, `validate:skills`, `check:generated`, `diagram:check`, `capsule:validate`, `pack:smoke`, `node:check`, `audit:prod`, `release:check`, `publish:dry`, frozen self-check | [Development](#development), [Release engineering](#release-engineering-and-distribution) |
+| **Project truth and release gates** | 1189-test suite + demo tests + OS matrix CI, requirement/scenario integrity, SBOM + SHA-pinned workflows, `validate:docs`, `validate:skills`, `check:generated`, `diagram:check`, `capsule:validate`, `pack:smoke`, `node:check`, `audit:prod`, `release:check`, `publish:dry`, frozen self-check | [Development](#development), [Release engineering](#release-engineering-and-distribution) |
 
-**At a glance:** 21 CLI commands, 23 MCP tools, 17 core skills (optional packs add external routers), 42 modules / 11 phases / 42 verifications in this repository, 1147 tests / 52 files (plus 18 demo tests / 3 files); the release tarball and
+**At a glance:** 21 CLI commands, 23 MCP tools, 17 core skills (optional packs add external routers), 42 modules / 12 phases / 42 verifications in this repository, 1189 tests / 53 files (plus 18 demo tests / 3 files); the release tarball and
 packed CLI are checked by `pack:smoke`. Limits and honest evidence status are in
 [`docs/MATURITY.md`](docs/MATURITY.md) and [`docs/scorecard.md`](docs/scorecard.md).
 
@@ -91,8 +91,9 @@ be hostile. `mygrace verify` therefore prints the command and
 refuse to execute it unless one of these holds:
 
 - you created `.mygrace/trust.json` with `mygrace trust` after reviewing the
-  printed commands (sha256 of the normalized `<module-checks>` declarations is
-  recorded; editing notes/scenarios does not invalidate it, changing a command does);
+  printed commands (sha256 of canonical executable declarations — normalized
+  `<module-checks>` plus verification `<test-files>`/planned status — is recorded;
+  editing notes/scenarios does not invalidate it, changing a command or test-file entry does);
 - the project config sets `"allowCommands": true`;
 - the invocation passes `--allow-commands`.
 
@@ -126,8 +127,7 @@ Defense in depth beyond trust:
   writing (exit 1 when missing/stale), `mygrace trust --diff` shows command-level
   was/now changes, and `--revoke` deletes the record.
 
-The full threat model and the agent guidance for untrusted repositories are in
-[`SECURITY.md`](SECURITY.md).
+The owner-reviewable threat model is [`docs/security/threat-model.md`](docs/security/threat-model.md); the security policy and agent guidance are in [`SECURITY.md`](SECURITY.md). Optional security-audit methodology/bridge: [`docs/harness/security-audit-skill.md`](docs/harness/security-audit-skill.md).
 
 ## Maturity and support
 
@@ -358,7 +358,7 @@ absolute project root.
 | `mygrace_show_file` | File-local contracts, maps, summaries and semantic blocks (`contracts`, `blocks`). |
 | `mygrace_status` | Aggregated project health JSON. |
 | `mygrace_trust` | Read-only trust-record check (`trust --check`); never writes/refreshes/revokes. |
-| `mygrace_ci` | Full quality gate; optionally `tests: true` (trust-gated), `module`, `allowCommands`, `format`. Does **not** expose the unsafe-command override (CLI-only). |
+| `mygrace_ci` | Full quality gate; optionally `tests: true` (trust-gated), `module`, `format`. Does **not** expose `--allow-commands` or the unsafe-command override (both CLI-only). |
 | `mygrace_trace` | Proof-chain trace with coded gaps; optional `code` via Octocode. |
 | `mygrace_impact` | Changed-file → module/dependents/verification/phases mapping; optional `codeGraph`. |
 | `mygrace_next` | Deterministic next-step advice ladder. |
@@ -1226,7 +1226,7 @@ index entry.
 
 ```bash
 bun run typecheck               # tsc --noEmit (strict)
-bun test                        # unit/integration tests (1147 tests / 52 files); use test:scoped for test/ only
+bun test                        # unit/integration tests (1189 tests / 53 files); use test:scoped for test/ only
 bun run test:demo               # demo-store integration tests (18 tests / 3 files)
 bun run test:integrations:trendradar  # optional real TrendRadar smoke (needs MYGRACE_TRENDRADAR_ROOT)
 bun run lint:demo               # lint the checked-in demo (must be 0/0)
@@ -1246,7 +1246,7 @@ bun run release:check           # release:check == ci (what a tag must pass befo
 bun run ci                      # all of the above (release gate)
 
 # repo self-check (dogfooding): the project's own docs/ graph
-# (42 modules, 11 phases, 42 verifications, 1147 tests / 52 files + 18 demo; PASS)
+# (42 modules, 12 phases, 42 verifications, 1189 tests / 53 files + 18 demo; PASS)
 bun run src/grace.ts ci --path . --frozen
 ```
 

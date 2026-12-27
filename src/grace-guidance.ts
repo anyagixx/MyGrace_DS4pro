@@ -37,11 +37,13 @@
 //   v3.1.0 — introduced ADR-12 guidance-pack SPI and the `context guidance` command.
 //   v3.3.0 — guidance lockfile: local SHA-256 + CLI command hash/version, auto-verified.
 //   v3.4.0 — lock attestation: CLI package digest (npx cache) + optional Ed25519 signature.
+//   2026-12-27 — security audit: local pack + guide containment is verified on
+//   canonical (realpath) paths so symlinks cannot escape the pack or project.
 // END_CHANGE_SUMMARY
 
 import { spawnSync } from "node:child_process";
 import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign as signBytes, verify as verifyBytes } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, resolve, sep } from "node:path";
 import { defineCommand } from "citty";
 import { tryFindProjectRoot } from "./grace-common";
@@ -467,12 +469,26 @@ function applyLock(
   return lock;
 }
 
+/** True when `child` is `parent` or lives underneath it (both already resolved). */
+function containsPath(parent: string, child: string): boolean {
+  const base = parent.endsWith(sep) ? parent : `${parent}${sep}`;
+  return child === parent || child.startsWith(base);
+}
+
 function packDir(root: string, settings: GuidancePackSettings): string | null {
   if (settings.path === null) return null;
   const candidate = isAbsolute(settings.path) ? resolve(settings.path) : resolve(root, settings.path);
   const prefix = root.endsWith(sep) ? root : `${root}${sep}`;
   if (!candidate.startsWith(prefix) && candidate !== root) return null;
-  return existsSync(candidate) && statSync(candidate).isDirectory() ? candidate : null;
+  if (!existsSync(candidate) || !statSync(candidate).isDirectory()) return null;
+  try {
+    const realRoot = realpathSync(root);
+    const realCandidate = realpathSync(candidate);
+    if (!containsPath(realRoot, realCandidate)) return null;
+    return realCandidate;
+  } catch {
+    return null;
+  }
 }
 
 function cliCommandTokens(settings: GuidancePackSettings): string[] | null {
@@ -674,7 +690,14 @@ export function retrieveGuidance(
     const prefix = dir.endsWith(sep) ? dir : `${dir}${sep}`;
     if (!filePath.startsWith(prefix)) throw new UsageError(`Guide "${id}" points outside its pack directory.`);
     if (!existsSync(filePath)) throw new UsageError(`Guide file is missing: ${guide.file}`);
-    return { pack: packName, id, title: guide.title, content: readFileSync(filePath, "utf-8"), source: "local" };
+    let realFile: string;
+    try {
+      realFile = realpathSync(filePath);
+    } catch {
+      throw new UsageError(`Guide file is unreadable: ${guide.file}`);
+    }
+    if (!containsPath(dir, realFile)) throw new UsageError(`Guide "${id}" points outside its pack directory.`);
+    return { pack: packName, id, title: guide.title, content: readFileSync(realFile, "utf-8"), source: "local" };
   }
   const settings = config.guidancePacks.find((pack) => pack.name === packName)!;
   const tokens = resolved.commandTokens.get(packName);

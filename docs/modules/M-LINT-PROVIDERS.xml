@@ -34,6 +34,7 @@
   </contract>
 
   <notes>
+    <note-9>v4.33.0: provider retrieveCommand no longer echoed (fixed untrusted reference hint; ids sanitized); spawnSync maxBuffer 1MiB + pre-parse byte cap.</note-9>
     <note-1>Provider findings default to warning; failOn error/warning/none controls severity.</note-1>
     <note-2>Every invocation is appended to .mygrace/audit.log; external output is parsed as data, never executed.</note-2>
     <note-3>Unpinned provider commands are reported as LINT_PROVIDER_UNPINNED; trust records hash the config.</note-3>

@@ -42,7 +42,7 @@
   </contract>
 
   <notes>
-    <note-1>ADR-9: allowlist only, argv-only, shell:false, timeouts, scrubbed env; external output is untrusted data and is never executed.</note-1>
+    <note-1>ADR-9: allowlist only, argv-only, shell:false, timeouts, scrubbed env; external output is untrusted data and is never executed. v4.33.0: repository-relative `integrations.*.bin` config paths are refused as unverified and never probed/executed; only absolute/PATH/env-operator bins are probed.</note-1>
     <note-2>Pinned tested ranges: octocode >=0.29 &lt;0.30, archify >=3.2 &lt;4, modern-web-guidance >=1.0 &lt;2, trendradar >=6.12 &lt;6.13 / mcp >=4.2 &lt;4.3, agentReach >=1.6 &lt;1.7. Out-of-range tools are reported, never used. v4.20.0: when trendradar root is unset, an existing managed installDir is auto-detected (managed=true).</note-2>
     <note-3>Modern Web Guidance is detected as a global binary, a config/env entry, or an npx-cache package (`npx --no-install`; no download). Archify is detected via config → env → PATH, then $DSH_HOME/skills/archify/bin/archify.mjs; its version is read from package.json without spawning `--version` (3.4.x accepted, out-of-range reported).</note-3>
     <note-4>MYGRACE_INTEGRATIONS=off disables every adapter for reproducible CI (release gate G13); the status command itself always exits 0.</note-4>

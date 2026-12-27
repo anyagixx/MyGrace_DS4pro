@@ -313,8 +313,8 @@ export const TOOLS: readonly ToolDefinition[] = [
     description:
       "Scoped module tests with a compact digest; on failure writes `.mygrace/last-failures.md`. " +
       "Exit 1 on failure — for agent loops. Trust-gated: commands only run with a current trust record or repo " +
-      "`allowCommands`; shell commands and dangerous patterns are refused. The `--allow-unsafe-commands` override " +
-      "is deliberately CLI-only (not exposed to MCP) and requires a human review. " +
+      "`allowCommands`; shell commands and dangerous patterns are refused. The `--allow-commands` and " +
+      "`--allow-unsafe-commands` overrides are deliberately CLI-only (not exposed to MCP) and require a human review. " +
       ROOT_NOTE,
     inputSchema: {
       type: "object",
@@ -455,7 +455,9 @@ export const TOOLS: readonly ToolDefinition[] = [
     description:
       "Run the full quality gate in one call: strict lint + project status + verification coverage " +
       "(and trust-gated tests with `tests: true`). Returns a PASS/FAIL digest; exit 1 on findings, " +
-      "2 when tests were requested but project commands are untrusted. Use before commit/merge. " +
+      "2 when tests were requested but project commands are untrusted. `tests: true` needs a current trust " +
+      "record or repo `allowCommands`; the CLI-only `--allow-commands` override is not exposed to MCP. " +
+      "Use before commit/merge. " +
       ROOT_NOTE,
     inputSchema: {
       type: "object",
@@ -464,17 +466,12 @@ export const TOOLS: readonly ToolDefinition[] = [
         tests: {
           type: "boolean",
           default: false,
-          description: "Also run trust-gated scoped verification tests (requires a trust record or allowCommands).",
+          description: "Also run trust-gated scoped verification tests (requires a current trust record or repo `allowCommands`).",
         },
         module: {
           type: "string",
           description: "Limit the tests stage to one module id (e.g. M-AUTH).",
           pattern: "^M-[A-Za-z0-9][A-Za-z0-9_-]*$",
-        },
-        allowCommands: {
-          type: "boolean",
-          default: false,
-          description: "Explicitly allow project-declared commands for this run (shell/metacharacter opt-in).",
         },
         format: { type: "string", enum: ["text", "json"], default: "text", description: "Output format." },
       },
@@ -485,7 +482,6 @@ export const TOOLS: readonly ToolDefinition[] = [
       if (args.tests === true) cmd.push("--tests");
       const module = stringArg(args, "module");
       if (module !== undefined) cmd.push("--module", module);
-      if (args.allowCommands === true) cmd.push("--allow-commands");
       if (wantsJson(args)) cmd.push("--format", "json");
       return cmd;
     },

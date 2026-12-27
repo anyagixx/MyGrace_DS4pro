@@ -36,6 +36,8 @@
 //   v1.6.0 — introduced: capsule format, allowlisted program registry, replay
 //   qualification with capsule hashes, stateful run/continue, judgment hand-back,
 //   deopt-to-skill and the `mygrace capsule` command family.
+//   2026-12-27 — security audit: validate run ids against the generated
+//   grammar before any state path read/write/delete (path-traversal hardening).
 // END_CHANGE_SUMMARY
 
 import { defineCommand } from "citty";
@@ -198,6 +200,8 @@ const SPAWN_TIMEOUT_MS = 120_000;
 const OUTPUT_PREVIEW = 4_000;
 const NAME_RE = /^[a-z][a-z0-9-]{1,39}$/;
 const STEP_ID_RE = /^[a-z][a-z0-9-]{0,39}$/;
+/** Exact shape produced by `newRunId()`: run-<base36 timestamp>-<6 hex chars>. */
+const RUN_ID_RE = /^run-[a-z0-9]+-[0-9a-f]{6}$/;
 
 function capsuleDir(root: string, config: MyGraceConfig): string {
   const configured = config.integrations.capsules.dir;
@@ -257,8 +261,18 @@ function writeQualifications(root: string, records: Record<string, Qualification
   writeFileSync(qualificationsPath(root), `${JSON.stringify(records, null, 2)}\n`);
 }
 
+function assertRunId(runId: string): string {
+  const value = runId.trim();
+  if (!RUN_ID_RE.test(value)) {
+    throw new UsageError(`Invalid capsule run id "${runId}".`, {
+      hint: "Use the exact id printed by `mygrace capsule run` (e.g. run-abc123-1a2b3c).",
+    });
+  }
+  return value;
+}
+
 function runStatePath(root: string, runId: string): string {
-  return join(stateRoot(root), CAPSULE_RUNS_DIR, `${runId}.json`);
+  return join(stateRoot(root), CAPSULE_RUNS_DIR, `${assertRunId(runId)}.json`);
 }
 
 function toolVersion(): string {
@@ -516,7 +530,7 @@ interface ExecuteOptions {
 /** Run capsule programs from `startIndex`, persisting state at judgments/deopts. */
 export function executeCapsulePrograms(options: ExecuteOptions): CapsuleExecution & { runId: string; statePath?: string } {
   const { root, capsule, capsuleHash, bindings, startIndex } = options;
-  const runId = options.runId ?? newRunId();
+  const runId = options.runId === undefined ? newRunId() : assertRunId(options.runId);
   const steps: StepRecord[] = options.steps === undefined ? [] : [...options.steps];
   const qualify = options.qualify === true;
 
@@ -990,7 +1004,7 @@ function continueCommand() {
         judgment?: CapsuleExecution["judgment"];
       }>(format, { command: "capsule continue" }, () => {
         const root = findProjectRoot(args.path ?? ".");
-        const runId = String(args.runId ?? "");
+        const runId = assertRunId(String(args.runId ?? ""));
         const statePath = runStatePath(root, runId);
         if (!existsSync(statePath)) {
           throw new UsageError(`Capsule run not found: ${runId}`, { hint: "Run ids are printed by `mygrace capsule run`; state lives in .mygrace/capsules/state/." });

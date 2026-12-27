@@ -1,7 +1,7 @@
 import { describe, test, expect } from "bun:test";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import {
   TRACE_FINDING_CODES,
   enrichTraceWithCodeSymbols,
@@ -724,6 +724,35 @@ describe("enrichTraceWithCodeSymbols", () => {
       expect(enrichment.findings[0]?.severity).toBe("info");
     } finally {
       rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("refuses unsafe module PATH values without reading outside the project", async () => {
+    for (const kind of ["relative", "absolute"] as const) {
+      const outside = join(
+        tmpdir(),
+        `mygrace-trace-escape-${kind}-${Date.now()}-${Math.random().toString(36).slice(2)}.ts`
+      );
+      writeFileSync(outside, MODULE_MAP_SOURCE);
+      const modulePath = kind === "relative" ? `../${basename(outside)}` : outside;
+      const root = makeProject({ modulePath, createSourceFile: false });
+      try {
+        const result = traceModule(root, "M-A");
+        expect(result.findings.some((item) => item.code === TRACE_FINDING_CODES.modulePathMissing && item.severity === "error")).toBe(true);
+        const enrichment = await enrichTraceWithCodeSymbols(result, cloneDefault());
+        expect(enrichment.symbols.available).toBe(false);
+        expect(enrichment.symbols.entries).toEqual([]);
+        expect(enrichment.symbols.notes.join(" ")).toContain("not a safe project-relative path");
+        expect(enrichment.findings).toEqual([]);
+
+        const standalone = await enrichTraceWithCodeSymbols({ ...result, findings: [] }, cloneDefault());
+        expect(standalone.symbols.available).toBe(false);
+        expect(standalone.findings.map((item) => item.code)).toEqual([TRACE_FINDING_CODES.modulePathMissing]);
+        expect(standalone.findings[0]?.severity).toBe("error");
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+        rmSync(outside, { force: true });
+      }
     }
   });
 

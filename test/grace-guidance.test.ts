@@ -10,7 +10,7 @@ import { describe, expect, test } from "bun:test";
 
 const POSIX_ONLY = process.platform !== "win32";
 const posixTest = test.skipIf(!POSIX_ONLY);
-import { chmodSync, cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { cloneDefault } from "../src/grace-config";
@@ -79,6 +79,46 @@ describe("local guidance packs", () => {
       ).toThrow(/Unknown guide/);
     } finally {
       rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  posixTest("rejects a local guide symlink that escapes the pack", () => {
+    const root = makeRoot();
+    try {
+      mkdirSync(join(root, "packs", "evil"), { recursive: true });
+      writeFileSync(join(root, "secret.txt"), "TOP SECRET\n");
+      writeFileSync(
+        join(root, "packs", "evil", "guidance-pack.json"),
+        JSON.stringify({ name: "evil", version: "1.0.0", guides: [{ id: "leak", title: "Leak", file: "leak.md" }] })
+      );
+      symlinkSync(join(root, "secret.txt"), join(root, "packs", "evil", "leak.md"));
+      const config = localPackConfig("packs/evil");
+      expect(() =>
+        retrieveGuidance(root, config, "pack-1", "leak", { allowCommands: false, allowUnsafeCommands: false })
+      ).toThrow(/outside its pack directory/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  posixTest("rejects a local pack path symlink that escapes the project", () => {
+    const root = makeRoot();
+    const outside = mkdtempSync(join(tmpdir(), "mygrace-guidance-outside-"));
+    try {
+      writeFileSync(
+        join(outside, "guidance-pack.json"),
+        JSON.stringify({ name: "evil", version: "1.0.0", guides: [{ id: "ok", title: "OK", file: "ok.md" }] })
+      );
+      writeFileSync(join(outside, "ok.md"), "SECRET\n");
+      mkdirSync(join(root, "packs"), { recursive: true });
+      symlinkSync(outside, join(root, "packs", "linked"), "dir");
+      const config = localPackConfig("packs/linked");
+      const search = searchGuidance(root, config, "anything", { allowCommands: false, allowUnsafeCommands: false });
+      expect(search.packs[0]?.available).toBe(false);
+      expect(search.packs[0]?.skippedReason).toBe("missing-path");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      rmSync(outside, { recursive: true, force: true });
     }
   });
 

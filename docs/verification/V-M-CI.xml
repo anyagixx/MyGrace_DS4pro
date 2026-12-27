@@ -11,6 +11,7 @@
   <scenarios>
     <scenario-1 kind="success">A conforming project passes the gate with exit 0 and a clean digest.</scenario-1>
     <scenario-6 kind="success">v4.19.0: text output says modules "covered" and checks "not executed" without --tests; empty scaffolds say "no modules or verification checks yet"; planned test files are counted; no "verified" claim without execution.</scenario-6>
+    <scenario-7 kind="success">v4.33.0/Phase-12: owner-reviewable threat model + security-audit bridge exist; scoped Qwen4 Max read-only audit of src/ (15 units/39 files, second check) is recorded with raw reports private and high findings fixed; no runtime/trust/V-M claim; human/dynamic independent verification remains NOT PERFORMED.</scenario-7>
     <scenario-2 kind="failure">Coverage gaps, lint findings, unreadable indexes and untrusted test requests produce coded findings and the documented exit code.</scenario-2>
   </scenarios>
 
@@ -22,9 +23,11 @@
     <counterexample scenario="scenario-2" baseline="fail" evidence="test/grace-ci.test.ts: 'fails on a missing verification test file' asserts TEST_FILE_MISSING and exit 1; 'fails on malformed index XML (lint finding, exit 1)' asserts XML_INVALID; 'refuses trust-gated tests without trust and returns exit 2' asserts UNTRUSTED_PROJECT and exit 2" />
   </counterexamples>
 
-  <evidence source="internal self-review; independent review NOT PERFORMED (docs/reviews/Phase-5.md)" generatedAt="2026-12-21">
-    <item>Source-level self-review of test/grace-ci.test.ts: tests assert coverage-gap findings, XML lint findings, trust refusal exit 2 and honest covered-vs-verified wording; no independent verification performed.</item>
+  <evidence source="author-run scoped audit and fixes; Qwen4 Max different-family static/read-only review (not human/independent dynamic); docs/reviews/Phase-12.md" generatedAt="2026-12-27">
+    <item>Prior self-review: test/grace-ci.test.ts asserts coverage-gap findings, XML lint findings, trust refusal exit 2 and honest covered-vs-verified wording.</item>
+    <item>Phase-12: `docs/security/threat-model.md` (116 lines, draft with assumed owner facts), `docs/harness/security-audit-skill.md`, Cloudflare MIT notice, SECURITY/self-audit links. Scoped audit of src/: 15 units/39 files with Qwen4 Max direct-API read-only wrapper; second check; raw report/findings private under `.mygrace/security-audit/` (not committed). 23 initial candidates; second check 16 confirmed, 1 primitive, 1 refuted, 3 not-security, 2 unclear. All 4 high fixed (trust hash/review test-files, MCP allowCommands, workflow SHA pins/checksum, repo-relative integration bins); 7 medium fixed, 1 accepted (radar DNS/redirect relies on upstream fetcher), low/primitive/unclear path/archive/XML/lint-provider fixes; `file show` local-operator and scaffold/transactional not-security accepted. Cross-unit/dependency/lifecycle/history/variant/chain passes not run (partial scoped audit). Tests 1189/53, coverage 91.48/86.75, lint 0/0; no human pentest/dynamic independent verification; Phase-6 pending.</item>
   </evidence>
+
 
   <notes>
     <note-1>Covered by test/grace-ci.test.ts (13 tests: coverage checks, gate exit codes, trust refusal exit 2, CLI e2e on the demo project).</note-1>

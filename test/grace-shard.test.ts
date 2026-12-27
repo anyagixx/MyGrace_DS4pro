@@ -12,7 +12,7 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { runCiGate } from "../src/grace-ci";
@@ -342,6 +342,46 @@ describe("shard validation finding codes", () => {
       }
     } finally {
       rmSync(outside, { force: true });
+    }
+  });
+
+  test.skipIf(process.platform === "win32")("a symlinked shard file escaping the project is PATH_UNSAFE", () => {
+    const root = makeRoot();
+    const outside = join(root, "..", `outside-shard-${Date.now()}.xml`);
+    writeFileSync(outside, `<ModuleShard project="X" count="1"><M-OUTSIDE NAME="Outside" TYPE="X" STATUS="done" /></ModuleShard>\n`);
+    try {
+      symlinkSync(outside, join(root, "docs", "modules", "shard-link.xml"));
+      writeGraphEntries(root, [`<Shard href="modules/shard-link.xml" count="1" />`]);
+      const loaded = loadGraphIndex(root);
+      expect(codes(loaded.findings)).toContain(SHARD_FINDING_CODES.hrefUnsafe);
+      expect(loaded.entries.some((entry) => entry.tag === "M-OUTSIDE")).toBe(false);
+      expect(() => loadGraphIndexStrict(root)).toThrow(MyGraceError);
+    } finally {
+      rmSync(outside, { force: true });
+    }
+  });
+
+  test.skipIf(process.platform === "win32")("a symlinked docs directory outside the project is rejected for shards", () => {
+    const root = makeRoot();
+    const outsideDocs = mkdtempSync(join(tmpdir(), "mygrace-shard-docs-"));
+    try {
+      mkdirSync(join(outsideDocs, "modules"), { recursive: true });
+      writeFileSync(
+        join(outsideDocs, "graph-index.xml"),
+        `<GraphIndex project="X" version="1.0.0"><Shard href="modules/shard-x.xml" count="1" /></GraphIndex>\n`
+      );
+      writeFileSync(
+        join(outsideDocs, "modules", "shard-x.xml"),
+        `<ModuleShard project="X" count="1"><M-OUTSIDE NAME="Outside" TYPE="X" STATUS="done" /></ModuleShard>\n`
+      );
+      rmSync(join(root, "docs"), { recursive: true, force: true });
+      symlinkSync(outsideDocs, join(root, "docs"), "dir");
+      const loaded = loadGraphIndex(root);
+      expect(codes(loaded.findings)).toContain(SHARD_FINDING_CODES.hrefUnsafe);
+      expect(loaded.entries.some((entry) => entry.tag === "M-OUTSIDE")).toBe(false);
+    } finally {
+      rmSync(join(root, "docs"), { recursive: true, force: true });
+      rmSync(outsideDocs, { recursive: true, force: true });
     }
   });
 

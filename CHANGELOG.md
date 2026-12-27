@@ -9,6 +9,38 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.33.0] — 2026-12-27
+
+### Added
+
+- **Threat model and security-audit bridge:** `docs/security/threat-model.md`
+  (draft in Cloudflare security-audit-skill format; assumed owner facts marked),
+  `docs/harness/security-audit-skill.md` (pinned Cloudflare MIT skill `ff8913c`,
+  read-only methodology, no core dependency/auto-install), THIRD_PARTY_NOTICES.
+- **Scoped Qwen4 Max read-only security audit** of `src/` (15 units/39 files;
+  second check; raw reports private under `.mygrace/security-audit/`; other
+  audit passes not run; AI findings are leads, not human pentest/independent
+  verification).
+
+### Fixed
+
+- Trust hashes and trust review now cover verification `<test-files>` entries
+  and planned status; effective argv is displayed/diffed; status-panel observer
+  mirrors the semantic trust format.
+- MCP `mygrace_ci` no longer exposes `allowCommands` (CLI-only, like unsafe
+  override); generated `setup ci` workflow pins full-SHA actions and verifies
+  release SHA256SUMS before extraction; repository-relative integration config
+  bins are refused as unverified.
+- Path/SSRF/parser hardening: capsule runId grammar; context index tags,
+  trace/impact/lint guidance/shard paths; Agent-Reach numeric IPv4 guard;
+  TrendRadar/Archify archive link-type checks; XML internal-entity refusal and
+  finite expansion; lint-provider untrusted hint/maxBuffer; extra tests
+  (1189 tests / 53 files, coverage 91.48%/86.76%).
+- Accepted residuals recorded: radar read-article DNS/redirect SSRF relies on
+  upstream fetcher; `file show` arbitrary local path is operator-intended;
+  scaffold XML/transactional findings not-security; audit passes not run;
+  human pentest/dynamic independent verification and Phase-6 remain open.
+
 ## [4.32.1] — 2026-12-27
 
 ### Fixed

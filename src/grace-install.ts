@@ -97,6 +97,9 @@
 //     router skill each; dry-run/idempotent/unmanaged refusal; flags combine
 //     with --pstack/--archify; core skills, MCP, trust and default install
 //     unchanged.
+//   Phase 12 (audit): generated `setup ci` workflow pins checkout/setup-node
+//   to full commit SHAs and verifies the release tarball against the release
+//   SHA256SUMS (fail closed) before extraction/execution.
 // END_CHANGE_SUMMARY
 
 import { defineCommand } from "citty";
@@ -2184,8 +2187,8 @@ function ciWorkflowContent(version: string): string {
     "    name: mygrace ci",
     "    runs-on: ubuntu-latest",
     "    steps:",
-    "      - uses: actions/checkout@v4",
-    "      - uses: actions/setup-node@v4",
+    "      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0",
+    "      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0",
     "        with:",
     '          node-version: "26"',
     "      - name: Install MyGRACE release and run ci",
@@ -2193,9 +2196,13 @@ function ciWorkflowContent(version: string): string {
     `          MYGRACE_VERSION: "${version}"`,
     "        run: |",
     "          set -euo pipefail",
-    '          curl -fsSL -o /tmp/mygrace.tgz "https://github.com/anyagixx/MyGrace_DS4pro/releases/download/v${MYGRACE_VERSION}/mygrace-cli-${MYGRACE_VERSION}.tgz"',
+    '          base="https://github.com/anyagixx/MyGrace_DS4pro/releases/download/v${MYGRACE_VERSION}"',
+    "          mkdir -p /tmp/mygrace-download",
+    '          curl -fsSL -o "/tmp/mygrace-download/mygrace-cli-${MYGRACE_VERSION}.tgz" "${base}/mygrace-cli-${MYGRACE_VERSION}.tgz"',
+    '          curl -fsSL -o /tmp/mygrace-download/SHA256SUMS "${base}/SHA256SUMS"',
+    '          (cd /tmp/mygrace-download && grep -F "  mygrace-cli-${MYGRACE_VERSION}.tgz" SHA256SUMS | sha256sum --check --strict -)',
     "          mkdir -p /tmp/mygrace",
-    "          tar -xzf /tmp/mygrace.tgz -C /tmp/mygrace",
+    '          tar -xzf "/tmp/mygrace-download/mygrace-cli-${MYGRACE_VERSION}.tgz" -C /tmp/mygrace',
     '          node /tmp/mygrace/package/dist/grace.mjs ci --path "$GITHUB_WORKSPACE"',
     CI_END,
     "",

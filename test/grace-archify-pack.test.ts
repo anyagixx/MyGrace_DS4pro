@@ -5,12 +5,14 @@ import {
   chmodSync,
   copyFileSync,
   existsSync,
+  linkSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -364,6 +366,34 @@ describe.skipIf(!hasTar)("M-ARCHIFY-PACK:", () => {
     expect(incomplete.problems.some((entry) => entry.code === "ARCHIFY_PACK_INVALID_ARCHIVE")).toBe(true);
   });
 
+  test.skipIf(process.platform === "win32")("rejects archives containing symlink or hardlink entries", () => {
+    const fixtureDir = tempDir("mygrace-archify-links-");
+    mkdirSync(join(fixtureDir, "archify"), { recursive: true });
+    mkdirSync(join(fixtureDir, "archify-pr"), { recursive: true });
+    writeFileSync(join(fixtureDir, "archify", "SKILL.md"), "fixture archify\n");
+    writeFileSync(join(fixtureDir, "archify-pr", "SKILL.md"), "fixture archify-pr\n");
+    for (const file of ["ARCHIFY_PIN.json", "LICENSE", "LICENSE-MIT", "NOTICE", "THIRD_PARTY_NOTICES.md"]) {
+      writeFileSync(join(fixtureDir, file), "fixture\n");
+    }
+    symlinkSync("/etc/passwd", join(fixtureDir, "archify", "escape-link"));
+    linkSync(join(fixtureDir, "LICENSE"), join(fixtureDir, "archify", "hard-license"));
+    const badArchive = join(fixtureDir, "links.tgz");
+    createTar(badArchive, fixtureDir, [
+      "archify",
+      "archify-pr",
+      "ARCHIFY_PIN.json",
+      "LICENSE",
+      "LICENSE-MIT",
+      "NOTICE",
+      "THIRD_PARTY_NOTICES.md",
+    ]);
+
+    const home = tempDir();
+    const result = runInstall(home, false, badArchive);
+    expect(result.problems.some((entry) => entry.code === "ARCHIFY_PACK_INVALID_ARCHIVE")).toBe(true);
+    expect(readdirSync(home)).toEqual([]);
+  });
+
   test("uninstalls managed skills and metadata only, plans on dry-run, and is idempotent", () => {
     const home = tempDir();
     expect(runInstall(home).problems).toEqual([]);
@@ -451,6 +481,10 @@ for arg in "$@"; do
     printf '%s\\n' ARCHIFY_PIN.json LICENSE LICENSE-MIT NOTICE THIRD_PARTY_NOTICES.md archify/ archify/SKILL.md archify/package.json archify-pr/ archify-pr/SKILL.md
     exit 0
   fi
+  if [ "$arg" = "-tvzf" ]; then
+    printf '%s\\n' "-rw-r--r-- 0/0 1 2026-01-01 00:00 ARCHIFY_PIN.json" "-rw-r--r-- 0/0 1 2026-01-01 00:00 archify/SKILL.md"
+    exit 0
+  fi
 done
 echo "simulated tar extraction failure" >&2
 exit 1
@@ -463,6 +497,47 @@ exit 1
       try {
         const result = runInstall(home, false, archifyPackArchivePath());
         expect(result.problems.some((entry) => entry.code === "ARCHIFY_PACK_EXTRACT_FAILED")).toBe(true);
+        expect(readdirSync(home)).toEqual([]);
+      } finally {
+        if (originalPath === undefined) delete process.env.PATH;
+        else process.env.PATH = originalPath;
+      }
+    });
+
+    test("rejects a link created during extraction even when listings claim regular files", () => {
+      const home = tempDir();
+      const fakeBin = tempDir("mygrace-archify-bin-");
+      const outsideDir = tempDir("mygrace-archify-outside-");
+      const outside = join(outsideDir, "secret.txt");
+      writeFileSync(outside, "secret\n");
+      const fakeTar = join(fakeBin, "tar");
+      writeFileSync(
+        fakeTar,
+        `#!/bin/sh
+case "$1" in
+  -tzf)
+    printf '%s\\n' ARCHIFY_PIN.json LICENSE LICENSE-MIT NOTICE THIRD_PARTY_NOTICES.md archify/ archify/SKILL.md archify/package.json archify-pr/ archify-pr/SKILL.md
+    exit 0
+    ;;
+  -tvzf)
+    printf '%s\\n' "-rw-r--r-- 0/0 1 2026-01-01 00:00 ARCHIFY_PIN.json" "-rw-r--r-- 0/0 1 2026-01-01 00:00 archify/SKILL.md"
+    exit 0
+    ;;
+  -xzf)
+    ln -s '${outside.replaceAll("'", "'\\''")}' "$4/escape-link"
+    exit 0
+    ;;
+esac
+exit 1
+`,
+        { mode: 0o755 }
+      );
+      chmodSync(fakeTar, 0o755);
+      const originalPath = process.env.PATH;
+      process.env.PATH = `${fakeBin}${delimiter}${originalPath ?? ""}`;
+      try {
+        const result = runInstall(home, false, archifyPackArchivePath());
+        expect(result.problems.some((entry) => entry.code === "ARCHIFY_PACK_INVALID_ARCHIVE" && entry.message.includes("symlink"))).toBe(true);
         expect(readdirSync(home)).toEqual([]);
       } finally {
         if (originalPath === undefined) delete process.env.PATH;

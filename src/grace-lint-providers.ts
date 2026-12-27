@@ -31,6 +31,9 @@
 
 // START_CHANGE_SUMMARY
 //   v3.1.0 — introduced ADR-11 external lint providers, MWG legacy-scan and generic JSON adapters.
+//   Security audit — never echo provider-supplied commands as runnable hints
+//   (emit sanitized untrusted guide/rule references) and bound provider output
+//   before JSON parsing with an explicit maxBuffer.
 // END_CHANGE_SUMMARY
 
 import { spawnSync } from "node:child_process";
@@ -78,6 +81,8 @@ export interface LintProviderReport {
 }
 
 const MAX_PROVIDER_FINDINGS = 200;
+const MAX_PROVIDER_OUTPUT_BYTES = 1024 * 1024;
+const PROVIDER_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 
 /** Severity configured for a provider finding (`none` stays informational). */
 function severityFor(settings: LintProviderSettings): Finding["severity"] {
@@ -108,6 +113,12 @@ function asLine(value: unknown): number | undefined {
   return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : undefined;
 }
 
+/** Provider identifiers are display-only reference data; keep them short and control-character free. */
+function asProviderId(value: unknown, fallback: string): string {
+  const text = asString(value);
+  return text !== null && PROVIDER_ID_RE.test(text) ? text : fallback;
+}
+
 /** Flatten the Modern Web Guidance `legacy-scan --json` payload (ADR-11). */
 export function adaptLegacyScan(settings: LintProviderSettings, payload: unknown, root: string): Finding[] {
   if (payload === null || typeof payload !== "object" || Array.isArray(payload)) {
@@ -120,14 +131,13 @@ export function adaptLegacyScan(settings: LintProviderSettings, payload: unknown
   for (const guide of guides) {
     if (guide === null || typeof guide !== "object" || Array.isArray(guide)) continue;
     const guideRaw = guide as Record<string, unknown>;
-    const guideId = asString(guideRaw.guideId) ?? "unknown-guide";
-    const retrieve = asString(guideRaw.retrieveCommand) ?? `npx modern-web-guidance retrieve ${guideId}`;
+    const guideId = asProviderId(guideRaw.guideId, "unknown-guide");
     const rules = guideRaw.rules;
     if (!Array.isArray(rules)) continue;
     for (const rule of rules) {
       if (rule === null || typeof rule !== "object" || Array.isArray(rule)) continue;
       const ruleRaw = rule as Record<string, unknown>;
-      const ruleId = asString(ruleRaw.ruleId) ?? "unknown-rule";
+      const ruleId = asProviderId(ruleRaw.ruleId, "unknown-rule");
       const summary = asString(ruleRaw.summary) ?? "Legacy web-platform pattern.";
       const items = ruleRaw.findings;
       if (!Array.isArray(items)) continue;
@@ -142,7 +152,7 @@ export function adaptLegacyScan(settings: LintProviderSettings, payload: unknown
           providerFinding(settings, `[${guideId}/${ruleId}] ${message}`, {
             ...(file === null ? {} : { file }),
             ...(line === undefined ? {} : { line }),
-            hint: `${lineContent === null ? "" : `Line: ${lineContent}. `}Retrieve guidance: ${retrieve}`,
+            hint: `${lineContent === null ? "" : `Line: ${lineContent}. `}Untrusted provider reference: guide "${guideId}", rule "${ruleId}" (provider-supplied commands are not run).`,
           })
         );
       }
@@ -186,6 +196,9 @@ export function adaptJsonFindings(settings: LintProviderSettings, payload: unkno
 }
 
 function parseProviderOutput(settings: LintProviderSettings, stdout: string, root: string): Finding[] {
+  if (Buffer.byteLength(stdout, "utf8") > MAX_PROVIDER_OUTPUT_BYTES) {
+    throw new Error(`stdout exceeds the ${MAX_PROVIDER_OUTPUT_BYTES}-byte provider output limit`);
+  }
   let payload: unknown;
   try {
     payload = JSON.parse(stdout);
@@ -281,6 +294,7 @@ export function runLintProviders(
       cwd: root,
       encoding: "utf8",
       timeout: settings.timeoutMs,
+      maxBuffer: MAX_PROVIDER_OUTPUT_BYTES,
       shell: false,
       env: integrationChildEnv({ NO_COLOR: "1", CI: "1", npm_config_yes: "true" }),
     });
@@ -302,11 +316,21 @@ export function runLintProviders(
     });
 
     if (result.error !== undefined) {
-      base.error = result.error.message;
+      const outputOverflow = (result.error as NodeJS.ErrnoException).code === "ENOBUFS";
+      base.error = outputOverflow
+        ? `output exceeded the ${MAX_PROVIDER_OUTPUT_BYTES}-byte limit`
+        : result.error.message;
       findings.push(
-        finding("warning", LINT_PROVIDER_CODES.failed, `Lint provider "${settings.name}" failed to start: ${result.error.message}`, {
-          hint: `Check the command in mygrace.config.json (timeout ${settings.timeoutMs} ms).`,
-        })
+        outputOverflow
+          ? finding(
+              "warning",
+              LINT_PROVIDER_CODES.invalidOutput,
+              `Lint provider "${settings.name}" output exceeded ${MAX_PROVIDER_OUTPUT_BYTES} bytes and was refused.`,
+              { hint: "Reduce provider output or narrow the scanned scope; oversized output is not parsed." }
+            )
+          : finding("warning", LINT_PROVIDER_CODES.failed, `Lint provider "${settings.name}" failed to start: ${result.error.message}`, {
+              hint: `Check the command in mygrace.config.json (timeout ${settings.timeoutMs} ms).`,
+            })
       );
       runs.push({ ...base });
       continue;

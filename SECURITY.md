@@ -5,7 +5,7 @@ it executes project-declared test commands. This document states what the tool
 executes, what it never does, how to report a vulnerability, and how to use it
 safely on an untrusted clone.
 
-Security-relevant design decisions are recorded in [`ROADMAP.md`](ROADMAP.md) §4
+The owner-reviewable threat model is [`docs/security/threat-model.md`](docs/security/threat-model.md). Security-relevant design decisions are recorded in [`ROADMAP.md`](ROADMAP.md) §4
 (ADR-1 trust model, ADR-4 ids/paths). The enforcement status of each guarantee is
 in §7 below.
 
@@ -67,16 +67,17 @@ denial-of-service tests against other people's projects or infrastructure.
    |---|---|---|
    | Per-invocation opt-in | `--allow-commands` on `test`/`verify` (or on `trust` to persist it) | that run only |
    | Project opt-in | `"allowCommands": true` in `mygrace.config.json` | every run in this project |
-   | Trust record | `.mygrace/trust.json` with current hashes of the **declared commands** (plus raw config bytes) | until a declared command or the config changes |
+   | Trust record | `.mygrace/trust.json` with current hashes of the **executable declaration** (`<module-checks>` plus verification `<test-files>` entries/planned status; plus raw config bytes) | until a declared command or the config changes |
 
    The trust record is written **only by the human CLI** (`mygrace trust`): it
    prints every declared command for review, then records
    `{version, generatedAt, files{relpath: sha256}, commands{relpath: string[]}, allowCommands?}`
    in `.mygrace/trust.json`. For XML command sources (`docs/verification/**/*.xml`
    and the deprecated `docs/modules/**/*.xml`) the hash covers the normalized
-   `<module-checks>` declarations, not the whole file: editing notes, scenarios
-   or purposes does **not** invalidate trust, while adding/removing/changing a
-   command does. `mygrace.config.json` is byte-hashed because `testRunner` is a
+   `<module-checks>` declarations plus verification `<test-files>` entries with
+   their planned status, not the whole file: editing notes, scenarios or
+   purposes does **not** invalidate trust, while adding/removing/changing a
+   command or a test-file entry does. `mygrace.config.json` is byte-hashed because `testRunner` is a
    command source. A stale record makes the next `test`/`verify` run refuse and
    print the commands that *would* run. The file is written atomically with mode
    `0600`, and `trust` warns when `.mygrace/` is not covered by `.gitignore`.
@@ -231,10 +232,12 @@ CBM's cache may hold sensitive source/docs; protect `~/.cache/codebase-memory-mc
 and any `.codebase-memory/` artifact. DSH is not an official CBM client; do not
 run upstream installers (which may configure hooks/clients) or add a manual MCP row
 (which exposes write tools upstream) without reviewing permissions. `integrations.*.bin`
-(including `codebaseMemory.bin`) is **trusted operator configuration**: a project-relative
-`bin` in `mygrace.config.json` is probed/executed by `integrations status`, `doctor`, `code-memory status` and
-`code-memory query` without a trust gate (pre-existing ADR-9 pattern). Use an absolute
-path/operator-controlled config or `MYGRACE_CODEBASE_MEMORY_BIN` for untrusted checkouts. `mygrace trust` does
+(including `codebaseMemory.bin`) is **trusted operator configuration** only for
+absolute paths, PATH executables, or an operator env override
+(`MYGRACE_*_BIN`). A repository-relative `bin` in `mygrace.config.json` is
+refused as unverified and never probed/executed by `integrations status`,
+`doctor`, `code-memory status` or `code-memory query`; use an absolute path,
+PATH executable or operator env override for untrusted checkouts. `mygrace trust` does
 not cover CBM. See [`docs/harness/codebase-memory-bridge.md`](docs/harness/codebase-memory-bridge.md)
 and [`docs/codebase-memory-pilot.md`](docs/codebase-memory-pilot.md).
 
@@ -273,7 +276,7 @@ Explicit by design; update it when a wave lands.
 | Commands are argv-only; shell-style commands need explicit opt-in | **enforced** | `src/grace-test.ts` (`tokenizeCommand`, `inspectCheckCommand`) |
 | `<test-files>` / id / path guards (traversal, flag injection, NUL) | **enforced** | `src/grace-paths.ts`, `src/grace-test.ts` |
 | MCP argument validation and no-PATH launcher | **enforced** | `src/grace-mcp.ts`, `src/grace-mcp-commands.ts` |
-| MCP `mygrace_trust` is read-only; `allowUnsafeCommands` is not exposed to MCP | **enforced** (regression tests) | `src/grace-mcp-commands.ts`, `test/grace-mcp-runtime.test.ts` |
+| MCP `mygrace_trust` is read-only; neither `allowCommands` nor `allowUnsafeCommands` is exposed to MCP | **enforced** (regression tests) | `src/grace-mcp-commands.ts`, `test/grace-mcp-runtime.test.ts` |
 | No telemetry / no unsolicited network; explicit opt-in network paths only | **enforced** (no telemetry; MCP `mygrace_radar` has no install/update actions; installer is CLI-only, explicit-tag, staged/verified) | `src/grace-radar.ts`, `src/grace-radar-install.ts`, `SECURITY.md` |
 | Exit codes `0/1/2/3` + JSON envelope | **enforced** for `lint`, `test`, `verify`, `trust`, `packet`, `doctor`, `status`, `context-cost` | `src/grace-errors.ts` + command modules |
 | Packaged tarball contains every runtime file | **enforced** (`bun run pack:smoke`) | `scripts/pack-smoke.ts` |

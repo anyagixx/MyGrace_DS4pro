@@ -34,7 +34,7 @@
 // START_MODULE_MAP
 //   ShardRef/GraphLoadResult   — a validated shard reference and the union index view
 //   SHARD_TAG/SHARD_ROOT_TAG   — `<Shard …/>` reference and `<ModuleShard …>` shard root
-//   resolveShardPath()         — href → absolute path proven to stay inside docs/ (no .., no absolute)
+//   resolveShardPath()         — href → absolute path proven to stay inside docs/ (no .., no absolute, no symlink escape)
 //   loadGraphIndex()           — lenient union reader: entries + shards + coded findings
 //   loadGraphIndexStrict()     — throwing reader for CLI resolution paths
 //   graphEntriesFrom()         — convenience: union entries only
@@ -45,6 +45,8 @@
 // START_CHANGE_SUMMARY
 //   W3.1 — sharded index format, transparent union reads, lint-visible validation
 //          findings, deterministic `module shard` generator with atomic apply.
+//   2026-12-27 — security audit: resolve existing shard targets with realpath
+//          and require them to remain inside the project docs directory.
 // END_CHANGE_SUMMARY
 
 import {
@@ -53,6 +55,7 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   renameSync,
   rmSync,
   writeFileSync,
@@ -225,6 +228,8 @@ export type ShardPathResult =
  * Resolve a `<Shard href>` against `docs/` and prove it stays inside.
  *
  * Rejects absolute paths, NUL bytes, non-`.xml` targets and any `..` escape.
+ * When the target exists, symlink resolution must also stay inside `docs/`
+ * and inside the project root.
  * The returned finding uses the stable `PATH_UNSAFE` code.
  */
 export function resolveShardPath(root: string, href: string): ShardPathResult {
@@ -258,6 +263,21 @@ export function resolveShardPath(root: string, href: string): ShardPathResult {
   }
   if (!isWithin(docsDir, resolved)) {
     return unsafe(`Shard href "${value}" resolves outside docs/.`);
+  }
+  if (existsSync(resolved)) {
+    try {
+      const realRoot = realpathSync(root);
+      const realDocs = realpathSync(docsDir);
+      if (!isWithin(realRoot, realDocs)) {
+        return unsafe(`docs/ resolves outside the project root (symlink escape).`);
+      }
+      const realResolved = realpathSync(resolved);
+      if (!isWithin(realDocs, realResolved)) {
+        return unsafe(`Shard href "${value}" resolves outside docs/ (symlink escape).`);
+      }
+    } catch {
+      return unsafe(`Shard href "${value}" could not be resolved inside docs/.`);
+    }
   }
   return { ok: true, path: resolved };
 }

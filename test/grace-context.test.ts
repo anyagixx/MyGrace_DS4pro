@@ -104,6 +104,21 @@ describe("buildContextTable", () => {
     }
   });
 
+  test("ignores malformed index tags and falls back to directory-listed samples", () => {
+    const root = makeProject();
+    try {
+      writeFileSync(join(root, "docs", "graph-index.xml"), `<GraphIndex><M-.. NAME="Bad" TYPE="T" STATUS="done" /></GraphIndex>\n`);
+      writeFileSync(join(root, "docs", "plan-index.xml"), `<PlanIndex><Phase-.. name="Bad" status="wip" /></PlanIndex>\n`);
+      const table = buildContextTable(root);
+      expect(table.operations[1]?.name).toContain("M-A.xml");
+      expect(table.operations[1]?.name).not.toContain("M-..");
+      expect(table.operations[2]?.name).toContain("Phase-1.xml");
+      expect(table.operations[2]?.name).not.toContain("Phase-..");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   test("uses config caps and reports an unreadable index as a finding, not a crash", () => {
     const root = makeProject({ withConfig: { indexCaps: { graph: 1, plan: 50, verification: 80 } } });
     try {

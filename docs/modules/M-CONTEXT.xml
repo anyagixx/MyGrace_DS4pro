@@ -2,7 +2,7 @@
 <M-CONTEXT NAME="Context cost model" TYPE="UTILITY" STATUS="done">
   <purpose>Honest per-workflow context cost (line model) with safe reads, config caps and a JSON envelope (ADR-3, ADR-5, ADR-8).</purpose>
   <path>src/grace-context.ts</path>
-  <depends>M-COMMON,M-CONFIG,M-ERRORS</depends>
+  <depends>M-COMMON,M-CONFIG,M-ERRORS,M-PATHS</depends>
   <verification-ref>V-M-CONTEXT</verification-ref>
 
   <annotations>

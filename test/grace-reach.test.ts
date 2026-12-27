@@ -211,6 +211,12 @@ describe("Agent-Reach allowlist and arguments", () => {
       "http://172.16.0.1/a",
       "http://192.168.1.1/a",
       "http://169.254.169.254/latest/meta-data",
+      "http://2130706433/a",
+      "http://0177.0.0.1/a",
+      "http://0x7f000001/a",
+      "http://127.1/a",
+      "http://0x7f.1/a",
+      "http://127.0.0.1./a",
       "http://[::1]/a",
       "http://[fc00::1]/a",
       "http://[fe80::1]/a",
@@ -222,7 +228,10 @@ describe("Agent-Reach allowlist and arguments", () => {
       expect(thrownBy(() => reachArguments("read", { url })).code).toBe(REACH_ERROR_CODES.invalidUrl);
     }
     expect(thrownBy(() => reachArguments("call", { channel: "web", tool: "read", args: '{"target":"http://127.0.0.1/private"}' })).code).toBe(REACH_ERROR_CODES.invalidUrl);
+    expect(thrownBy(() => reachArguments("call", { channel: "web", tool: "read", args: '{"target":"http://0x7f000001/private"}' })).code).toBe(REACH_ERROR_CODES.invalidUrl);
+    expect(thrownBy(() => reachArguments("call", { channel: "web", tool: "read", args: '{"target":"http://0177.0.0.1/private"}' })).code).toBe(REACH_ERROR_CODES.invalidUrl);
     expect(thrownBy(() => reachArguments("call", { channel: "github", tool: "read", args: '{"target":"http://10.0.0.2/x"}' })).code).toBe(REACH_ERROR_CODES.invalidUrl);
+    expect(reachArguments("read", { url: "http://93.184.216.34/a" }).argv).toEqual(["read", "http://93.184.216.34/a"]);
     expect(reachArguments("call", { channel: "web", tool: "read", args: '{"target":"https://example.com/a"}' }).argv).toEqual(["web", "read", "https://example.com/a"]);
     expect(reachArguments("call", { channel: "github", tool: "read", args: '{"target":"owner/repo"}' }).argv).toEqual(["github", "read", "owner/repo"]);
   });
