@@ -9,6 +9,35 @@ release time (see `ROADMAP.md` §6, gate G10).
 
 Nothing yet.
 
+## [4.34.0] — 2026-12-29
+
+### Added
+
+- **`mygrace receipt` (M-RECEIPT, Receipt, not promise):** deterministic
+  evidence receipt from real lint/status/coverage, trust-gated module checks
+  (or explicit `--no-tests`), mutation-proof status and explicit `notChecked`
+  limits; raw stdout/stderr omitted, commands/exit codes/durations/check results
+  and output SHA-256 stored; `.mygrace/receipts/` default or confined `--out`.
+- **`mygrace mutation status|run` (M-MUTATION, mutation-proof ledger):**
+  tracked `docs/verification/mutation-proofs.json` specs (single find/replace
+  mutation + module selection) run existing trust-gated module checks in fresh
+  temp project copies; red/survived/error + spec/covers hashes; stale/unproven
+  detection; original tree untouched; no shell commands from specs; evidence is
+  not a signature.
+- **Security-design and 100x ideas bridge:** `docs/harness/100x-ideas.md`
+  (MIT attribution; concepts only — no 100x plugin/code/skills/judges), SECURITY
+  "Security design", threat-model S7 invariants; receipts/mutation proofs
+  explicitly list human/dynamic verification, external adoption and other-OS
+  limits as not completed.
+
+### Changed
+
+- CLI now has **23 top-level commands** (mutation, receipt); MCP stays 23;
+  modules 44, phases 13 (12 done, 1 pending Phase-6), verifications 44; tests
+  1235 / 55 files, coverage 91.79% functions / 86.88% lines; no new runtime
+  dependency/network/model call; Phase-13 frozen; v4.34.0 release after human
+  trust.
+
 ## [4.33.0] — 2026-12-27
 
 ### Added

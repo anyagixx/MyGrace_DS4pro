@@ -3,7 +3,7 @@
  *
  * Permanent regression fixtures prove the documentation truth check still
  * catches old wrapped/blockquote CLI counts and Cyrillic/backticked
- * function-matrix count claims, while accepting the current 21 CLI / 23 MCP /
+ * function-matrix count claims, while accepting the current 23 CLI / 23 MCP /
  * 17 skills forms with no false positives. Pure helper tests are backed by a
  * temp fixture repo run through validateDocumentation(); no network or
  * external tools are required.
@@ -44,17 +44,17 @@ function makeFixture(files: Record<string, string>, skillCount = EXPECTED.skills
 }
 
 const currentArchitectureSample = [
-  "> **Snapshot:** **v4.31.0** source tree after the optional codebase-memory-mcp",
-  "> read-only adapter. The CLI exposes **21",
-  "> top-level commands**; the MCP server exposes **23 tools**. The repository has 42 modules,",
-  "> 10 phases (9 done, 1 pending), 42 verifications, 1140 tests / 51 files, lint 0/0, and",
+  "> **Snapshot:** **v4.34.0** source tree after Phase-13 evidence ideas",
+  "> read-only adapter. The CLI exposes **23",
+  "> top-level commands**; the MCP server exposes **23 tools**. The repository has 44 modules,",
+  "> 13 phases (12 done, 1 pending), 44 verifications, 1235 tests / 55 files, lint 0/0, and",
   "> the 17 bundled",
   "> agent skills are documented in the README.",
   "",
 ].join("\n");
 
 const currentFunctionMatrixSample = [
-  "Это практическая карта всех поверхностей MyGRACE: CLI (21 команда), MCP (23 инструмента),",
+  "Это практическая карта всех поверхностей MyGRACE: CLI (23 команда), MCP (23 инструмента),",
   "17 навыков (skills), git/DSH/CI guardrails, опциональные интеграции и служебные",
   "скрипты.",
   "",
@@ -78,7 +78,7 @@ describe("validate-docs stale claim fixtures", () => {
     const wrapped = "> **Snapshot:** The CLI exposes **20\n> top-level commands**; the MCP server exposes **23 tools**.\n";
     const wrappedClaims = findStaleClaims(wrapped);
     expect(wrappedClaims).toHaveLength(1);
-    expect(wrappedClaims[0]?.hint).toContain("21 top-level commands");
+    expect(wrappedClaims[0]?.hint).toContain("23 top-level commands");
     expect(wrappedClaims[0]?.normalized).toBe(true);
     expect(wrappedClaims[0]?.line).toBe(1);
 
@@ -86,7 +86,7 @@ describe("validate-docs stale claim fixtures", () => {
     const cyrillic = "Это практическая карта всех поверхностей MyGRACE: CLI (20 команд), MCP (23 инструмента).\n";
     const cyrillicClaims = findStaleClaims(cyrillic);
     expect(cyrillicClaims).toHaveLength(1);
-    expect(cyrillicClaims[0]?.hint).toContain("CLI exposes 21 commands");
+    expect(cyrillicClaims[0]?.hint).toContain("CLI exposes 23 commands");
     expect(cyrillicClaims[0]?.normalized).toBe(false);
     expect(cyrillicClaims[0]?.line).toBe(1);
 
@@ -94,7 +94,7 @@ describe("validate-docs stale claim fixtures", () => {
     const english = "Reference for the mygrace CLI (20 commands) and MCP server (23 tools).\n";
     const englishClaims = findStaleClaims(english);
     expect(englishClaims).toHaveLength(1);
-    expect(englishClaims[0]?.hint).toContain("CLI exposes 21 commands");
+    expect(englishClaims[0]?.hint).toContain("CLI exposes 23 commands");
 
     expect(STALE_CLAIM_PATTERNS.length).toBeGreaterThan(0);
     for (const stale of STALE_CLAIM_PATTERNS) {
@@ -165,7 +165,7 @@ describe("validateDocumentation fixture repo", () => {
           error.file === "docs/architecture.md" &&
           error.line === 1 &&
           error.message.includes("Stale documented claim (wrapped/normalized)") &&
-          error.message.includes("21 top-level commands")
+          error.message.includes("23 top-level commands")
       )
     ).toBe(true);
     expect(
@@ -174,7 +174,7 @@ describe("validateDocumentation fixture repo", () => {
           error.file === "docs/function-matrix.md" &&
           error.message.includes('Stale documented claim "') &&
           error.message.includes("CLI (20 команд)") &&
-          error.message.includes("21 commands")
+          error.message.includes("23 commands")
       )
     ).toBe(true);
     expect(

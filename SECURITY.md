@@ -349,3 +349,48 @@ read and reports drift. Normal search/retrieval remains offline.
 ## Guardrails are not a sandbox
 
 `mygrace setup hooks` and the optional `mygrace setup guard` DSH bundle enforce workflow discipline (module mapping, `ci`, trust-gated verification) and never record trust. They do not sandbox commands or repository code: project-declared commands still run with your privileges after human trust. See `docs/adr/ADR-17-verification-readiness-and-adoption-guard.md`.
+
+## Security design
+
+This section records the rules the v4.34 evidence features follow (adapted from
+the security design of 100x, as concepts only; see
+[`docs/harness/100x-ideas.md`](docs/harness/100x-ideas.md)). It is written from
+the code and is not a sandbox claim.
+
+### What receipts and mutation proofs protect
+
+- **Receipt (`mygrace receipt`)** reports what actually happened in MyGRACE's
+  lint/status/coverage gate, trust-gated module checks and mutation ledger, plus
+  explicit `notChecked` items. It never asks a model or reads agent memory.
+- **Mutation ledger (`mygrace mutation`)** checks that existing module checks can
+  fail on a declared single-edit defect, in a temporary copy, and records
+  freshness hashes so a proof cannot silently outlive the code it covers.
+
+### Trust boundaries and rules
+
+- Repository content (including `docs/verification/mutation-proofs.json`) is
+  **data**. Mutation specs cannot add commands or shell fragments; they only
+  select an existing module whose `<module-checks>` are already trust-gated.
+- Running module checks for mutation proofs requires the same current trust
+  record, `allowCommands: true`, or explicit CLI `--allow-commands` as `verify`;
+  MCP still exposes neither `--allow-commands` nor `--allow-unsafe-commands`.
+- Mutation specs/files/covers are relative paths validated and resolved inside
+  the project; temp copies are fresh `mkdtemp` directories; the original project
+  tree is never edited by the runner, and the temp directory is removed in
+  `finally`. `node_modules` is linked only for dependency resolution; do not
+  mutate repositories whose tests can write outside the temp root.
+- The mutation runner executes project module checks with the operator's
+  privileges, like `verify`; trust is a human checkpoint, not a sandbox.
+- Receipts do **not** include raw stdout/stderr (they can contain secrets), only
+  command text, exit codes, check results, durations, error summaries and
+  SHA-256 output digests. The `--out` path is confined inside the project; the
+  default is `.mygrace/receipts/receipt-TIMESTAMP.json`.
+- Mutation proofs and receipts are **evidence for a reader, not signatures**:
+  they do not authenticate the author, prove all defects are absent, or replace
+  independent human/AI review. A successful receipt is not an independent
+  security audit, dynamic verification or Phase-6 adoption.
+- No analytics, no model call, no network and no new dependency are used by the
+  receipt or mutation features. They run locally under the current runtime.
+- Common failure modes are guarded as in the rest of MyGRACE: no data-driven
+  settings, canonicalized/contained paths, no shell from specs, no raw output
+  leakage in receipts, and explicit `notChecked` rather than silent success.

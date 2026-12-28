@@ -1,0 +1,30 @@
+<!-- Canonical verification entry. <module-checks> is read by mygrace verify; commands are trust-gated. -->
+<V-M-MUTATION MODULE="M-MUTATION" PRIORITY="high" STATUS="done">
+  <test-files>
+    <file>test/grace-mutation.test.ts</file>
+  </test-files>
+
+  <module-checks>
+    <check-1>bun test test/grace-mutation.test.ts</check-1>
+  </module-checks>
+
+  <scenarios>
+    <scenario-1 kind="success">A declared single-edit mutation in a temp project copy makes the module check fail; the ledger records red with specHash/coversHash and the original tree/check output stay unmodified.</scenario-1>
+    <scenario-2 kind="failure">A mutation the checks do not notice is recorded survived and exits 1; missing/ambiguous find, unsafe paths, invalid ledger or unknown id yield coded errors.</scenario-2>
+    <scenario-3 kind="failure">Without current trust (and without explicit --allow-commands), run refuses module checks with exit 2 and executes nothing; status is read-only.</scenario-3>
+    <scenario-4 kind="success">Changing covered code or the spec makes a red proof stale; status reports hold/stale/unproven/survived/error counts and exits 1 unless every proof holds.</scenario-4>
+  </scenarios>
+
+  <required-log-markers>
+    <marker-1>No runtime log markers; behavior asserted through results, ledger entries, exit codes and file contents.</marker-1>
+  </required-log-markers>
+
+  <evidence source="author-run implementation and tests; no independent review performed" generatedAt="2026-12-29">
+    <item>Phase-13 implementation: mutation-proof ledger concept adapted from 100x (MIT), executed only via trust-gated module checks in temp copies; no 100x code/runtime/plugin.</item>
+  </evidence>
+
+  <notes>
+    <note-1>Tests use a temp fixture project and fake/real bun checks; no network; temp copies cleaned in finally.</note-1>
+    <note-2>Single-edit mutation only; a red proof is evidence the check can fail, not a proof of all defects; not a signature.</note-2>
+  </notes>
+</V-M-MUTATION>

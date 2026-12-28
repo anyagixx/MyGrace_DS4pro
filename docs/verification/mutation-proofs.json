@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "proofs": [
+    {
+      "id": "paths-nul-guard",
+      "module": "M-PATHS",
+      "file": "src/grace-paths.ts",
+      "find": "  if (value.includes(\"\\0\")) throw new UsageError(`Invalid ${label}: contains a NUL byte.`);",
+      "replace": "  if (false) throw new UsageError(`Invalid ${label}: contains a NUL byte.`);",
+      "covers": [
+        "src/grace-paths.ts"
+      ]
+    }
+  ]
+}

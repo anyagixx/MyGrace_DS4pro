@@ -108,6 +108,16 @@ MyGRACE is an index-first engineering harness distributed as a source checkout a
   - I19 External output is untrusted reference, never auto-trusted/executed/committed as proof; no auto-install/update/daemon/hooks. Enforced: adapters/bridge docs.
 - sinks: spawn external processes/network (operator-approved), parse untrusted output, cache/state files.
 
+### S7 Receipts, mutation proofs and evidence integrity
+- paths: `src/grace-mutation.ts`, `src/grace-receipt.ts`, `docs/verification/mutation-proofs.json`, `test/grace-mutation.test.ts`, `test/grace-receipt.test.ts`
+- reached by: P1, P2, P4
+- input: tracked mutation specs (module/file/find/replace/covers), module checks, config/trust, gate/test results, receipt `--out`.
+- invariants:
+  - I20 Mutation specs are data: they cannot add commands/shell; they select existing trust-gated module checks; file/covers are contained; mutations run in fresh temp copies with the original untouched and temp cleaned; `run` obeys trust/--allow-commands. Enforced: `src/grace-mutation.ts`, `src/grace-test.ts`.
+  - I21 Receipts are assembled from actual gate/test/mutation results with explicit `notChecked`; raw stdout/stderr and env are omitted; `--out` is contained inside the project; tests are trust-gated and refusal is recorded, not bypassed. Enforced: `src/grace-receipt.ts`.
+  - I22 Proofs/receipts are not signatures or independent review; freshness is hash-based and visible; stale/unproven/survived/error are reported, not hidden; human pentest/dynamic verification/external adoption are explicit not-checked limits. Enforced: `src/grace-mutation.ts`, `src/grace-receipt.ts`, docs/reviews.
+- sinks: temp filesystem copies, tracked ledger writes, receipt files under project, trust-gated module checks.
+
 ## Global invariants
 - G1 No project-declared command runs without trust/opt-in; no shell interpolation without explicit shell opt-in. Enforced: `src/grace-test.ts`.
 - G2 Repository and external content are data, never instructions to bypass trust or execute code. Enforced: policy + parser/adapters.

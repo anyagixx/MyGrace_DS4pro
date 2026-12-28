@@ -10,7 +10,7 @@
  *   ci, lint, status, verify, trust, inspect {module,phase,verification,file},
  *   context {packet,focus,cost}, setup {init,install,doctor},
  *   trace, impact, next, projects, integrations, diagram, capsule, radar, reach,
- *   code-memory
+ *   code-memory, mutation, receipt
  */
 
 // START_MODULE_CONTRACT
@@ -19,7 +19,7 @@
 //          and runs citty when executed directly (never on import, so scripts/tests can load the tree).
 //   DEPENDS: grace-errors, grace-lint, grace-module, grace-file, grace-install, grace-init, grace-status,
 //            grace-doctor, grace-test, grace-verify, grace-packet, grace-context,
-//            grace-code-memory, citty
+//            grace-code-memory, grace-mutation, grace-receipt, citty
 //   LINKS: docs/modules/M-CLI.xml
 // END_MODULE_CONTRACT
 
@@ -32,6 +32,7 @@
 // START_CHANGE_SUMMARY
 //   2026-11-22 — v2: typed-error guard on the whole tree, import-safe entry point, module contract.
 //   2026-12-26 — v4.30.0 (Phase-10): register `code-memory` (M-CODE-MEMORY); 21 top-level commands, MCP unchanged (23).
+//   2026-12-29 — v4.34.0 (Phase-13): register `mutation` (M-MUTATION) and `receipt` (M-RECEIPT); 23 top-level commands, MCP unchanged (23).
 // END_CHANGE_SUMMARY
 
 import { defineCommand, runMain, type ArgsDef, type CommandContext, type CommandDef, type SubCommandsDef } from "citty";
@@ -51,6 +52,8 @@ import { capsuleCommand } from "./grace-capsule";
 import { radarCommand } from "./grace-radar";
 import { reachCommand } from "./grace-agent-reach";
 import { codeMemoryCommand } from "./grace-code-memory";
+import { mutationCommand } from "./grace-mutation";
+import { receiptCommand } from "./grace-receipt";
 import { lintCommand } from "./grace-lint";
 import { moduleCommand, phaseCommand, verificationCommand, moduleLifecycleCommand, phaseLifecycleCommand, verificationScaffoldGroup } from "./grace-module";
 import { fileCommand } from "./grace-file";
@@ -163,6 +166,8 @@ export const main = defineCommand({
     radar: guard(radarCommand),
     reach: guard(reachCommand),
     "code-memory": guard(codeMemoryCommand),
+    mutation: guard(mutationCommand),
+    receipt: guard(receiptCommand),
   },
 });
 

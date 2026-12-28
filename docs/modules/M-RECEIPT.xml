@@ -1,0 +1,43 @@
+<!-- Module contract for M-RECEIPT. Target 30-80 lines (sizeBudgets.module); keep it a contract, not an implementation log. -->
+<M-RECEIPT NAME="Evidence receipt" TYPE="CORE_LOGIC" STATUS="done">
+  <purpose>Assemble a deterministic receipt from actual lint/status/coverage, trust-gated test results, mutation-proof status and explicit not-checked items; no agent memory or AI narration.</purpose>
+  <path>src/grace-receipt.ts</path>
+  <depends>M-CI,M-TEST,M-MUTATION,M-CONFIG,M-COMMON,M-ERRORS,M-PATHS</depends>
+  <verification-ref>V-M-RECEIPT</verification-ref>
+
+  <annotations>
+    <type-Receipt PURPOSE="version/kind/generatedAt/mygraceVersion/root/authorization/gate/tests/mutationProofs/notChecked; raw test output omitted." />
+    <fn-buildReceipt PURPOSE="Run trust-free gate, optionally trust-gated module tests, collect mutation status and not-checked list; return receipt plus exit code." />
+    <export-receiptCommand PURPOSE="mygrace receipt [--module] [--no-tests] [--out] [--allow-commands] [--allow-unsafe-commands] [--path] [--format]." />
+  </annotations>
+
+  <CrossLink to="M-CI" relation="uses the gate (lint/status/coverage) without trusting commands" />
+  <CrossLink to="M-TEST" relation="runs trust-gated module checks and collects per-check results" />
+  <CrossLink to="M-MUTATION" relation="includes mutation ledger status in the receipt and not-checked gaps" />
+
+  <contract>
+    <purpose>Receipt, not promise: a machine-generated summary derived from real gate/test/mutation results and explicit unknowns.</purpose>
+    <inputs>
+      <param name="root" type="string" description="Project root." />
+      <param name="module" type="string" description="Optional module id for tests scope." />
+      <param name="noTests" type="boolean" description="Skip test execution and record TESTS_SKIPPED." />
+      <param name="out" type="string" description="Optional project-relative JSON output path; default .mygrace/receipts/receipt-TIMESTAMP.json." />
+      <param name="allowCommands" type="boolean" description="Explicit CLI-only per-invocation trust opt-in." />
+    </inputs>
+    <outputs>
+      <param name="receipt" type="Receipt" description="Evidence JSON and path; text digest mirrors key fields." />
+      <param name="exitCode" type="ExitCode" description="0 clean; 1 findings/test/mutation gaps or write failure; 2 trust/usage refusal." />
+    </outputs>
+    <errors>
+      <error code="RECEIPT_OUT_INVALID" description="--out is outside the project or unsafe." />
+      <error code="UNTRUSTED_PROJECT" description="Tests were requested without current trust/opt-in." />
+    </errors>
+  </contract>
+
+  <notes>
+    <note-1>Adapted concept (not code) from DeadInternetStudios/100x-engineer-skill (MIT): a summary built from saved evidence, with a real section for what nobody checked.</note-1>
+    <note-2>Receipt omits raw stdout/stderr (may contain secrets); it stores command text, exit codes, check results, output SHA-256 digests and not-checked items.</note-2>
+    <note-3>Default tests run; if trust is missing, tests are refused and recorded, exit 2. --no-tests is explicit and recorded as TESTS_SKIPPED.</note-3>
+    <note-4>No agent/model call, no network, no dependency; values come from local MyGRACE state.</note-4>
+  </notes>
+</M-RECEIPT>

@@ -1,0 +1,49 @@
+<!-- Module contract for M-MUTATION. Target 30-80 lines (sizeBudgets.module); keep it a contract, not an implementation log. -->
+<M-MUTATION NAME="Mutation-proof ledger" TYPE="CORE_LOGIC" STATUS="done">
+  <purpose>Apply declared single-edit mutations to a temporary project copy, run trust-gated module checks, require a failure, and record hashes so red proofs go stale when covered code/spec changes.</purpose>
+  <path>src/grace-mutation.ts</path>
+  <depends>M-TEST,M-CONFIG,M-COMMON,M-ERRORS,M-PATHS</depends>
+  <verification-ref>V-M-MUTATION</verification-ref>
+
+  <annotations>
+    <export-MUTATION_LEDGER_RELATIVE PURPOSE="Tracked docs/verification/mutation-proofs.json ledger path." />
+    <type-MutationProofSpec PURPOSE="id, module, file, find/replace, covers; repository data, never a shell command." />
+    <type-MutationStatusSummary PURPOSE="Total/hold/stale/unproven/survived/error counts for receipts/status." />
+    <fn-readMutationStatus PURPOSE="Read ledger and classify each proof by current specHash/coversHash/status without executing anything." />
+    <fn-runMutationProofs PURPOSE="Trust-gated runner: validate spec, copy project to temp with node_modules link, apply one mutation, run module checks via M-TEST, record red/survived/error; original tree untouched." />
+    <export-mutationStatusCommand PURPOSE="mygrace mutation status [--path] [--format]." />
+    <export-mutationRunCommand PURPOSE="mygrace mutation run [--id] [--allow-commands] [--allow-unsafe-commands] [--path] [--format]." />
+    <export-mutationCommand PURPOSE="Top-level mutation group." />
+  </annotations>
+
+  <CrossLink to="M-TEST" relation="plans, authorizes and executes trust-gated module checks" />
+  <CrossLink to="M-PATHS" relation="validates safe relative spec/covers paths" />
+
+  <contract>
+    <purpose>Mutation-proof ledger: a check counts only when it has a red proof; proofs are stale once covered code or the mutation spec changes.</purpose>
+    <inputs>
+      <param name="root" type="string" description="Project root." />
+      <param name="id" type="string" description="Optional proof id filter." />
+      <param name="allowCommands" type="boolean" description="Explicit CLI-only per-invocation trust opt-in (same as verify)." />
+    </inputs>
+    <outputs>
+      <param name="findings" type="Finding[]" description="Coded status/validation findings." />
+      <param name="exitCode" type="ExitCode" description="0 all proof(s) red; 1 survived/error/stale on status; 2 usage/config/trust refusal." />
+    </outputs>
+    <errors>
+      <error code="MUTATION_LEDGER_INVALID" description="Ledger JSON/schema/path/id invalid." />
+      <error code="MUTATION_NOT_FOUND" description="Requested proof id is absent." />
+      <error code="MUTATION_SPEC_INVALID" description="find is empty/absent/ambiguous or module/file/covers unsafe." />
+      <error code="UNTRUSTED_PROJECT" description="Module checks need current trust or explicit CLI opt-in." />
+      <error code="MUTATION_LEDGER_WRITE_FAILED" description="Ledger write failed (exit 1)." />
+      <error code="MUTATION_TEMP_COPY_FAILED" description="Temp project copy/link failed (exit 1)." />
+    </errors>
+  </contract>
+
+  <notes>
+    <note-1>Adapted concept (not code) from DeadInternetStudios/100x-engineer-skill (MIT): a check has to fail on a planted bug before it counts and goes stale when covered code changes.</note-1>
+    <note-2>Runs each mutation in a fresh temp copy; never edits the original project. node_modules is linked read-only-ish for dependency resolution; temp is removed in finally.</note-2>
+    <note-3>Only selects existing trust-gated module checks; specs cannot introduce commands. Proofs are evidence for a reader, not signatures.</note-3>
+    <note-4>Ledger path is docs/verification/mutation-proofs.json; status/run update the proof result fields in that tracked file.</note-4>
+  </notes>
+</M-MUTATION>

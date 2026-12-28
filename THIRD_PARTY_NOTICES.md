@@ -216,3 +216,13 @@ external review workflow; it does not bundle the skill directory, its scripts or
 any runtime code. The bridge is `docs/harness/security-audit-skill.md`; the
 threat model is `docs/security/threat-model.md`.
 
+## DeadInternetStudios 100x-engineer-skill (MIT, ideas only)
+
+Reference: `DeadInternetStudios/100x-engineer-skill` v0.2.0
+(https://github.com/DeadInternetStudios/100x-engineer-skill), MIT License,
+Copyright (c) 2026 Dead Internet Studios.
+
+MyGRACE adapts three concepts in its own implementation — receipts assembled
+from evidence, a mutation-proof ledger, and security-design rules. No 100x code,
+CLI, DSH plugin, skills, judge, formal checker or runtime dependency is bundled.
+Bridge/attribution: `docs/harness/100x-ideas.md`.

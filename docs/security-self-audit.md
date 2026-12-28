@@ -146,3 +146,5 @@ Cross-family **static** review by Qwen4 Max was performed for the Phase-10 adapt
 [`docs/codebase-memory-pilot.md`](codebase-memory-pilot.md).
 
 - **Security-audit-skill bridge (optional methodology):** [`docs/harness/security-audit-skill.md`](harness/security-audit-skill.md) records the pinned Cloudflare MIT skill (commit `ff8913c`), read-only/no-execution audit method, threat model and AI-findings-are-leads limits. Not a runtime dependency; human pentest/dynamic independent verification remains NOT PERFORMED.
+
+- **100x ideas bridge (conceptual):** [`docs/harness/100x-ideas.md`](harness/100x-ideas.md) records adapted receipt/mutation-proof/security-design concepts (MIT attribution) and explicitly excludes 100x code, DSH plugin, judges, model/network dependencies and Phase-6 claims. Receipts and mutation proofs are evidence for a reader, not signatures or independent review.

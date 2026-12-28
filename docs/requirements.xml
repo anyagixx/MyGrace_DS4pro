@@ -240,6 +240,18 @@
       <RelatedModules>M-CI</RelatedModules>
     </UC-023>
 
+
+    <UC-024>
+      <Title>Evidence receipts, mutation-proof ledger and security design</Title>
+      <Actor>Maintainer/agent running MyGRACE in a repository</Actor>
+      <Action>Generate a deterministic receipt from actual gate/test results with an explicit not-checked section; record single-edit mutation proofs in a freshness-checked ledger; document the adapted security-design rules from the 100x ideas without adding its runtime/plugin/dependency.</Action>
+      <Goal>Make agent claims provable from saved evidence rather than memory, make verification checks prove they can fail on a planted mutation, and keep the trust/security boundary explicit.</Goal>
+      <Preconditions>MyGRACE v4.33.0 codebase, Node/Bun, no 100x runtime/plugin/dependency; concepts adapted from 100x-engineer-skill (MIT, Dead Internet Studios) with attribution; trust-gated module checks only; Linux-amd64; Phase-6 external adoption/human pentest remains NOT PERFORMED.</Preconditions>
+      <AcceptanceCriteria>New CLI commands `mygrace mutation status|run` and `mygrace receipt` exist and are registered; mutation specs live in tracked docs/verification/mutation-proofs.json, run only trust-gated module checks in a temp copy, never modify the original tree, require a failing check for a red proof, store spec/covers hashes, and mark stale/unproven/survived/error correctly; receipt is deterministic, assembled from lint/status/coverage, trust-gated tests, mutation ledger status and explicit not-checked items, never executes without trust, contains no raw test output/secrets, and supports text/JSON plus a confined --out file; security-design rules and not-checked limits are documented (Security design, 100x ideas bridge, threat model, V-M-CI/CLI evidence); no runtime dependency, plugin, DSH skill or network added; tests/lint/validators/verify/ci green after human trust; Phase-13 closed/frozen and v4.34.0 released.</AcceptanceCriteria>
+      <Priority>high</Priority>
+      <RelatedModules>M-MUTATION,M-RECEIPT,M-CLI,M-CI</RelatedModules>
+    </UC-024>
+
   </UseCases>
 
   <NonGoals>

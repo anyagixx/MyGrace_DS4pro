@@ -1,6 +1,6 @@
 ---
 name: mygrace-cli
-description: "Reference for the mygrace CLI (21 commands) and MCP server (23 tools): quality gate, trust, index reads, verification and JSON envelopes. Use when you need the exact command/flag/tool for a MyGRACE operation."
+description: "Reference for the mygrace CLI (23 commands) and MCP server (23 tools): quality gate, trust, index reads, verification and JSON envelopes. Use when you need the exact command/flag/tool for a MyGRACE operation."
 whenToUse: "You need a concrete CLI command or MCP tool — flags, exit codes, trust behaviour or JSON output."
 ---
 
@@ -70,6 +70,8 @@ Bun ≥1.3.8 is primary. Node.js 22.6+ can run the bundled `dist/grace.mjs` (CLI
 - `mygrace phase new <Phase-N> --name ...` — docs scaffold + plan index; `open|close` changes STATUS
 - `mygrace phase new|open|close <Phase-N> --path <root> [--format json]` — scaffold or atomic STATUS update across phase file and plan index
 - `mygrace verification scaffold <M-XXX> --test <existing test>` — create V-M-XXX + verification-index row
+- `mygrace receipt [--module <M-XXX>] [--no-tests] [--out <path>] [--allow-commands] [--format json] [--path <root>]` — evidence receipt from real gate/test/mutation results + explicit notChecked; no raw output; not a signature
+- `mygrace mutation status|run [--id <id>] [--allow-commands] [--format json] [--path <root>]` — mutation-proof ledger in `docs/verification/mutation-proofs.json`; temp copies, trust-gated module checks; evidence only
 - `mygrace verify [--module <M-XXX> | --all | --changed [--base/--files]] [--require-markers] [--concurrency 1-8] [--allow-commands] --path <root>` — every declared check, compact digest; policy refusals exit 2 as REFUSED; `.mygrace/last-failures.md` only on test failures
 - `mygrace lint --strict --path <root>` — integrity gate; incremental scope with `--changed [--base <ref>]` or `--files a,b,c`
 - `mygrace trace <ID> --path <root> [--format json] [--code] [--strict-contracts]` — proof chain (module/verification → tests → command provenance → requirements → phases → dependents); ID is M-XXX or V-M-XXX; exit 1 on broken chain; `--code` adds the optional MODULE_MAP↔symbol check (Octocode, ADR-9), `--strict-contracts` promotes missing symbols to errors

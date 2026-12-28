@@ -9,12 +9,12 @@ entity they need, instead of re-reading the tree.
 and a five-minute path. Upgrading from v1.x? See
 [`docs/migrations/v2.0.md`](docs/migrations/v2.0.md). Full reference is below.
 
-It is a CLI (`mygrace`, 21 commands) plus an agent methodology (17 skills) and
+It is a CLI (`mygrace`, 23 commands) plus an agent methodology (17 skills) and
 an MCP server (23 tools). It does not generate code, call a model, or send telemetry —
 and external tools it launches receive telemetry-off env defaults (`DISABLE_TELEMETRY=1`,
 `DO_NOT_TRACK=1`) — it enforces traceability and context discipline for the agent you already use.
 
-Current version: `4.33.0` (Phase-12: threat model + scoped Qwen4 security audit; audit high/medium path/trust/CI findings fixed; v4.32.1 Windows CI fix; v4.32.0 Phase-11: Qwen4 static cross-family reviews rounds 1–9 recorded (current verdict **pass** at round 9; no code/security blockers; static-only, not --require-independent); Octocode 0.29.2 vs CBM comparison; upstream CBM v0.13.0 cosign/gh attestation verification; validator negative fixtures and killReason precedence tests; accepted/deferred limits: Linux-only for now, human/dynamic pentest and external adoption deferred, CBM residual risks accepted with container/least-privilege guidance; prior v4.31.0 Qwen4 review/truth-gate reconciliation, v4.30.x CBM adapter; links: [Qwen review](docs/reviews/Phase-10-qwen4-independent-review.md), [Octocode comparison](docs/codebase-memory-octocode-comparison.md), [upstream verification](docs/cbm-upstream-verification.md), [codebase-memory bridge](docs/harness/codebase-memory-bridge.md), [scorecard](docs/scorecard.md))
+Current version: `4.34.0` (Phase-13: evidence receipts (`mygrace receipt`), mutation-proof ledger (`mygrace mutation status|run`) and security-design ideas adapted from 100x (concepts only, no plugin/dependency); Phase-12: threat model + scoped Qwen4 security audit; audit high/medium path/trust/CI findings fixed; v4.32.1 Windows CI fix; v4.32.0 Phase-11: Qwen4 static cross-family reviews rounds 1–9 recorded (current verdict **pass** at round 9; no code/security blockers; static-only, not --require-independent); Octocode 0.29.2 vs CBM comparison; upstream CBM v0.13.0 cosign/gh attestation verification; validator negative fixtures and killReason precedence tests; accepted/deferred limits: Linux-only for now, human/dynamic pentest and external adoption deferred, CBM residual risks accepted with container/least-privilege guidance; prior v4.31.0 Qwen4 review/truth-gate reconciliation, v4.30.x CBM adapter; links: [Qwen review](docs/reviews/Phase-10-qwen4-independent-review.md), [Octocode comparison](docs/codebase-memory-octocode-comparison.md), [upstream verification](docs/cbm-upstream-verification.md), [codebase-memory bridge](docs/harness/codebase-memory-bridge.md), [scorecard](docs/scorecard.md))
 
 > Distribution is **GitHub Releases + source**: there is no npm publication
 > (decision 2026-11-25). `@osovv` is a third-party scope (the project's starting
@@ -77,9 +77,9 @@ agent skills are in [Skills](#skills-17-shared-from-skillsmygrace).
 | **Context and token control** | `context packet/focus/cost`, measured context model, 17 skills, 23 MCP tools, evidence/report digests | [Skills](#skills-17-shared-from-skillsmygrace), [Measured context](#measured-context-tokenizer--linebyte-model) |
 | **Optional external extensions** | Octocode code graph, **Archify 3.4.0 skill pack + diagrams** (`setup install --archify`), **optional dev-skills and DevOps-Security knowledge packs** (`setup install --dev-skills` / `--devops-security`; one router each), **optional read-only codebase-memory-mcp adapter** (`code-memory`; manual pinned install), Modern Web Guidance, **TrendRadar local trend intel + explicit CLI-only live/crawl** (external GPL-3.0 MCP, managed installer/update), **Agent-Reach live search/read** (external MIT CLI, read-only allowlist), **optional Oracles/Playwright verification templates**, trust-gated lint providers, guidance packs (lock/sign/registry), capsules, sharded indexes, monorepo projects, Node bundles, workspace-aware status panel, DSH skill bundle | [Optional integrations](#optional-integrations-adr-9), [Archify bridge](docs/harness/archify-bridge.md), [TrendRadar](#optional-trendradar-integration-external-gpl-30), [Agent-Reach](#optional-agent-reach-integration-external-mit-live-reads), [Oracles/Playwright](#optional-oracles-and-browser-e2e-templates) |
 | **Distribution and release** | Bun/Node runtime, packed tarball, SHA-256 + build-provenance attestation, deterministic production SBOM, SHA-pinned GitHub Actions, GitHub Releases, MCP stdio server, DSH skills, plugin manifests, README/docs/scorecard/visuals/case studies | [Install](#install), [Release engineering](#release-engineering-and-distribution), [`docs/scorecard.md`](docs/scorecard.md) |
-| **Project truth and release gates** | 1194-test suite + demo tests + OS matrix CI, requirement/scenario integrity, SBOM + SHA-pinned workflows, `validate:docs`, `validate:skills`, `check:generated`, `diagram:check`, `capsule:validate`, `pack:smoke`, `node:check`, `audit:prod`, `release:check`, `publish:dry`, frozen self-check | [Development](#development), [Release engineering](#release-engineering-and-distribution) |
+| **Project truth and release gates** | 1235-test suite + demo tests + OS matrix CI, requirement/scenario integrity, SBOM + SHA-pinned workflows, `validate:docs`, `validate:skills`, `check:generated`, `diagram:check`, `capsule:validate`, `pack:smoke`, `node:check`, `audit:prod`, `release:check`, `publish:dry`, frozen self-check | [Development](#development), [Release engineering](#release-engineering-and-distribution) |
 
-**At a glance:** 21 CLI commands, 23 MCP tools, 17 core skills (optional packs add external routers), 42 modules / 12 phases / 42 verifications in this repository, 1194 tests / 53 files (plus 18 demo tests / 3 files); the release tarball and
+**At a glance:** 23 CLI commands, 23 MCP tools, 17 core skills (optional packs add external routers), 44 modules / 13 phases / 44 verifications in this repository, 1235 tests / 55 files (plus 18 demo tests / 3 files); the release tarball and
 packed CLI are checked by `pack:smoke`. Limits and honest evidence status are in
 [`docs/MATURITY.md`](docs/MATURITY.md) and [`docs/scorecard.md`](docs/scorecard.md).
 
@@ -127,7 +127,7 @@ Defense in depth beyond trust:
   writing (exit 1 when missing/stale), `mygrace trust --diff` shows command-level
   was/now changes, and `--revoke` deletes the record.
 
-The owner-reviewable threat model is [`docs/security/threat-model.md`](docs/security/threat-model.md); the security policy and agent guidance are in [`SECURITY.md`](SECURITY.md). Optional security-audit methodology/bridge: [`docs/harness/security-audit-skill.md`](docs/harness/security-audit-skill.md).
+The owner-reviewable threat model is [`docs/security/threat-model.md`](docs/security/threat-model.md); the security policy and agent guidance are in [`SECURITY.md`](SECURITY.md). Optional security-audit methodology/bridge: [`docs/harness/security-audit-skill.md`](docs/harness/security-audit-skill.md). Evidence ideas (receipt/mutation/security design, concepts only): [`docs/harness/100x-ideas.md`](docs/harness/100x-ideas.md).
 
 ## Maturity and support
 
@@ -304,7 +304,7 @@ of this repository (Bun 1.4.5): `setup init`, `ci`, `trust`, `verify`,
 is environment-dependent: in a bare checkout without a DeepSeek Harness
 integration it reports the missing DSH pieces and exits 1, with hints for each.
 
-## CLI commands (21)
+## CLI commands (23)
 
 Every command supports `--help`; JSON commands return the envelope
 `{ ok, exitCode, data, findings[], meta }`. Common flags (`--path`,
@@ -328,6 +328,8 @@ Every command supports `--help`; JSON commands return the envelope
 | `mygrace next` | Deterministic advice ladder: init → index → lint → coverage → trust → verify → warnings → **plan** → next phase. Flags: `--format`, `--path`. |
 | `mygrace projects` | Monorepo discovery with per-project counts, lint and coverage. Flags: `--depth`, `--strict`, `--format`, `--path`. |
 | `mygrace integrations` | Detect optional tools (Octocode, Archify, Modern Web Guidance, TrendRadar, Agent-Reach, codebase-memory), versions and ranges. Flags: `--format`, `--path`. |
+| `mygrace receipt` | Evidence receipt (`Receipt, not promise`): runs trust-free gate + trust-gated scoped tests (or `--no-tests`), includes mutation-ledger status and explicit `notChecked` gaps; omits raw output/secrets, stores output SHA-256 digests; writes `.mygrace/receipts/` or confined `--out`; flags `--module`, `--no-tests`, `--out`, `--allow-commands`, `--allow-unsafe-commands`, `--format`, `--path`. |
+| `mygrace mutation` | Mutation-proof ledger: `status` (read-only hold/stale/unproven/survived/error) and `run [--id]` in fresh temp copies using existing trust-gated module checks; specs in `docs/verification/mutation-proofs.json`; flags `--id`, `--allow-commands`, `--allow-unsafe-commands`, `--format`, `--path`. Evidence, not a signature or human review. |
 | `mygrace code-memory` | Optional read-only CBM adapter: `status` (advisory, indexed projects) and `query <tool>` (13-tool allowlist, JSON args, read-only; write tools refused). Flags: `--project`, `--args`, `--format`, `--path`. Requires a manually installed pinned `codebase-memory-mcp` 0.13.x and operator-indexed project; see [bridge](docs/harness/codebase-memory-bridge.md). |
 | `mygrace diagram` | Deterministic Archify IR: `--kind architecture\|workflow\|tree`, `--format text\|json\|html\|mermaid`, `--out`, `--quality standard\|showcase`, `--check`, `--check-artifacts`, `--path`. |
 | `mygrace capsule` | Allowlisted routines: `list`, `show`, `validate`, `qualify <name> --fixture <path>`, `run <name> [--module --files --allow-unqualified]`, `continue <run-id>`; disabled unless `integrations.capsules.enabled=true`. |
@@ -1128,7 +1130,7 @@ mygrace inspect module shard [--group-by type|status|prefix] [--apply] [--path <
 
 Measured on the synthetic large-project fixture (150 modules in 3 shards):
 `lint` ≈44 ms in-process, CLI `status` ≈137 ms, `module list` 150/150,
-`runCiGate` 0 findings. This repository stays flat (42 modules) and keeps its
+`runCiGate` 0 findings. This repository stays flat (44 modules) and keeps its
 `0 errors / 0 warnings` result, so sharding is opt-in, not required.
 
 ## Multi-language projects
@@ -1226,7 +1228,7 @@ index entry.
 
 ```bash
 bun run typecheck               # tsc --noEmit (strict)
-bun test                        # unit/integration tests (1194 tests / 53 files); use test:scoped for test/ only
+bun test                        # unit/integration tests (1235 tests / 55 files); use test:scoped for test/ only
 bun run test:demo               # demo-store integration tests (18 tests / 3 files)
 bun run test:integrations:trendradar  # optional real TrendRadar smoke (needs MYGRACE_TRENDRADAR_ROOT)
 bun run lint:demo               # lint the checked-in demo (must be 0/0)
@@ -1246,7 +1248,7 @@ bun run release:check           # release:check == ci (what a tag must pass befo
 bun run ci                      # all of the above (release gate)
 
 # repo self-check (dogfooding): the project's own docs/ graph
-# (42 modules, 12 phases, 42 verifications, 1194 tests / 53 files + 18 demo; PASS)
+# (44 modules, 13 phases, 44 verifications, 1235 tests / 55 files + 18 demo; PASS)
 bun run src/grace.ts ci --path . --frozen
 ```
 

@@ -12,4 +12,5 @@
   <Phase-10 name="codebase-memory pilot and adapter" status="done" steps="3" />
   <Phase-11 name="Final Qwen4/Octocode/upstream evidence" status="done" steps="3" />
   <Phase-12 name="Threat model and security audit" status="done" steps="3" />
+  <Phase-13 name="Receipts, mutation proofs and security design" status="pending" steps="4" />
 </PlanIndex>

@@ -1,0 +1,30 @@
+<!-- Canonical verification entry. <module-checks> is read by mygrace verify; commands are trust-gated. -->
+<V-M-RECEIPT MODULE="M-RECEIPT" PRIORITY="high" STATUS="done">
+  <test-files>
+    <file>test/grace-receipt.test.ts</file>
+  </test-files>
+
+  <module-checks>
+    <check-1>bun test test/grace-receipt.test.ts</check-1>
+  </module-checks>
+
+  <scenarios>
+    <scenario-1 kind="success">In a trusted project the receipt runs the scoped checks and records modules/checks, exit codes, duration, command text and output SHA-256 digests; raw output is omitted; mutation ledger status is included.</scenario-1>
+    <scenario-2 kind="failure">Without trust, tests are not executed; receipt records refusal/TESTS_REFUSED, exits 2 and leaves the project untouched; --no-tests records TESTS_SKIPPED and exits 1/0 per gate.</scenario-2>
+    <scenario-3 kind="success">notChecked always enumerates concrete gaps (coverage gaps, planned/missing tests, mutation gaps, human/dynamic review and external adoption limits); no AI narration or fabricated success.</scenario-3>
+    <scenario-4 kind="failure">Unsafe --out path is refused (RECEIPT_OUT_INVALID); JSON/text output is deterministic apart from timestamp/path; default receipt file is written under .mygrace/receipts/.</scenario-4>
+  </scenarios>
+
+  <required-log-markers>
+    <marker-1>No runtime log markers; receipt JSON/text, files and exit codes are asserted by tests.</marker-1>
+  </required-log-markers>
+
+  <evidence source="author-run implementation and tests; no independent review performed" generatedAt="2026-12-29">
+    <item>Phase-13 implementation: receipt assembled from real gate/test/mutation state with explicit notChecked; no 100x code/runtime/plugin, no agent memory.</item>
+  </evidence>
+
+  <notes>
+    <note-1>Tests cover trusted/untrusted/no-tests paths, output confinement, raw-output omission and notChecked gaps.</note-1>
+    <note-2>Receipt does not replace V-M/trust/human review and is not a signature; human pentest/dynamic independent verification/external adoption remain NOT PERFORMED.</note-2>
+  </notes>
+</V-M-RECEIPT>
