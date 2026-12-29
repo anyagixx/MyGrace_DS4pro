@@ -3,7 +3,7 @@
   "diagram_type": "tree",
   "meta": {
     "title": "MyGRACE — MyGRACE module tree",
-    "subtitle": "42 modules · 6 capability groups",
+    "subtitle": "44 modules · 6 capability groups",
     "output": "tree.html"
   },
   "layout": {
@@ -16,13 +16,13 @@
     {
       "id": "root",
       "label": "MyGRACE",
-      "sublabel": "42 modules"
+      "sublabel": "44 modules"
     },
     {
       "id": "group-core-logic",
       "label": "Core logic",
       "parent": "root",
-      "sublabel": "9 modules"
+      "sublabel": "11 modules"
     },
     {
       "id": "group-entry-point",
@@ -211,6 +211,12 @@
       "sublabel": "M-MODULE · src/grace-module.ts"
     },
     {
+      "id": "M-MUTATION",
+      "label": "Mutation-proof ledger",
+      "parent": "group-core-logic",
+      "sublabel": "M-MUTATION · src/grace-mutation.ts"
+    },
+    {
       "id": "M-NEXT",
       "label": "Next-step advisor",
       "parent": "group-orchestrator",
@@ -257,6 +263,12 @@
       "label": "Managed TrendRadar installer",
       "parent": "group-integration",
       "sublabel": "M-RADAR-INSTALL · src/grace-radar-install.ts"
+    },
+    {
+      "id": "M-RECEIPT",
+      "label": "Evidence receipt",
+      "parent": "group-core-logic",
+      "sublabel": "M-RECEIPT · src/grace-receipt.ts"
     },
     {
       "id": "M-SHARD",
@@ -313,15 +325,15 @@
       "title": "Tree",
       "items": [
         "6 capability groups",
-        "42 modules"
+        "44 modules"
       ]
     },
     {
       "dot": "emerald",
       "title": "Verification",
       "items": [
-        "42/42 modules verified",
-        "57 declared test files"
+        "44/44 modules verified",
+        "59 declared test files"
       ]
     }
   ]

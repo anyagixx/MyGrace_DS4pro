@@ -3,7 +3,7 @@
   "diagram_type": "workflow",
   "meta": {
     "title": "MyGRACE — MyGRACE delivery plan",
-    "subtitle": "12 phases · 104 steps",
+    "subtitle": "13 phases · 108 steps",
     "output": "workflow.html"
   },
   "lanes": [
@@ -24,12 +24,12 @@
       "label": "Phase-12 · Threat model and security audit"
     },
     {
-      "id": "phase-2",
-      "label": "Phase-2 · Documentation and dogfooding"
+      "id": "phase-13",
+      "label": "Phase-13 · Receipts, mutation proofs and security design"
     },
     {
-      "id": "phase-3",
-      "label": "7 more phases"
+      "id": "phase-2",
+      "label": "8 more phases"
     }
   ],
   "nodes": [
@@ -70,21 +70,21 @@
       "width": 300
     },
     {
-      "id": "node-phase-2",
-      "lane": "phase-2",
+      "id": "node-phase-13",
+      "lane": "phase-13",
       "col": 5,
       "type": "backend",
-      "label": "Documentation and dogfooding",
-      "sublabel": "5 steps · done",
+      "label": "Receipts, mutation proofs and security design",
+      "sublabel": "4 steps · done",
       "width": 300
     },
     {
-      "id": "node-phase-3-more",
-      "lane": "phase-3",
+      "id": "node-phase-2-more",
+      "lane": "phase-2",
       "col": 5,
       "type": "backend",
-      "label": "7 more phases",
-      "sublabel": "Phase-3, Phase-4, Phase-5, Phase-6, Phase-7, Phase-8, Phase-9",
+      "label": "8 more phases",
+      "sublabel": "Phase-2, Phase-3, Phase-4, Phase-5, Phase-6, Phase-7, Phase-8, Phase-9",
       "width": 300
     }
   ],
@@ -113,14 +113,14 @@
     {
       "id": "edge-4",
       "from": "node-phase-12",
-      "to": "node-phase-2",
+      "to": "node-phase-13",
       "fromSide": "bottom",
       "toSide": "top"
     },
     {
       "id": "edge-5",
-      "from": "node-phase-2",
-      "to": "node-phase-3-more",
+      "from": "node-phase-13",
+      "to": "node-phase-2-more",
       "fromSide": "bottom",
       "toSide": "top"
     }
@@ -130,8 +130,8 @@
       "dot": "cyan",
       "title": "Plan",
       "items": [
-        "12 phases · 104 steps",
-        "7 phases aggregated into the last node"
+        "13 phases · 108 steps",
+        "8 phases aggregated into the last node"
       ]
     },
     {
@@ -142,6 +142,7 @@
         "Phase-10: done",
         "Phase-11: done",
         "Phase-12: done",
+        "Phase-13: done",
         "Phase-2: done",
         "Phase-3: done",
         "Phase-4: done",

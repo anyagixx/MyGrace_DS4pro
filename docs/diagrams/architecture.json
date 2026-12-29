@@ -3,7 +3,7 @@
   "diagram_type": "architecture",
   "meta": {
     "title": "MyGRACE — MyGRACE",
-    "subtitle": "42 modules · 167 dependencies · 42 verifications",
+    "subtitle": "44 modules · 181 dependencies · 44 verifications",
     "output": "architecture.html",
     "quality_profile": "standard"
   },
@@ -399,6 +399,21 @@
       ]
     },
     {
+      "id": "M-MUTATION",
+      "type": "backend",
+      "label": "Mutation-proof ledger",
+      "sublabel": "CORE_LOGIC · done",
+      "tag": "V-M-MUTATION",
+      "pos": [
+        2452,
+        788
+      ],
+      "size": [
+        453,
+        72
+      ]
+    },
+    {
       "id": "M-NEXT",
       "type": "backend",
       "label": "Next-step advisor",
@@ -436,7 +451,7 @@
       "tag": "V-M-PACKET",
       "pos": [
         2452,
-        788
+        940
       ],
       "size": [
         453,
@@ -519,6 +534,21 @@
       ]
     },
     {
+      "id": "M-RECEIPT",
+      "type": "backend",
+      "label": "Evidence receipt",
+      "sublabel": "CORE_LOGIC · done",
+      "tag": "V-M-RECEIPT",
+      "pos": [
+        3598,
+        940
+      ],
+      "size": [
+        453,
+        72
+      ]
+    },
+    {
       "id": "M-SHARD",
       "type": "backend",
       "label": "Sharded indexes",
@@ -556,7 +586,7 @@
       "tag": "V-M-STATUS",
       "pos": [
         2452,
-        940
+        1092
       ],
       "size": [
         453,
@@ -601,7 +631,7 @@
       "tag": "V-M-TRACE",
       "pos": [
         3598,
-        940
+        1092
       ],
       "size": [
         453,
@@ -616,7 +646,7 @@
       "tag": "V-M-VERIFY",
       "pos": [
         2452,
-        1092
+        1244
       ],
       "size": [
         453,
@@ -649,6 +679,8 @@
         "M-IMPACT",
         "M-LINT",
         "M-MODULE",
+        "M-MUTATION",
+        "M-RECEIPT",
         "M-SHARD",
         "M-TEST",
         "M-TRACE",
@@ -846,6 +878,11 @@
       "to": "M-COMMON"
     },
     {
+      "id": "M-MUTATION-to-M-TEST",
+      "from": "M-MUTATION",
+      "to": "M-TEST"
+    },
+    {
       "id": "M-NEXT-to-M-CI",
       "from": "M-NEXT",
       "to": "M-CI"
@@ -874,6 +911,11 @@
       "id": "M-RADAR-INSTALL-to-M-INTEGRATIONS",
       "from": "M-RADAR-INSTALL",
       "to": "M-INTEGRATIONS"
+    },
+    {
+      "id": "M-RECEIPT-to-M-CI",
+      "from": "M-RECEIPT",
+      "to": "M-CI"
     },
     {
       "id": "M-SHARD-to-M-PATHS",
@@ -916,16 +958,16 @@
       "dot": "cyan",
       "title": "Graph",
       "items": [
-        "42 modules · 167 declared dependencies",
-        "38 primary edges drawn · 12 phases · 42 verifications"
+        "44 modules · 181 declared dependencies",
+        "40 primary edges drawn · 13 phases · 44 verifications"
       ]
     },
     {
       "dot": "emerald",
       "title": "Verification",
       "items": [
-        "42/42 modules reference a verification file",
-        "57 declared test files"
+        "44/44 modules reference a verification file",
+        "59 declared test files"
       ]
     },
     {

@@ -9,7 +9,18 @@
       "replace": "  if (false) throw new UsageError(`Invalid ${label}: contains a NUL byte.`);",
       "covers": [
         "src/grace-paths.ts"
-      ]
+      ],
+      "proof": {
+        "status": "red",
+        "exitCode": 1,
+        "commands": [
+          "bun test test/grace-paths.test.ts"
+        ],
+        "observedAt": "2026-12-29T10:08:35.297Z",
+        "specHash": "75cd071ba7812183693e15af89016c151b49e45e3be9a6f406a91b1e7c9bcee2",
+        "coversHash": "c12f28ab13039f6fd059f5da14773d0fe9279f7e0599ffef483c166c58f49387",
+        "durationMs": 11
+      }
     }
   ]
 }

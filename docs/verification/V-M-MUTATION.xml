@@ -20,7 +20,7 @@
   </required-log-markers>
 
   <evidence source="author-run implementation and tests; no independent review performed" generatedAt="2026-12-29">
-    <item>Phase-13 implementation: mutation-proof ledger concept adapted from 100x (MIT), executed only via trust-gated module checks in temp copies; no 100x code/runtime/plugin.</item>
+    <item>Phase-13 implementation: mutation-proof ledger concept adapted from 100x (MIT), executed only via trust-gated module checks in temp copies; no 100x code/runtime/plugin. Live ledger proof paths-nul-guard (M-PATHS) recorded red; status 1 hold; original tree untouched.</item>
   </evidence>
 
   <notes>

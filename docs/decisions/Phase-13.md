@@ -1,6 +1,6 @@
 # Phase-13 decisions — receipts, mutation proofs and security design
 
-**Phase:** 13 · **UC:** UC-024 · **Date:** 2026-12-29 · **Status:** implementation complete; pending human trust/red-proof/release
+**Phase:** 13 · **UC:** UC-024 · **Date:** 2026-12-29 · **Status:** closed — red proof and receipt recorded; Phase-13 frozen; v4.34.0 release pending CI
 
 ## Context
 The operator approved adapting three ideas from DeadInternetStudios/100x-engineer-skill (MIT, v0.2.0) through MyGRACE's plan/verification/implementation: receipt-not-promise, mutation-proof ledger, security design. No 100x code, CLI, DSH plugin, 14 skills, judge, formal checker, model/network call, Playwright or dependency is included. MyGRACE remains local and trust-gated.
@@ -19,8 +19,8 @@ The operator approved adapting three ideas from DeadInternetStudios/100x-enginee
 ## What was checked
 - Full tests 1235 / 55 files, 10397 expects; coverage 91.79% functions / 86.88% lines; typecheck; lint 0/0; validators.
 - New tests: 20 mutation-proof tests / 256 expects; 21 receipt tests / 363 expects (temp fixtures, real bun checks; no network).
-- Mutation red proof for `paths-nul-guard` (M-PATHS) to be recorded after human trust; until then status is `unproven` and receipt lists it in `notChecked`.
-- Security-design review: source review of new modules; no independent human/dynamic verification.
+- Mutation red proof `paths-nul-guard` (M-PATHS) recorded red in `docs/verification/mutation-proofs.json` (temp copy; original untouched; spec/covers hashes); `mygrace mutation status` shows 1 hold. `mygrace receipt` ran 44/44 module checks (44 checks passed), exit 0; mutation ledger 1 hold; `notChecked` only `HUMAN_AND_DYNAMIC_VERIFICATION_NOT_PERFORMED`; receipt saved under `.mygrace/receipts/`.
+- Security-design review: source review of new modules; no independent human/dynamic verification. Human trust was recorded by the operator after reviewing the new module/V-M files; commands of existing checks did not change.
 
 ## Accepted risks
 - Mutation proof is one single-edit sample; a red proof does not prove all defects or code correctness. Tests may write inside temp copy; node_modules is symlinked; don't mutate untrusted projects.
